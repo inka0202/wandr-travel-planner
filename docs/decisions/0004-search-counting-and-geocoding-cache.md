@@ -9,8 +9,8 @@
 
 ## Why
 
-The brief adds a daily search limit per plan (guest 30 per IP, unverified 30, Free 60, Plus 150),
-and the server needs one place to count a search. The forecast comes from the browser (0003), and
+The brief adds a daily search limit per plan (guest 30 per IP, unverified 30, Free 60, Plus 150,
+Partner 60), and the server needs one place to count a search. The forecast comes from the browser (0003), and
 opening `/search` directly or reloading it never geocodes. So `GET /api/attractions` is the only
 server call that every search makes, and that is where a search is counted.
 
