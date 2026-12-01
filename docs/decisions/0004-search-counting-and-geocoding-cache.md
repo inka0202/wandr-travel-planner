@@ -41,13 +41,18 @@ lost on every Render restart, and "not found" results are never cached (audit §
 - **Guests are counted per IP, accounts per account.** A missing or invalid token on this route
   means "guest"; it never returns 401, because the client logs the user out on any 401. A guest
   who registers starts a new count that day; this is intended.
+- **The guest's IP is never stored.** The counter keeps a keyed hash of it (HMAC-SHA-256) with a
+  secret from a new server env variable, `SEARCH_IP_HASH_KEY` (`docs/requirements.md` D6). The
+  variable is added to `.env.example` and the startup check in `config/env.js` together with the
+  feature. Changing the key only resets that day's guest counts.
 - A search counts **once per subject + location rounded to 2 decimals + start date + end date +
   day in `Europe/Warsaw`**. Reloading the results or going back to them doesn't count again, and a
   search already counted today is still allowed after the limit is reached.
 - Order on the route: burst limiter (per IP) → identify the subject → daily limit check and count
   → cache → OpenTripMap.
 - The counter is stored in MongoDB, not in server memory, and the count is atomic, so parallel
-  requests can't go over the limit.
+  requests can't go over the limit. Each entry expires at the next midnight in `Europe/Warsaw`
+  (a TTL index on its expiry time), so it is kept for at most 24 hours.
 - **Opening a saved trip never counts.** The trip page shows the attractions stored in the trip
   and doesn't call `/api/attractions`. Searching for attractions to add while editing a trip
   (UC-4 step 6) is a search and counts.
@@ -59,7 +64,7 @@ lost on every Render restart, and "not found" results are never cached (audit §
   never sees the page appear and then disappear.
 - **Only a limit error hides the page:**
   - daily limit → a distinct code (for example 429 `DAILY_SEARCH_LIMIT`) → only the UC-1 E5
-    message ("You have reached today's search limit. It resets at midnight.") with the option for
+    message ("You have reached today's search limit. It resets at midnight (Warsaw time).") with the option for
     the user's plan (Register, Resend verification email, Upgrade);
   - burst limit → 429 `RATE_LIMITED` → only the UC-1 E9 message ("You're searching too fast.
     Wait a few minutes and try again."). The burst limiter runs first, so it doesn't use up the
@@ -88,10 +93,9 @@ lost on every Render restart, and "not found" results are never cached (audit §
 - **The search limit doesn't protect the forecast.** The forecast comes from the browser and the
   server can't count it (0003). The limit protects OpenTripMap, geocoding and server load; for the
   weather it is a product limit, not quota protection.
-- **Privacy:** a counted search is stored with the user ID or IP, place and dates for that day.
-  This is personal data, kept apart from the anonymous search log (brief §3.13), and deleted
-  automatically shortly after the day ends (TTL index, at most 2 days). `docs/requirements.md`
-  must cover it.
+- **Privacy:** a counted search is stored with the user ID or a keyed hash of the guest's IP,
+  plus place and dates, until the next midnight in Warsaw. This is personal data, kept apart from
+  the anonymous search log (brief §3.13); `docs/requirements.md` covers it (§6.2, D6).
 - Users behind one shared NAT (offices, carrier CGNAT) share the guest search limit of 30.
 
 ## Revisit when
