@@ -269,15 +269,15 @@ Client-side but similar: favourited attractions on the search page are only Reac
 
 ## 8. Fix plan
 
-| Group / branch         | Status         | Merge commit                             | Open leftovers (→ group)                                                                        |
-| ---------------------- | -------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Group 1, fix/security  | done           | `481acbb`                                | shared `publicApiLimiter`, persistent cache instead of the 1000-entry cap, JWT revocation (→ 4) |
-| Group 2, setup/quality | done           | `0fa42fc`                                | client tests to Vitest with the Vite major upgrade (→ 5)                                        |
-| fix/weather-upstream   | done           | `8d7386c` (Phase 1), `c29c3df` (Phase 2) | TripPage shows nothing on a weather error (→ 5)                                                 |
-| fix/usefetch-stale     | done           | `4128fd6`                                | aborting stale requests (→ 5)                                                                   |
-| Group 3, chore/cleanup | done           | `6360f9c`                                | `publicApiLimiter` still uses `max` (→ 4); ProfilePage stub, notes endpoint (→ 5)               |
-| Group 4                | open           | –                                        | –                                                                                               |
-| Group 5                | open (backlog) | –                                        | –                                                                                               |
+| Group / branch         | Status                    | Merge commit                             | Open leftovers (→ group)                                                                        |
+| ---------------------- | ------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Group 1, fix/security  | done                      | `481acbb`                                | shared `publicApiLimiter`, persistent cache instead of the 1000-entry cap, JWT revocation (→ 4) |
+| Group 2, setup/quality | done                      | `0fa42fc`                                | client tests to Vitest with the Vite major upgrade (→ 5)                                        |
+| fix/weather-upstream   | done                      | `8d7386c` (Phase 1), `c29c3df` (Phase 2) | TripPage shows nothing on a weather error (→ 5)                                                 |
+| fix/usefetch-stale     | done                      | `4128fd6`                                | aborting stale requests (→ 5)                                                                   |
+| Group 3, chore/cleanup | done                      | `6360f9c`                                | `publicApiLimiter` still uses `max` (→ 4); ProfilePage stub, notes endpoint (→ 5)               |
+| Group 4                | open                      | –                                        | –                                                                                               |
+| Group 5                | open, fixed with features | –                                        | –                                                                                               |
 
 ### Group 1. Security: fix first, branch fix/security (done)
 
@@ -329,7 +329,7 @@ Merged in `0fa42fc` (PR #2). Test stack and reasons: decision 0002.
 - The stale-response bug these tests found was skipped with `TODO(bug)` and fixed in fix/usefetch-stale.
 - CI: `.github/workflows/ci.yml` on push and pull_request, server and client jobs, Node from `.nvmrc`,
   `npm ci` → lint → `format:check` → test (→ `vite build`), mongod binary cached. No secrets.
-- Docs: decisions 0001 (revisit after the project) and 0002; CLAUDE.md commands and testing lines.
+- Docs: decisions 0001 (revisit after the project) and 0002.
 
 Manual checks: Render auto-deploy waits for CI checks: on. GitHub Actions is green on main: yes.
 
@@ -420,6 +420,11 @@ rate-limit store, one API error format) will be described in docs/architecture.m
 
 ### Group 5. Backlog: fix inside later features or at the end
 
+Each item is fixed inside the feature that touches the same code, not on a branch of its own.
+The feature's spec lists the items it takes over (section 7), and when the fix lands the §6 item
+is marked "Fixed by `<branch>`". Exception: the production logging fix has its own `fix/` branch
+on 8 Dec (`docs/requirements.md` D3).
+
 - With trip editing: delete flow implemented twice, notes endpoint without UI, TripPage weather
   errors, TripPage and TripCard delete errors, map markers re-created on every render, keeping favourites through the
   login redirect (draft trip on the device). Also the Login ↔ Register links drop `?next=`, so
@@ -438,10 +443,11 @@ rate-limit store, one API error format) will be described in docs/architecture.m
 - With password reset: login timing difference for unknown emails (use a dummy bcrypt compare),
   and forgot-password must respond the same way and in the same time whether the email exists
   or not (don't await the email send).
-- With anonymous search logging (trend reports): in production, log without the query string and the client IP,
-  so the logs match the anonymous-logging promise.
-- When touching those pages, or at the end: responsive and accessibility fixes (ForecastStrip,
-  sticky header, buttons inside links, 44 px touch targets, map catching touch scroll).
+- On its own `fix/` branch on 8 Dec (`docs/requirements.md` D3): in production, log without the
+  query string and the client IP, so the logs match the anonymous-logging promise.
+- When touching those pages, before 6 Dec (`docs/requirements.md` NFR-D1, NFR-A5): responsive
+  and accessibility fixes (ForecastStrip, sticky header, buttons inside links, 44 px touch
+  targets, map catching touch scroll).
 - With the PWA: code splitting / React.lazy.
 - With the Vite major upgrade: move client tests to Vitest ≥ 4.1.12 (lifts the no-`@/`/no-JSX
   rule for tested code).
