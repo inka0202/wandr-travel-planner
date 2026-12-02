@@ -1,6 +1,6 @@
 # Wandr — Non-functional requirements
 
-**Status:** draft (2026-12-01)
+**Status:** agreed (2026-12-01)
 **Lives in the repo as:** `docs/requirements.md`
 **Scope:** the engineering project (until 6 Dec 2026, with testing on the live site until 8 Dec). Lines marked **Before launch** are not needed for the project, but must be done before Wandr is opened to the public or takes real payments.
 
