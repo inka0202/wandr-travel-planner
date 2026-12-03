@@ -1,6 +1,7 @@
 # 0003. Forecast fetched from the browser, because Open-Meteo limits per IP and Render shares outbound IPs
 
-- **Status:** accepted
+- **Status:** accepted; partly superseded by [0005](0005-alert-forecasts-from-the-runner.md)
+  (`GET /api/weather` and server-side weather for jobs)
 - **Date:** 2026-11-22
 - **Context:** production bug, `docs/audit.md` §8 "Production bug, out of band: branch fix/weather-upstream"
 
