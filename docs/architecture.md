@@ -462,7 +462,7 @@ Prerequisites (built before everything else):
 - **Partner:** `GET /placements/availability?place`, `POST /placements/checkout`, `GET /placements`, `POST /placements/:id/click`, `GET /reports?place&name&from&to&format`.
 - **Admin:** `GET /admin/usage`, `GET /admin/placements?status`, `POST /admin/placements/:id/approve|reject|end`.
 - **Push:** `GET /push/key`, `POST/DELETE /push/subscriptions`. **Jobs:** `GET /jobs/alerts/locations`, `POST /jobs/alerts/forecasts`, `POST /jobs/maintenance`.
-- **Removed:** `GET /weather` and the server's `getForecast` (decided 2026-12-02). `utils/forecast.js` stays: the parity test, the AI forecast check and alerts use it.
+- **Removed:** `GET /weather` and the server's `getForecast` (decision 0005). `utils/forecast.js` stays: the parity test, the AI forecast check and alerts use it.
 
 Only GET, POST, PATCH and DELETE with the `Content-Type` and `Authorization` headers are used, so the CORS config doesn't change.
 
@@ -1069,7 +1069,7 @@ GitHub may also delay or skip runs, so alerts are best effort (brief 3.12).
 ### 20.2 Forecast alerts (brief 3.12)
 
 1. **`GET /jobs/alerts/locations`:** saved trips with alerts on, owner on Plus, `endDate ≥ today` and `startDate ≤ today + 6`, grouped by location (2 decimals) + timezone → `[{ key, latitude, longitude, timezone }]`, ≤ 500. No user data (requirements §6.3).
-2. **The runner** fetches one forecast per location from Open-Meteo (`FORECAST_PARAMS`, ~1 request/s), skipping failures.
+2. **The runner** fetches one forecast per location from Open-Meteo (`FORECAST_PARAMS`, ~1 request/s), skipping failures. Why the runner and not the server: decision 0005.
 3. **`POST /jobs/alerts/forecasts { forecasts: [{ key, daily }] }`** (≤ 500, each validated like §19.1). For every trip at that key, `alertService`:
    1. Compares each trip day with `alerts.lastDaily`. The first check only stores a baseline.
    2. On a **significant change** (agreed 2026-12-02), builds a text such as "Forecast update: rain is now expected on Sat 14 Dec." A change is significant when, on a trip day, the rain probability crosses 50% (either way), the max temperature moves by 5 °C or more, or the weather turns to or from snow or storm.
