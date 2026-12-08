@@ -1,4 +1,5 @@
 import Trip from '../models/Trip.js';
+import User from '../models/User.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/ApiError.js';
 
@@ -32,10 +33,18 @@ export const pickCreateTripFields = (body) => {
 };
 
 export const createTrip = asyncHandler(async (req, res) => {
+  const fields = pickCreateTripFields(req.body);
+  const owner = req.user._id;
+  const now = new Date();
   const trip = await Trip.create({
-    ...pickCreateTripFields(req.body),
-    user: req.user._id, // ALWAYS scope to authenticated user
+    ...fields,
+    user: owner,
+    owner,
+    origin: 'manual',
+    title: fields.destination.name,
+    members: [{ user: owner, role: 'owner', addedAt: now, seenAt: now }],
   });
+  await User.updateOne({ _id: owner }, { $inc: { 'ownedTrips.manual': 1 } });
   res.status(201).json({ trip });
 });
 
@@ -70,5 +79,10 @@ export const deleteTrip = asyncHandler(async (req, res) => {
     user: req.user._id,
   });
   if (!trip) throw new ApiError(404, 'Trip not found', 'TRIP_NOT_FOUND');
+  const bucket = trip.origin === 'ai' ? 'ai' : 'manual';
+  await User.updateOne(
+    { _id: req.user._id, [`ownedTrips.${bucket}`]: { $gt: 0 } },
+    { $inc: { [`ownedTrips.${bucket}`]: -1 } },
+  );
   res.status(204).end();
 });

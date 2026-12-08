@@ -14,7 +14,8 @@ export const register = asyncHandler(async (req, res) => {
   if (exists) throw new ApiError(409, 'Email already in use', 'EMAIL_EXISTS');
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-  const user = await User.create({ email, passwordHash, displayName });
+  // TODO(verification): drop emailVerifiedAt here once email verification exists.
+  const user = await User.create({ email, passwordHash, displayName, emailVerifiedAt: new Date() });
 
   const token = generateToken(user);
   // user.toJSON() strips passwordHash via the schema transform
