@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import { createErrorHandler } from '../src/middleware/errorHandler.js';
-import { ApiError } from '../src/utils/ApiError.js';
+import { ApiError, publicDetails } from '../src/utils/ApiError.js';
 
 const prod = createErrorHandler({ isDevelopment: false });
 const dev = createErrorHandler({ isDevelopment: true });
@@ -133,6 +133,10 @@ describe('errorHandler: 4xx', () => {
     assert.equal(invalid.error.code, 'INVALID_TOKEN');
   });
 
+  it('no details key when the error has none', () => {
+    assert.ok(!('details' in run(prod, new ApiError(404, 'x', 'TRIP_NOT_FOUND')).error));
+  });
+
   it('malformed JSON body does not echo the body', () => {
     // Shape of the error express.json() / body-parser throws
     const err = Object.assign(
@@ -146,5 +150,74 @@ describe('errorHandler: 4xx', () => {
     const { status, error } = run(prod, err);
     assert.equal(status, 400);
     assert.deepEqual(error, { message: 'Malformed JSON body', code: 'INVALID_JSON' });
+  });
+});
+
+describe('errorHandler: details', () => {
+  const resetsAt = new Date('2026-12-02T23:00:00.000Z');
+
+  it('sends whitelisted details on a 4xx', () => {
+    const err = new ApiError(429, 'limit', 'DAILY_SEARCH_LIMIT', { plan: 'free', resetsAt });
+    const { status, error } = run(prod, err);
+    assert.equal(status, 429);
+    assert.deepEqual(error, {
+      message: 'limit',
+      code: 'DAILY_SEARCH_LIMIT',
+      details: { plan: 'free', resetsAt },
+    });
+    assert.equal(JSON.parse(JSON.stringify(error)).details.resetsAt, '2026-12-02T23:00:00.000Z');
+  });
+
+  it('keeps details on a 5xx while the message stays generic', () => {
+    const err = new ApiError(503, 'budget used up', 'AI_BUDGET_EXHAUSTED', { resetsAt });
+    const { status, error } = run(prod, err);
+    assert.equal(status, 503);
+    assert.deepEqual(error, {
+      message: 'Internal Server Error',
+      code: 'AI_BUDGET_EXHAUSTED',
+      details: { resetsAt },
+    });
+  });
+
+  it('drops keys outside the whitelist, and omits details when nothing is left', () => {
+    const err = new ApiError(403, 'x', 'TRIP_LIMIT_MANUAL', {
+      aiSlotFree: true,
+      email: 'victim@example.com',
+      query: '<script>',
+    });
+    assert.deepEqual(run(prod, err).error.details, { aiSlotFree: true });
+
+    const onlyBad = new ApiError(403, 'x', 'X', { email: 'victim@example.com' });
+    assert.ok(!('details' in run(prod, onlyBad).error));
+  });
+
+  it('never sends details from errors that are not ours', () => {
+    const err = Object.assign(new Error('lib'), { statusCode: 400, details: { plan: 'free' } });
+    assert.ok(!('details' in run(prod, err).error));
+  });
+});
+
+describe('publicDetails', () => {
+  it('keeps only plain values of whitelisted keys', () => {
+    assert.deepEqual(
+      publicDetails({
+        plan: 'plus',
+        aiSlotFree: false,
+        nextFreeAt: new Date('2027-01-01T00:00:00Z'),
+        resetsAt: { $gt: '' }, // objects could smuggle anything
+      }),
+      { plan: 'plus', aiSlotFree: false, nextFreeAt: new Date('2027-01-01T00:00:00Z') },
+    );
+  });
+
+  it('drops invalid dates and inherited keys; non-objects give undefined', () => {
+    assert.equal(publicDetails({ resetsAt: new Date('nope') }), undefined);
+    assert.equal(publicDetails(Object.create({ plan: 'free' })), undefined);
+    for (const v of [undefined, null, 'plan', 42]) assert.equal(publicDetails(v), undefined);
+  });
+
+  it('ApiError has no details property unless given one', () => {
+    assert.ok(!('details' in new ApiError(400, 'x', 'X')));
+    assert.deepEqual(new ApiError(400, 'x', 'X', { plan: 'free' }).details, { plan: 'free' });
   });
 });
