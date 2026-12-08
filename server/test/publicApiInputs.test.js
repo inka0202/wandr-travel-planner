@@ -96,6 +96,27 @@ describe('fetchWithTimeout', () => {
         res.end('<html>oops</html>');
       } else if (req.url === '/slow-body') {
         res.write('{"a":'); // headers sent, body never finishes
+      } else if (req.url === '/echo' || req.url === '/echo-fail') {
+        let raw = '';
+        req.on('data', (chunk) => (raw += chunk));
+        req.on('end', () => {
+          res.setHeader('content-type', 'application/json');
+          if (req.url === '/echo-fail') {
+            res.statusCode = 400;
+            res.end(
+              JSON.stringify({ error: `bad request ${raw} key=${req.headers['x-api-key']}` }),
+            );
+            return;
+          }
+          res.end(
+            JSON.stringify({
+              method: req.method,
+              contentType: req.headers['content-type'] ?? null,
+              apiKey: req.headers['x-api-key'] ?? null,
+              raw,
+            }),
+          );
+        });
       }
       // '/hang': never responds
     });
@@ -142,6 +163,50 @@ describe('fetchWithTimeout', () => {
     const warn = t.mock.method(console, 'warn', () => {});
     await fetchWithTimeout(`${base}/html500`);
     assert.equal(warn.mock.callCount(), 0);
+  });
+
+  it('sends a GET with no body and no content-type by default', async () => {
+    const { data } = await fetchWithTimeout(`${base}/echo`);
+    assert.deepEqual(data, { method: 'GET', contentType: null, apiKey: null, raw: '' });
+  });
+
+  it('sends a JSON POST with the given headers', async () => {
+    const { ok, data } = await fetchWithTimeout(`${base}/echo`, 2000, {
+      method: 'POST',
+      headers: { 'x-api-key': 'k1' },
+      body: { to: ['a@b.c'], n: 1 },
+    });
+    assert.equal(ok, true);
+    assert.deepEqual(data, {
+      method: 'POST',
+      contentType: 'application/json',
+      apiKey: 'k1',
+      raw: '{"to":["a@b.c"],"n":1}',
+    });
+  });
+
+  it('does not change the caller’s headers object', async () => {
+    const headers = { 'x-api-key': 'k1' };
+    await fetchWithTimeout(`${base}/echo`, 2000, { method: 'POST', headers, body: {} });
+    assert.deepEqual(headers, { 'x-api-key': 'k1' });
+  });
+
+  it('logs a failed POST without the URL, headers, body or redacted values', async (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    const { ok, status } = await fetchWithTimeout(`${base}/echo-fail`, 2000, {
+      service: 'test-post',
+      method: 'POST',
+      headers: { 'x-api-key': 'SECRETKEY' },
+      body: { email: 'user@example.com' },
+      redact: ['SECRETKEY', 'user@example.com'],
+    });
+    assert.deepEqual({ ok, status }, { ok: false, status: 400 });
+    assert.equal(warn.mock.callCount(), 1);
+    const line = warn.mock.calls[0].arguments.join(' ');
+    assert.match(line, /^\[upstream\] .*"service":"test-post","status":400/);
+    for (const leaked of ['SECRETKEY', 'user@example.com', '127.0.0.1', '/echo-fail']) {
+      assert.ok(!line.includes(leaked), `log line must not contain ${leaked}`);
+    }
   });
 
   it('maps a network failure to 502 UPSTREAM_UNAVAILABLE', async () => {

@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
-import { ApiError } from '../utils/ApiError.js';
+import { ApiError, publicDetails } from '../utils/ApiError.js';
 
 const GENERIC_5XX = 'Internal Server Error';
 
@@ -28,6 +28,8 @@ export const createErrorHandler =
     let message = err.message || GENERIC_5XX;
     // Only our own codes are sent; raw codes from libraries (ECONNRESET, etc.) are internal.
     let code = err instanceof ApiError ? err.code : undefined;
+    // Same rule for details, and only whitelisted keys.
+    const details = err instanceof ApiError ? publicDetails(err.details) : undefined;
 
     if (err instanceof mongoose.Error.ValidationError) {
       status = 400;
@@ -66,6 +68,7 @@ export const createErrorHandler =
       error: {
         message,
         ...(code && { code }),
+        ...(details && { details }),
         ...(isDevelopment && { stack: err.stack }),
       },
     });

@@ -44,7 +44,7 @@ export const describeUpstreamFailure = ({
 };
 
 /**
- * GET a JSON upstream API with a hard timeout.
+ * Call a JSON upstream API with a hard timeout. GET by default; `body` is sent as JSON.
  *
  * The body is read inside the same timeout: the abort signal also covers
  * streaming the body, so reading it outside this try would turn a slow body
@@ -55,16 +55,22 @@ export const describeUpstreamFailure = ({
  * network failure. Messages are generic: URLs may hold API keys.
  *
  * With `service` set, a non-2xx or non-JSON response is logged as one
- * `[upstream]` line (status, Retry-After, upstream reason). See
+ * `[upstream]` line (status, Retry-After, upstream reason). Never logs the URL,
+ * headers or body; put secrets and user input in `redact`. See
  * describeUpstreamFailure for what is and isn't logged.
  */
 export const fetchWithTimeout = async (
   url,
   ms = DEFAULT_TIMEOUT_MS,
-  { service, redact = [] } = {},
+  { service, redact = [], method = 'GET', headers = {}, body } = {},
 ) => {
+  const init = { method, headers: { ...headers }, signal: AbortSignal.timeout(ms) };
+  if (body !== undefined) {
+    init.headers['content-type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(ms) });
+    const res = await fetch(url, init);
     const text = await res.text();
     let data = null;
     try {

@@ -56,22 +56,32 @@ describe('JWT algorithm pinning', () => {
       verifyJWT(req, {}, resolve);
     });
 
-  it('signs with HS256', () => {
-    const token = generateToken('507f1f77bcf86cd799439011');
-    assert.equal(jwt.decode(token, { complete: true }).header.alg, 'HS256');
+  const assertInvalidToken = (err) => {
+    assert.equal(err?.statusCode, 401, String(err));
+    assert.equal(err.code, 'INVALID_TOKEN');
+  };
+
+  it('signs with HS256 and carries the token version', () => {
+    const token = generateToken({ _id: '507f1f77bcf86cd799439011', tokenVersion: 3 });
+    const { header, payload } = jwt.decode(token, { complete: true });
+    assert.equal(header.alg, 'HS256');
+    assert.equal(payload.sub, '507f1f77bcf86cd799439011');
+    assert.equal(payload.tv, 3);
   });
 
   it('rejects an HS512 token signed with the right secret', async () => {
     const token = jwt.sign({ sub: '507f1f77bcf86cd799439011' }, SECRET, { algorithm: 'HS512' });
-    const err = await runVerify(token);
-    assert.ok(err instanceof jwt.JsonWebTokenError, String(err));
-    assert.equal(err.message, 'invalid algorithm');
+    assertInvalidToken(await runVerify(token));
   });
 
   it("rejects an unsigned alg: 'none' token", async () => {
     const token = jwt.sign({ sub: '507f1f77bcf86cd799439011' }, null, { algorithm: 'none' });
-    const err = await runVerify(token);
-    assert.ok(err instanceof jwt.JsonWebTokenError, String(err));
+    assertInvalidToken(await runVerify(token));
+  });
+
+  it('rejects a signed token whose subject is not a user id', async () => {
+    const token = jwt.sign({ sub: 'not-an-id' }, SECRET, { algorithm: 'HS256' });
+    assertInvalidToken(await runVerify(token));
   });
 });
 

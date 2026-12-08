@@ -17,12 +17,17 @@ const userSchema = new mongoose.Schema(
       trim: true,
       maxlength: [60, 'displayName cannot exceed 60 characters'],
     },
+    // Matches the token's `tv`; +1 logs out every session.
+    tokenVersion: { type: Number, default: 0, min: 0 },
+    // Set when deletion starts; blocks login.
+    deletingAt: { type: Date, default: null },
   },
   {
     timestamps: true,
     toJSON: {
       transform: (_doc, ret) => {
         delete ret.passwordHash;
+        delete ret.tokenVersion;
         delete ret.__v;
         return ret;
       },
