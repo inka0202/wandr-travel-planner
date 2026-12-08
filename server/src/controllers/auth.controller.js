@@ -16,7 +16,7 @@ export const register = asyncHandler(async (req, res) => {
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
   const user = await User.create({ email, passwordHash, displayName });
 
-  const token = generateToken(user._id);
+  const token = generateToken(user);
   // user.toJSON() strips passwordHash via the schema transform
   res.status(201).json({ user, token });
 });
@@ -35,7 +35,7 @@ export const login = asyncHandler(async (req, res) => {
     throw new ApiError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
   }
 
-  const token = generateToken(user._id);
+  const token = generateToken(user);
   res.json({ user, token });
 });
 
