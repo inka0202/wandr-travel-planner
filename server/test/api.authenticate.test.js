@@ -29,7 +29,6 @@ const sign = (payload, options = {}) =>
 const rejectsWith = (promise, code) =>
   assert.rejects(promise, (err) => err.statusCode === 401 && err.code === code);
 
-/** Runs optionalAuth like Express would; resolves with { req, err }. */
 const runOptional = (authorization) =>
   new Promise((resolve) => {
     const req = { headers: authorization === undefined ? {} : { authorization } };

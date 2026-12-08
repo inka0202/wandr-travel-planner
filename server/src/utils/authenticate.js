@@ -7,8 +7,7 @@ import { JWT_ALGORITHM } from './generateToken.js';
 
 const invalidToken = () => new ApiError(401, 'Invalid or malformed token', 'INVALID_TOKEN');
 
-//Token → user. The one place that decides whether a JWT logs someone in, used
-//by verifyJWT, optionalAuth and (later) the Socket.IO handshake.
+// The only token check; used by verifyJWT, optionalAuth and Socket.IO.
 
 export const authenticate = async (token) => {
   if (typeof token !== 'string' || !token) {

@@ -17,9 +17,9 @@ const userSchema = new mongoose.Schema(
       trim: true,
       maxlength: [60, 'displayName cannot exceed 60 characters'],
     },
-    // JWT claim `tv`. +1 on a password reset or change logs out every session.
+    // Matches the token's `tv`; +1 logs out every session.
     tokenVersion: { type: Number, default: 0, min: 0 },
-    // Set when account deletion starts; authenticate() then rejects the user.
+    // Set when deletion starts; blocks login.
     deletingAt: { type: Date, default: null },
   },
   {

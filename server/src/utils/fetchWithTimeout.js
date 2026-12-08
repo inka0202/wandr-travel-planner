@@ -44,8 +44,7 @@ export const describeUpstreamFailure = ({
 };
 
 /**
- * Call a JSON upstream API with a hard timeout. GET by default; pass `body`
- * (any JSON value) to send it as JSON, e.g. `{ method: 'POST', body }`.
+ * Call a JSON upstream API with a hard timeout. GET by default; `body` is sent as JSON.
  *
  * The body is read inside the same timeout: the abort signal also covers
  * streaming the body, so reading it outside this try would turn a slow body
@@ -56,9 +55,8 @@ export const describeUpstreamFailure = ({
  * network failure. Messages are generic: URLs may hold API keys.
  *
  * With `service` set, a non-2xx or non-JSON response is logged as one
- * `[upstream]` line (status, Retry-After, upstream reason). The URL, request
- * headers and request body are never logged; put secret header values and
- * user input in `redact`, because upstream error texts can echo them. See
+ * `[upstream]` line (status, Retry-After, upstream reason). Never logs the URL,
+ * headers or body; put secrets and user input in `redact`. See
  * describeUpstreamFailure for what is and isn't logged.
  */
 export const fetchWithTimeout = async (
