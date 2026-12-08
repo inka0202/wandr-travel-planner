@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 
+const { ObjectId } = mongoose.Schema.Types;
+
 const attractionSchema = new mongoose.Schema(
   {
     // Limits mirror trip.validators.js. Custom messages never include {VALUE}.
@@ -13,19 +15,46 @@ const attractionSchema = new mongoose.Schema(
   { _id: true, timestamps: false },
 );
 
+const memberSchema = new mongoose.Schema(
+  {
+    user: { type: ObjectId, ref: 'User', required: true },
+    role: { type: String, enum: ['owner', 'editor', 'viewer'], required: true },
+    addedAt: { type: Date, required: true },
+    // null = "New" badge
+    seenAt: { type: Date, default: null },
+    lastReadAt: { type: Date, default: null },
+    folder: { type: ObjectId, ref: 'Folder', default: null },
+  },
+  { _id: false },
+);
+
+const shareLinkSchema = new mongoose.Schema(
+  {
+    token: { type: String, required: true },
+    createdAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
 const tripSchema = new mongoose.Schema(
   {
+    // Replaced by owner + members; written until the contract step.
     user: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: ObjectId,
       ref: 'User',
       required: true,
       index: true,
     },
+    owner: { type: ObjectId, ref: 'User' },
+    origin: { type: String, enum: ['manual', 'ai', 'copy'] },
+    title: { type: String, trim: true, maxlength: [100, 'title too long'] },
     destination: {
       name: { type: String, required: true, trim: true, maxlength: [100, 'name too long'] },
       country: { type: String, trim: true, maxlength: [80, 'country too long'] },
       latitude: { type: Number, required: true, min: -90, max: 90 },
       longitude: { type: Number, required: true, min: -180, max: 180 },
+      timezone: { type: String, trim: true, maxlength: [64, 'timezone too long'] },
+      placeId: { type: String, trim: true, maxlength: [64, 'placeId too long'] },
     },
     startDate: { type: Date, required: true },
     endDate: {
@@ -47,6 +76,20 @@ const tripSchema = new mongoose.Schema(
         message: 'Maximum 50 attractions per trip',
       },
     },
+    members: {
+      type: [memberSchema],
+      default: [],
+      validate: {
+        validator: (v) => v.length <= 8,
+        message: 'Maximum 8 members per trip',
+      },
+    },
+    shareLink: { type: shareLinkSchema, default: null },
+    version: { type: Number, default: 0, min: 0 },
+    alerts: {
+      enabled: { type: Boolean, default: false },
+    },
+    copiedFrom: { type: ObjectId, ref: 'Trip', default: null },
   },
   {
     timestamps: true,
@@ -59,6 +102,16 @@ const tripSchema = new mongoose.Schema(
   },
 );
 
-tripSchema.index({ user: 1, createdAt: -1 }); // "list this user's trips, newest first"
+tripSchema.index({ user: 1, createdAt: -1 });
+tripSchema.index({ owner: 1, origin: 1, createdAt: 1 });
+tripSchema.index({ 'members.user': 1, createdAt: -1 });
+tripSchema.index(
+  { 'shareLink.token': 1 },
+  { unique: true, partialFilterExpression: { 'shareLink.token': { $type: 'string' } } },
+);
+tripSchema.index(
+  { 'alerts.enabled': 1, endDate: 1 },
+  { partialFilterExpression: { 'alerts.enabled': true } },
+);
 
 export default mongoose.model('Trip', tripSchema);

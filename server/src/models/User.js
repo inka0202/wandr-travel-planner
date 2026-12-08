@@ -21,6 +21,23 @@ const userSchema = new mongoose.Schema(
     tokenVersion: { type: Number, default: 0, min: 0 },
     // Set when deletion starts; blocks login.
     deletingAt: { type: Date, default: null },
+    accountType: { type: String, enum: ['user', 'partner'], default: 'user' },
+    emailVerifiedAt: { type: Date, default: null },
+    isAdmin: { type: Boolean, default: false },
+    termsAcceptedAt: { type: Date, default: null },
+    ownedTrips: {
+      manual: { type: Number, default: 0, min: 0 },
+      ai: { type: Number, default: 0, min: 0 },
+    },
+    stripe: {
+      customerId: String,
+      subscriptionId: String,
+      status: String,
+      priceId: String,
+      currentPeriodEnd: Date,
+      cancelAtPeriodEnd: Boolean,
+      syncedAt: Date,
+    },
   },
   {
     timestamps: true,
@@ -28,11 +45,17 @@ const userSchema = new mongoose.Schema(
       transform: (_doc, ret) => {
         delete ret.passwordHash;
         delete ret.tokenVersion;
+        delete ret.stripe;
         delete ret.__v;
         return ret;
       },
     },
   },
+);
+
+userSchema.index(
+  { 'stripe.customerId': 1 },
+  { unique: true, partialFilterExpression: { 'stripe.customerId': { $type: 'string' } } },
 );
 
 export default mongoose.model('User', userSchema);
