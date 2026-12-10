@@ -31,7 +31,7 @@ Brief 3.2; UC-1 E3 ("Forgot password"); requirements NFR-S2, NFR-S6; architectur
 
 **Reset**
 
-- [ ] The link is `${APP_URL}/reset-password#token=…`. Opening it never uses the token: the page
+- [ ] The link is `${CLIENT_ORIGIN}/reset-password#token=…`. Opening it never uses the token: the page
       asks for the new password twice and sends the token only on **"Set new password"**.
 - [ ] A valid token saves the new bcrypt hash, **logs out every session** (`tokenVersion + 1`) and
       deletes the user's other reset tokens. The user is then sent to the login page.
@@ -121,7 +121,7 @@ out on your other devices." — `WRONG_PASSWORD` **New:** "Your current password
 
 - Server: same status, body and (roughly) time for a known and an unknown email; budget used up →
   M41 for both, and no lookup; the email sent only for a known address (Brevo mocked); the link
-  goes to `APP_URL`; reset once (200), twice / expired / unknown / verify-purpose token
+  goes to `CLIENT_ORIGIN`; reset once (200), twice / expired / unknown / verify-purpose token
   (`TOKEN_INVALID`); old JWTs rejected after reset (401 `INVALID_TOKEN`); other reset tokens
   deleted; change password: wrong current (counted, limiter blocks the 11th), success returns a new
   working token and the old one stops working; login timing for unknown emails (compare called).

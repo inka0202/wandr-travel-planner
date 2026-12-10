@@ -929,7 +929,7 @@ No other emails (part 1 §5). The share email says "[Owner name] shared …"; an
 ### 16.3 Verification and reset tokens (NFR-S2)
 
 - 32 random bytes, base64url; only the SHA-256 hash is stored (TTL 24 h verify, 30 min reset). Resending deletes older tokens of the same purpose.
-- **Opening a link never uses the token.** Links are `${APP_URL}/verify-email#token=…` and `/reset-password#token=…`: the fragment isn't sent to Vercel or any referrer. The page has a button that POSTs the token; it's consumed with `findOneAndDelete({ tokenHash, purpose, expiresAt: { $gt: now } })`, single-use even under parallel requests.
+- **Opening a link never uses the token.** Links are `${CLIENT_ORIGIN}/verify-email#token=…` and `/reset-password#token=…`: the fragment isn't sent to Vercel or any referrer. The page has a button that POSTs the token; it's consumed with `findOneAndDelete({ tokenHash, purpose, expiresAt: { $gt: now } })`, single-use even under parallel requests.
 - Reset saves the new hash, increments `tokenVersion` (logs out every session) and deletes other reset tokens. Changing the password also increments it.
 - Login for unknown emails gets a dummy bcrypt compare (audit §8 Group 5, with password reset).
 
@@ -939,7 +939,7 @@ No other emails (part 1 §5). The share email says "[Owner name] shared …"; an
 
 ### 17.1 Wandr Plus
 
-1. **`POST /billing/checkout { interval: 'month' | 'year' }`** (verified user, not already Plus → else 409 `ALREADY_PLUS`, so nobody pays twice). Create the customer if missing (`metadata.userId`), then a Checkout Session (`mode: 'subscription'`, price from env, `client_reference_id`, `success_url: ${APP_URL}/billing/success?session_id={CHECKOUT_SESSION_ID}`), return `{ url }`. Stripe down → 503 `PAYMENTS_UNAVAILABLE` (M42).
+1. **`POST /billing/checkout { interval: 'month' | 'year' }`** (verified user, not already Plus → else 409 `ALREADY_PLUS`, so nobody pays twice). Create the customer if missing (`metadata.userId`), then a Checkout Session (`mode: 'subscription'`, price from env, `client_reference_id`, `success_url: ${CLIENT_ORIGIN}/billing/success?session_id={CHECKOUT_SESSION_ID}`), return `{ url }`. Stripe down → 503 `PAYMENTS_UNAVAILABLE` (M42).
 2. **The success page calls `POST /billing/sync { sessionId }`.** The server retrieves the session, checks `session.customer` is the user's own, calls `syncCustomer()` and returns the plan. Until it's Plus, the page shows M31 and retries every 2 s for up to 30 s.
 3. **Billing page** (agreed 2026-12-02): "Plus until [date]" and M28/M29 from `/me`, plus `POST /billing/portal`, which returns a Stripe Customer Portal URL for card changes, invoices and cancel-at-period-end.
 
@@ -1140,8 +1140,8 @@ A client test checks that every code the server can raise has a text in `message
 | Variable                                         | Check    | Notes                                                                                     |
 | ------------------------------------------------ | -------- | ----------------------------------------------------------------------------------------- |
 | `NODE_ENV`, `PORT`, `JWT_EXPIRES_IN`             | optional | Unchanged                                                                                 |
-| `MONGODB_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`     | required | Unchanged; a separate database name in development                          |
-| `APP_URL`                                        | required | The client origin users see (email links, Stripe redirects); one of `CLIENT_ORIGIN`       |
+| `MONGODB_URI`, `JWT_SECRET`                      | required | Unchanged; a separate database name in development                          |
+| `CLIENT_ORIGIN`                                  | required | The one client address: CORS, and every link sent to users (email links, Stripe redirects) |
 | `SEARCH_IP_HASH_KEY`                             | required | ≥ 32 chars (D6); also keys the rate-limit IP hashes. Changing it resets that day's guest counts and open windows |
 | `OPENTRIPMAP_API_KEY`                            | lazy     | Unchanged                                                                                 |
 | `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME` | lazy     | Verified Brevo sender; name defaults to `Wandr`. No key → `NOT_CONFIGURED`                |
@@ -1149,7 +1149,7 @@ A client test checks that every code the server can raise has a text in `message
 | `STRIPE_WEBHOOK_SECRET`                          | lazy     | CLI secret in development, Dashboard endpoint secret on Render                            |
 | `STRIPE_PRICE_PLUS_MONTHLY`, `STRIPE_PRICE_PLUS_YEARLY`, `STRIPE_PRICE_PLACEMENT` | lazy | Test-mode price IDs                                          |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`                 | lazy     | The exact Gemini 3.5 Flash Lite model ID (C21)                                            |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | lazy | `VAPID_SUBJECT` = `APP_URL` (no published contact email, D5)                          |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | lazy | `VAPID_SUBJECT` = `CLIENT_ORIGIN` (no published contact email, D5)                          |
 | `JOBS_TOKEN`                                     | lazy     | ≥ 32 chars; unset → job routes 404                                                        |
 
 **Client** (Vercel): only `VITE_API_BASE_URL`, unchanged. The Socket.IO origin derives from it; the VAPID public key comes from `GET /api/push/key`; Stripe URLs come from the server.

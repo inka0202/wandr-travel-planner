@@ -30,7 +30,7 @@ NFR-G4; architecture §9.2 (AuthToken), §12 (`resendVerification`), §16.
 
 **The link**
 
-- [ ] The link is `${APP_URL}/verify-email#token=…`. Opening it **never uses the token**: the page
+- [ ] The link is `${CLIENT_ORIGIN}/verify-email#token=…`. Opening it **never uses the token**: the page
       shows a **"Confirm email"** button, and only pressing it sends the token to the server.
 - [ ] Confirming works on any device, logged in or not.
 - [ ] A token works once and only for 24 hours. Only its SHA-256 hash is stored.
@@ -116,8 +116,7 @@ rights". The full text is drafted in this branch for review.
 - **`utils/authTokens.js`**: `issue(user, purpose)` (32 random bytes base64url, stores the
   SHA-256 hash, deletes older tokens of that purpose, returns the raw token) and
   `consume(token, purpose)` (`findOneAndDelete({ tokenHash, purpose, expiresAt > now })`).
-- **Env:** `APP_URL` becomes **required** (§22): must be one of `CLIENT_ORIGIN`. Set it on Render
-  before deploying.
+- **Env:** links use `CLIENT_ORIGIN`, the client's address. Nothing new to set.
 - **Routes:** `POST /auth/register` (+ `termsAccepted`, sends `verifyEmail`, returns `emailSent`);
   `POST /auth/verify-email { token }` (no login; own `authToken` limiter); `POST
   /auth/resend-verification` (login, `resendVerification` limiter per user + IP).
@@ -133,7 +132,7 @@ rights". The full text is drafted in this branch for review.
 ## 8. How to test
 
 - Server: register without the checkbox (400); new user unverified + `termsAcceptedAt` set;
-  `verifyEmail` sent with a link to `APP_URL` (Brevo mocked; the token in the link is the one
+  `verifyEmail` sent with a link to `CLIENT_ORIGIN` (Brevo mocked; the token in the link is the one
   stored as a hash); verify once (200), twice (`TOKEN_INVALID`), expired, unknown, wrong purpose;
   parallel verify (one wins); resend invalidates older links; resend limits (3/user, 10/IP);
   already verified; budget used up and Brevo down on register and resend; no token or address in
