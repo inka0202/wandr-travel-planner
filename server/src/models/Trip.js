@@ -62,7 +62,10 @@ const tripSchema = new mongoose.Schema(
       required: true,
       validate: {
         validator: function (v) {
-          return v >= this.startDate;
+          // In an update validator `this` is the query, not the trip.
+          const start =
+            this instanceof mongoose.Query ? this.getUpdate()?.$set?.startDate : this.startDate;
+          return start == null || v >= new Date(start);
         },
         message: 'endDate must be on or after startDate',
       },

@@ -1,7 +1,15 @@
-import Trip from '../models/Trip.js';
-import User from '../models/User.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { ApiError } from '../utils/ApiError.js';
+import * as tripService from '../services/tripService.js';
+
+const pickAttractions = (savedAttractions = []) =>
+  savedAttractions.map(({ xid, name, latitude, longitude, kind, address }) => ({
+    xid,
+    name,
+    latitude,
+    longitude,
+    kind,
+    address,
+  }));
 
 /**
  * Copy only the fields createTripValidator checks. Never spread req.body into a
@@ -21,68 +29,45 @@ export const pickCreateTripFields = (body) => {
     startDate,
     endDate,
     notes,
-    savedAttractions: savedAttractions.map(({ xid, name, latitude, longitude, kind, address }) => ({
-      xid,
-      name,
-      latitude,
-      longitude,
-      kind,
-      address,
-    })),
+    savedAttractions: pickAttractions(savedAttractions),
   };
 };
 
+export const pickUpdateTripFields = (body) => ({
+  title: body.title,
+  startDate: body.startDate,
+  endDate: body.endDate,
+  notes: body.notes ?? '',
+  savedAttractions: pickAttractions(body.savedAttractions),
+});
+
 export const createTrip = asyncHandler(async (req, res) => {
-  const fields = pickCreateTripFields(req.body);
-  const owner = req.user._id;
-  const now = new Date();
-  const trip = await Trip.create({
-    ...fields,
-    user: owner,
-    owner,
-    origin: 'manual',
-    title: fields.destination.name,
-    members: [{ user: owner, role: 'owner', addedAt: now, seenAt: now }],
+  const trip = await tripService.create({
+    user: req.user,
+    fields: pickCreateTripFields(req.body),
   });
-  await User.updateOne({ _id: owner }, { $inc: { 'ownedTrips.manual': 1 } });
   res.status(201).json({ trip });
 });
 
 export const listTrips = asyncHandler(async (req, res) => {
-  // Newest first, no need to populate user — it's always req.user
-  const trips = await Trip.find({ user: req.user._id }).sort({ createdAt: -1 }).lean(); // .lean() = plain objects, ~5x faster reads
+  const trips = await tripService.listForUser(req.user);
   res.json({ trips });
 });
 
 export const getTrip = asyncHandler(async (req, res) => {
-  const trip = await Trip.findOne({
-    _id: req.params.id,
-    user: req.user._id, // critical — prevents reading other users' trips
-  });
-  if (!trip) throw new ApiError(404, 'Trip not found', 'TRIP_NOT_FOUND');
-  res.json({ trip });
+  res.json({ trip: req.tripCtx.trip });
 });
 
-export const updateNotes = asyncHandler(async (req, res) => {
-  const trip = await Trip.findOneAndUpdate(
-    { _id: req.params.id, user: req.user._id },
-    { notes: req.body.notes },
-    { new: true, runValidators: true },
-  );
-  if (!trip) throw new ApiError(404, 'Trip not found', 'TRIP_NOT_FOUND');
+export const updateTrip = asyncHandler(async (req, res) => {
+  const trip = await tripService.update({
+    ctx: req.tripCtx,
+    version: Number(req.body.version),
+    fields: pickUpdateTripFields(req.body),
+  });
   res.json({ trip });
 });
 
 export const deleteTrip = asyncHandler(async (req, res) => {
-  const trip = await Trip.findOneAndDelete({
-    _id: req.params.id,
-    user: req.user._id,
-  });
-  if (!trip) throw new ApiError(404, 'Trip not found', 'TRIP_NOT_FOUND');
-  const bucket = trip.origin === 'ai' ? 'ai' : 'manual';
-  await User.updateOne(
-    { _id: req.user._id, [`ownedTrips.${bucket}`]: { $gt: 0 } },
-    { $inc: { [`ownedTrips.${bucket}`]: -1 } },
-  );
+  await tripService.remove({ ctx: req.tripCtx });
   res.status(204).end();
 });

@@ -2,17 +2,18 @@ import { Router } from 'express';
 import { verifyJWT } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { tripLimiter } from '../middleware/rateLimit.js';
+import { requireTripAccess } from '../middleware/requireTripAccess.js';
 import {
   createTrip,
   listTrips,
   getTrip,
-  updateNotes,
+  updateTrip,
   deleteTrip,
 } from '../controllers/trip.controller.js';
 import {
   createTripValidator,
   tripIdValidator,
-  updateNotesValidator,
+  updateTripValidator,
 } from '../validators/trip.validators.js';
 
 const router = Router();
@@ -23,8 +24,8 @@ router.use(verifyJWT);
 
 router.get('/', listTrips);
 router.post('/', createTripValidator, validate, createTrip);
-router.get('/:id', tripIdValidator, validate, getTrip);
-router.patch('/:id', updateNotesValidator, validate, updateNotes);
-router.delete('/:id', tripIdValidator, validate, deleteTrip);
+router.get('/:id', tripIdValidator, validate, requireTripAccess('view'), getTrip);
+router.patch('/:id', updateTripValidator, validate, requireTripAccess('edit'), updateTrip);
+router.delete('/:id', tripIdValidator, validate, requireTripAccess('delete'), deleteTrip);
 
 export default router;

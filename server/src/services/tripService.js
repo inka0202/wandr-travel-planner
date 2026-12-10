@@ -1,0 +1,109 @@
+import Trip from '../models/Trip.js';
+import User from '../models/User.js';
+import { ApiError } from '../utils/ApiError.js';
+import { PLANS } from '../config/plans.js';
+import { planKeyOf } from '../utils/plan.js';
+import { checkStartDate } from '../utils/tripDates.js';
+import { loadTripAccess } from '../access/tripAccess.js';
+import { can } from '../access/can.js';
+
+const bucketOf = (origin) => (origin === 'ai' ? 'ai' : 'manual');
+const counter = (bucket) => `ownedTrips.${bucket}`;
+
+// $not also matches a missing counter, which reads as 0.
+const reserveFilter = (plan, bucket) => {
+  if (plan === 'plus') {
+    const total = {
+      $add: [{ $ifNull: ['$ownedTrips.manual', 0] }, { $ifNull: ['$ownedTrips.ai', 0] }],
+    };
+    return { $expr: { $lt: [total, PLANS.plus.trips.total] } };
+  }
+  const limits = PLANS.free.trips;
+  const other = bucket === 'ai' ? 'manual' : 'ai';
+  return {
+    [counter(bucket)]: { $not: { $gte: limits[bucket] } },
+    [counter(other)]: { $not: { $gt: limits[other] } },
+  };
+};
+
+const limitError = async (userId, plan, bucket) => {
+  if (plan === 'plus') return new ApiError(403, 'Plus trip limit reached', 'TRIP_LIMIT_PLUS');
+  const { ownedTrips } = await User.findById(userId).select('ownedTrips').lean();
+  const { manual = 0, ai = 0 } = ownedTrips ?? {};
+  const limits = PLANS.free.trips;
+  if (manual > limits.manual || ai > limits.ai) {
+    return new ApiError(403, 'Over the Free trip limit', 'TRIP_LIMIT_OVER_FREE');
+  }
+  if (bucket === 'ai') return new ApiError(403, 'AI trip limit reached', 'TRIP_LIMIT_AI');
+  return new ApiError(403, 'Manual trip limit reached', 'TRIP_LIMIT_MANUAL', {
+    aiSlotFree: ai < limits.ai,
+  });
+};
+
+const release = (userId, bucket) =>
+  User.updateOne(
+    { _id: userId, [counter(bucket)]: { $gt: 0 } },
+    { $inc: { [counter(bucket)]: -1 } },
+  );
+
+export const create = async ({ user, fields, origin = 'manual', copiedFrom = null }) => {
+  const plan = planKeyOf(user);
+  if (plan === 'partner') throw new ApiError(403, 'Partners have no trips', 'PARTNER_NO_TRIPS');
+  if (!PLANS[plan].trips.total) {
+    throw new ApiError(403, 'Email not verified', 'EMAIL_NOT_VERIFIED');
+  }
+
+  const bucket = bucketOf(origin);
+  const reserved = await User.updateOne(
+    { _id: user._id, ...reserveFilter(plan, bucket) },
+    { $inc: { [counter(bucket)]: 1 } },
+  );
+  if (!reserved.modifiedCount) throw await limitError(user._id, plan, bucket);
+
+  try {
+    const now = new Date();
+    return await Trip.create({
+      ...fields,
+      title: fields.title ?? fields.destination.name,
+      user: user._id,
+      owner: user._id,
+      origin,
+      copiedFrom,
+      members: [{ user: user._id, role: 'owner', addedAt: now, seenAt: now }],
+    });
+  } catch (err) {
+    await release(user._id, bucket);
+    throw err;
+  }
+};
+
+export const listForUser = (user) =>
+  Trip.find({ 'members.user': user._id }).sort({ createdAt: -1 }).lean();
+
+const dateOnly = (d) => new Date(d).toISOString().slice(0, 10);
+
+export const update = async ({ ctx, version, fields }) => {
+  // Past trips stay editable: the start-date rule only applies to a new start.
+  if (fields.startDate !== dateOnly(ctx.trip.startDate)) {
+    const message = checkStartDate(fields.startDate);
+    if (message) throw new ApiError(400, message, 'VALIDATION_ERROR');
+  }
+
+  const updated = await Trip.findOneAndUpdate(
+    { _id: ctx.trip._id, 'members.user': ctx.actor._id, version },
+    { $set: fields, $inc: { version: 1 } },
+    { new: true, runValidators: true },
+  );
+  if (updated) return updated;
+
+  const fresh = await loadTripAccess({ tripId: ctx.trip._id, user: ctx.actor });
+  const allowed = await can(fresh, 'edit');
+  if (!allowed.ok) throw new ApiError(allowed.status, 'Trip edit denied', allowed.code);
+  throw new ApiError(409, 'Trip was changed by someone else', 'TRIP_VERSION_CONFLICT');
+};
+
+export const remove = async ({ ctx }) => {
+  const deleted = await Trip.findOneAndDelete({ _id: ctx.trip._id, owner: ctx.actor._id });
+  if (!deleted) throw new ApiError(404, 'Trip not found', 'TRIP_NOT_FOUND');
+  await release(deleted.owner, bucketOf(deleted.origin));
+};
