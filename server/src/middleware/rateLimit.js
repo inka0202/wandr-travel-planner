@@ -1,5 +1,6 @@
 import rateLimit from 'express-rate-limit';
 import { BURST } from '../config/plans.js';
+import { MongoRateLimitStore } from './rateLimitStore.js';
 
 // One instance per route group: instances share nothing, so each group
 // gets its own counter (audit §6.7). All limits are per IP.
@@ -8,7 +9,11 @@ const limited = (message) => ({
   error: { message, code: 'RATE_LIMITED' },
 });
 
-const headers = { standardHeaders: true, legacyHeaders: false };
+const common = (name) => ({
+  store: new MongoRateLimitStore(name),
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 // Successful logins (status < 400) don't count, so logging in and out
 // repeatedly is never blocked.
@@ -16,13 +21,13 @@ export const loginLimiter = rateLimit({
   ...BURST.login,
   skipSuccessfulRequests: true,
   message: limited('Too many failed login attempts. Try again in 15 minutes.'),
-  ...headers,
+  ...common('login'),
 });
 
 export const registerLimiter = rateLimit({
   ...BURST.register,
   message: limited('Too many accounts created. Try again in an hour.'),
-  ...headers,
+  ...common('register'),
 });
 
 // Mounted before verifyJWT, so requests with bad tokens are counted too and
@@ -30,18 +35,18 @@ export const registerLimiter = rateLimit({
 export const tripLimiter = rateLimit({
   ...BURST.trips,
   message: limited('Too many requests. Try again in 15 minutes.'),
-  ...headers,
+  ...common('trips'),
 });
 
 export const publicTripLimiter = rateLimit({
   ...BURST.public,
   message: limited('Too many requests. Try again in 15 minutes.'),
-  ...headers,
+  ...common('public'),
 });
 
 // Shared by geocode, weather and attractions until they get their own limiters.
 export const publicApiLimiter = rateLimit({
   ...BURST.geocode,
   message: limited('Too many requests. Try again in 15 minutes.'),
-  ...headers,
+  ...common('publicApi'),
 });

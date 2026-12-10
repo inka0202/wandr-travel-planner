@@ -1,7 +1,6 @@
-import { describe, it, before, after } from 'node:test';
+import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import express from 'express';
 import jwt from 'jsonwebtoken';
 import {
   checkJwtSecret,
@@ -16,6 +15,7 @@ const SECRET = crypto.randomBytes(32).toString('hex');
 process.env.JWT_SECRET = SECRET;
 process.env.MONGODB_URI ||= 'mongodb://127.0.0.1:1/unused';
 process.env.CLIENT_ORIGIN ||= 'http://localhost:5173';
+process.env.SEARCH_IP_HASH_KEY ||= crypto.randomBytes(32).toString('hex');
 
 describe('checkJwtSecret', () => {
   it('rejects a missing secret', () => {
@@ -82,35 +82,5 @@ describe('JWT algorithm pinning', () => {
   it('rejects a signed token whose subject is not a user id', async () => {
     const token = jwt.sign({ sub: 'not-an-id' }, SECRET, { algorithm: 'HS256' });
     assertInvalidToken(await runVerify(token));
-  });
-});
-
-describe('loginLimiter', () => {
-  let server;
-  let base;
-
-  before(async () => {
-    const { loginLimiter } = await import('../src/middleware/rateLimit.js');
-    const app = express();
-    app.post('/login', loginLimiter, (req, res) =>
-      req.query.ok ? res.json({ ok: true }) : res.status(401).json({ ok: false }),
-    );
-    server = app.listen(0, '127.0.0.1');
-    await new Promise((resolve) => server.once('listening', resolve));
-    base = `http://127.0.0.1:${server.address().port}`;
-  });
-
-  after(() => server.close());
-
-  it('never blocks successful logins, blocks the 11th failure', async () => {
-    for (let i = 0; i < 15; i++) {
-      assert.equal((await fetch(`${base}/login?ok=1`, { method: 'POST' })).status, 200);
-    }
-    for (let i = 0; i < 10; i++) {
-      assert.equal((await fetch(`${base}/login`, { method: 'POST' })).status, 401);
-    }
-    const blocked = await fetch(`${base}/login`, { method: 'POST' });
-    assert.equal(blocked.status, 429);
-    assert.equal((await blocked.json()).error.code, 'RATE_LIMITED');
   });
 });

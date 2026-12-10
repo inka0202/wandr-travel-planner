@@ -59,6 +59,7 @@ export const startTestApp = async ({ nodeEnv = 'test', env = {} } = {}) => {
     NODE_ENV: nodeEnv,
     MONGODB_URI: mongod.getUri(),
     JWT_SECRET: crypto.randomBytes(32).toString('hex'),
+    SEARCH_IP_HASH_KEY: crypto.randomBytes(32).toString('hex'),
     JWT_EXPIRES_IN: '1h',
     CLIENT_ORIGIN: ALLOWED_ORIGIN,
     OPENTRIPMAP_API_KEY: TEST_OTM_KEY,

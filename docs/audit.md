@@ -157,7 +157,7 @@ All three server calls go through `utils/fetchWithTimeout.js` (8 s timeout since
 | What                                                                                                                                   | Where                                                            | Effect of losing it                                                                                                                                                                                  |
 | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | API response cache: a `Map` with TTLs (geocode 7 d, weather 30 min, attractions 24 h) plus a `setInterval` cleanup every 10 min        | [utils/cache.js](../server/src/utils/cache.js) (`store`)         | After a restart every lookup goes upstream again. The main concern is the OpenTripMap free quota. Capped at 1000 entries, oldest evicted (Group 1 stopgap; at 137a15e it had no size limit, see §6). |
-| Rate-limit counters: express-rate-limit default `MemoryStore` for `loginLimiter`, `registerLimiter`, `tripLimiter`, `publicApiLimiter` | [middleware/rateLimit.js](../server/src/middleware/rateLimit.js) | Counters reset on restart, so the brute-force limit on login resets too. They would also not be shared if there were ever more than one instance.                                                    |
+| Rate-limit counters: express-rate-limit default `MemoryStore` for `loginLimiter`, `registerLimiter`, `tripLimiter`, `publicApiLimiter` | [middleware/rateLimit.js](../server/src/middleware/rateLimit.js) | Counters reset on restart, so the brute-force limit on login resets too. They would also not be shared if there were ever more than one instance. _Fixed by `chore/persistent-store` (MongoDB store)._ |
 | `process.uptime()` in `/health`                                                                                                        | [app.js](../server/src/app.js)                                   | Cosmetic.                                                                                                                                                                                            |
 
 Not in memory: sessions (JWT is stateless) and a token blacklist (none exists, `logout` is a no-op).
@@ -276,7 +276,7 @@ Client-side but similar: favourited attractions on the search page are only Reac
 | fix/weather-upstream   | done                      | `8d7386c` (Phase 1), `c29c3df` (Phase 2) | TripPage shows nothing on a weather error (→ 5)                                                 |
 | fix/usefetch-stale     | done                      | `4128fd6`                                | aborting stale requests (→ 5)                                                                   |
 | Group 3, chore/cleanup | done                      | `6360f9c`                                | `publicApiLimiter` still uses `max` (→ 4); ProfilePage stub, notes endpoint (→ 5)               |
-| Group 4                | open                      | –                                        | –                                                                                               |
+| Group 4                | in progress               | –                                        | done: limiter store (`chore/persistent-store`); open: persistent cache, shared `publicApiLimiter`, error format, JWT revocation, localStorage decision |
 | Group 5                | open, fixed with features | –                                        | –                                                                                               |
 
 ### Group 1. Security: fix first, branch fix/security (done)
@@ -401,7 +401,7 @@ error screen. Everything else is behaviour-neutral.
 - `hooks/useAuthSubmit.js`: the shared `?next=` redirect (through the unchanged `safeNext`) and
   connection error for Login and Register; each page keeps its own error-code messages.
 
-Deferred: publicApiLimiter still uses `max` (Group 4 limiter work).
+Deferred: publicApiLimiter still uses `max` (Group 4 limiter work). _Fixed by `chore/plans`: every limiter takes `limit` and `windowMs` from `BURST`._
 
 ### Group 4. Not fixed now: will be replaced by shared modules (architecture work, later)
 
@@ -413,6 +413,8 @@ rate-limit store, one API error format) will be described in docs/architecture.m
 - The shared publicApiLimiter → per-user daily search limits by plan (30/60/150).
 - Rate-limit counters reset on every restart → keep them in a persistent store (MongoDB),
   together with the per-user limits. Add tests for `tripLimiter` and `registerLimiter` when the limiters move there.
+  _Fixed by `chore/persistent-store`: `middleware/rateLimitStore.js` on the `ratelimits` collection (IPs
+  stored only as keyed hashes), with tests for `tripLimiter` and `registerLimiter`._
 - The error format → one standard API error format. (Generic 5xx in production is done since Group 1;
   `ApiError.isOperational` is still set but never read.)
 - JWT revocation → a tokenVersion field, added with the password reset feature.

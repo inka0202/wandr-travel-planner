@@ -21,9 +21,12 @@ import dns from 'node:dns';
 import mongoose from 'mongoose';
 import User from '../src/models/User.js';
 import Trip from '../src/models/Trip.js';
+import Usage from '../src/models/Usage.js';
+import CacheEntry from '../src/models/CacheEntry.js';
+import RateLimit from '../src/models/RateLimit.js';
 
 const APPLY = process.argv.includes('--apply');
-const MODELS = [User, Trip];
+const MODELS = [User, Trip, Usage, CacheEntry, RateLimit];
 
 // Same workaround as src/config/db.js: Windows router DNS fails SRV lookups.
 dns.setServers(['8.8.8.8', '1.1.1.1']);
