@@ -25,6 +25,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 export const ALLOWED_ORIGIN = 'http://localhost:5173';
 export const TEST_OTM_KEY = 'test-opentripmap-key';
+export const TEST_BREVO_KEY = 'test-brevo-key';
+export const TEST_EMAIL_FROM = 'noreply@wandr.test';
 
 /** URLs the app tried to fetch without a stub. Checked by assertNoRealFetch(). */
 const unexpectedFetches = [];
@@ -63,6 +65,8 @@ export const startTestApp = async ({ nodeEnv = 'test', env = {} } = {}) => {
     JWT_EXPIRES_IN: '1h',
     CLIENT_ORIGIN: ALLOWED_ORIGIN,
     OPENTRIPMAP_API_KEY: TEST_OTM_KEY,
+    BREVO_API_KEY: TEST_BREVO_KEY,
+    EMAIL_FROM: TEST_EMAIL_FROM,
     ...env,
   });
 
