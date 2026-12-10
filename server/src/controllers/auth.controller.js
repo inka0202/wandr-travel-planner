@@ -3,8 +3,31 @@ import User from '../models/User.js';
 import { generateToken } from '../utils/generateToken.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { planKeyOf } from '../utils/plan.js';
+import { PLANS, LIMITS } from '../config/plans.js';
 
 const SALT_ROUNDS = 12;
+
+const UI_LIMITS = Object.freeze({
+  chatMessageMaxChars: LIMITS.chatMessageMaxChars,
+  aiMessageMaxChars: LIMITS.aiMessageMaxChars,
+  reviewMaxChars: LIMITS.reviewMaxChars,
+  ratingMin: LIMITS.ratingMin,
+  ratingMax: LIMITS.ratingMax,
+  tripTitleMaxChars: LIMITS.tripTitleMaxChars,
+  attractionsPerTrip: LIMITS.attractionsPerTrip,
+});
+
+// The only user fields sent to the client.
+const publicUser = (user) => ({
+  _id: user._id,
+  email: user.email,
+  displayName: user.displayName ?? null,
+  accountType: user.accountType,
+  emailVerified: Boolean(user.emailVerifiedAt),
+  isAdmin: user.isAdmin,
+  needsTerms: !user.termsAcceptedAt,
+});
 
 export const register = asyncHandler(async (req, res) => {
   const { email, password, displayName } = req.body;
@@ -18,8 +41,7 @@ export const register = asyncHandler(async (req, res) => {
   const user = await User.create({ email, passwordHash, displayName, emailVerifiedAt: new Date() });
 
   const token = generateToken(user);
-  // user.toJSON() strips passwordHash via the schema transform
-  res.status(201).json({ user, token });
+  res.status(201).json({ user: publicUser(user), token });
 });
 
 export const login = asyncHandler(async (req, res) => {
@@ -37,12 +59,28 @@ export const login = asyncHandler(async (req, res) => {
   }
 
   const token = generateToken(user);
-  res.json({ user, token });
+  res.json({ user: publicUser(user), token });
 });
 
 export const me = asyncHandler(async (req, res) => {
   // verifyJWT already attached req.user
-  res.json({ user: req.user });
+  const user = req.user;
+  const key = planKeyOf(user);
+  const { manual = 0, ai = 0 } = user.ownedTrips ?? {};
+  const free = PLANS.free.trips;
+  const stripe = user.stripe ?? {};
+
+  res.json({
+    user: publicUser(user),
+    plan: { key, limits: PLANS[key], fixed: UI_LIMITS },
+    trips: { manual, ai, overFreeLimit: key === 'free' && (manual > free.manual || ai > free.ai) },
+    billing: {
+      status: stripe.status ?? null,
+      currentPeriodEnd: stripe.currentPeriodEnd ?? null,
+      cancelAtPeriodEnd: stripe.cancelAtPeriodEnd ?? false,
+      paymentFailed: stripe.status === 'past_due',
+    },
+  });
 });
 
 export const logout = asyncHandler(async (req, res) => {
