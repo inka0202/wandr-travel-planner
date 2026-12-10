@@ -33,6 +33,12 @@ export const tripLimiter = rateLimit({
   ...headers,
 });
 
+export const publicTripLimiter = rateLimit({
+  ...BURST.public,
+  message: limited('Too many requests. Try again in 15 minutes.'),
+  ...headers,
+});
+
 // Shared by geocode, weather and attractions until they get their own limiters.
 export const publicApiLimiter = rateLimit({
   ...BURST.geocode,
