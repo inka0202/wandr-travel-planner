@@ -44,9 +44,14 @@ export const publicTripLimiter = rateLimit({
   ...common('public'),
 });
 
-// Shared by geocode, weather and attractions until they get their own limiters.
-export const publicApiLimiter = rateLimit({
+export const geocodeLimiter = rateLimit({
   ...BURST.geocode,
   message: limited('Too many requests. Try again in 15 minutes.'),
-  ...common('publicApi'),
+  ...common('geocode'),
+});
+
+export const searchLimiter = rateLimit({
+  ...BURST.search,
+  message: limited('Too many requests. Try again in 15 minutes.'),
+  ...common('search'),
 });

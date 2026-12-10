@@ -156,7 +156,7 @@ All three server calls go through `utils/fetchWithTimeout.js` (8 s timeout since
 
 | What                                                                                                                                   | Where                                                            | Effect of losing it                                                                                                                                                                                  |
 | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API response cache: a `Map` with TTLs (geocode 7 d, weather 30 min, attractions 24 h) plus a `setInterval` cleanup every 10 min        | [utils/cache.js](../server/src/utils/cache.js) (`store`)         | After a restart every lookup goes upstream again. The main concern is the OpenTripMap free quota. Capped at 1000 entries, oldest evicted (Group 1 stopgap; at 137a15e it had no size limit, see §6). |
+| API response cache: a `Map` with TTLs (geocode 7 d, weather 30 min, attractions 24 h) plus a `setInterval` cleanup every 10 min        | [utils/cache.js](../server/src/utils/cache.js) (`store`)         | After a restart every lookup goes upstream again. The main concern is the OpenTripMap free quota. Capped at 1000 entries, oldest evicted (Group 1 stopgap; at 137a15e it had no size limit, see §6). _Fixed by `chore/quota-service`: MongoDB cache (`cacheStore`); `utils/cache.js` removed._ |
 | Rate-limit counters: express-rate-limit default `MemoryStore` for `loginLimiter`, `registerLimiter`, `tripLimiter`, `publicApiLimiter` | [middleware/rateLimit.js](../server/src/middleware/rateLimit.js) | Counters reset on restart, so the brute-force limit on login resets too. They would also not be shared if there were ever more than one instance. _Fixed by `chore/persistent-store` (MongoDB store)._ |
 | `process.uptime()` in `/health`                                                                                                        | [app.js](../server/src/app.js)                                   | Cosmetic.                                                                                                                                                                                            |
 
@@ -182,7 +182,7 @@ Client-side but similar: favourited attractions on the search page are only Reac
    - `algorithms` and `JWT_SECRET` strength: Fixed by fix/security (§8 Group 1).
 7. **Rate-limiter design.**
    - `authLimiter` is one shared instance for login and register: 5 attempts in total per IP per 15 min, and **successful** logins count too (`skipSuccessfulRequests` is not set). Users behind a shared NAT can lock each other out. Fixed by fix/security (§8 Group 1): `loginLimiter` and `registerLimiter`.
-   - `publicApiLimiter` is one instance shared by geocode, weather and attractions. One search costs 3 requests (at 137a15e; 2 since decision 0003), so a user is blocked after about 10 searches in 15 min. Open → Group 4.
+   - `publicApiLimiter` is one instance shared by geocode, weather and attractions. One search costs 3 requests (at 137a15e; 2 since decision 0003), so a user is blocked after about 10 searches in 15 min. Fixed by chore/quota-service: separate `geocodeLimiter` and `searchLimiter`, and `/api/weather` is removed (decision 0005).
    - Trip routes have no limit, and `apiLimiter` is defined but never used. Fixed: `tripLimiter` by fix/security (§8 Group 1), `apiLimiter` removed by chore/cleanup (§8 Group 3).
 8. **`dns.setServers(['8.8.8.8','1.1.1.1'])`** ([db.js](../server/src/config/db.js)) is a Windows-dev workaround that also applies in production, which overrides Render's resolver for the whole process. It should only run in development. Fixed by fix/security (§8 Group 1).
 9. Upstream calls have no timeout, so a hanging Open-Meteo or OpenTripMap request ties up the request until the client gives up (the client allows 15 s, or 90 s for geocode). Fixed by fix/security (§8 Group 1): `utils/fetchWithTimeout.js`, 8 s.
@@ -194,8 +194,8 @@ Client-side but similar: favourited attractions on the search page are only Reac
 - `ISO_DATE` regex ([trip.validators.js](../server/src/validators/trip.validators.js)) accepts `2026-13-45`. Mongoose then throws a CastError (400), but the message is unclear. Use `isISO8601({ strict: true })`. There is no upper bound on trip length or year. Fixed by fix/security (§8 Group 1): strict ISO dates, `utils/tripDates.js` (max 30 days, start at most 2 years ahead).
 - `savedAttractions.*.xid` and `.name` are `optional()` in the validator but `required` in the schema, so the error comes from Mongoose instead of the validator. There are no length limits on name, kind or address. Fixed by fix/security (§8 Group 1).
 - `validate.js` comment promises a `details` array that is never returned. Fixed by chore/cleanup (§8 Group 3).
-- Geocode "no results" (404) is not cached, so repeated misspellings always go upstream. Open → Group 4.
-- The cache has no in-flight de-duplication, so concurrent identical cold requests each go upstream. Open → Group 4.
+- Geocode "no results" (404) is not cached, so repeated misspellings always go upstream. Fixed by chore/quota-service: cached as "not found" for 24 h.
+- The cache has no in-flight de-duplication, so concurrent identical cold requests each go upstream. Fixed by chore/quota-service: `callProvider` shares one request per key.
 
 ### Duplicated and dead code
 
@@ -276,7 +276,7 @@ Client-side but similar: favourited attractions on the search page are only Reac
 | fix/weather-upstream   | done                      | `8d7386c` (Phase 1), `c29c3df` (Phase 2) | TripPage shows nothing on a weather error (→ 5)                                                 |
 | fix/usefetch-stale     | done                      | `4128fd6`                                | aborting stale requests (→ 5)                                                                   |
 | Group 3, chore/cleanup | done                      | `6360f9c`                                | `publicApiLimiter` still uses `max` (→ 4); ProfilePage stub, notes endpoint (→ 5)               |
-| Group 4                | in progress               | –                                        | done: limiter store (`chore/persistent-store`); open: persistent cache, shared `publicApiLimiter`, error format, JWT revocation, localStorage decision |
+| Group 4                | in progress               | –                                        | done: limiter store (`chore/persistent-store`); persistent cache, 404 caching, in-flight de-duplication, limiter split (`chore/quota-service`); open: error format, JWT revocation, localStorage decision |
 | Group 5                | open, fixed with features | –                                        | –                                                                                               |
 
 ### Group 1. Security: fix first, branch fix/security (done)
@@ -409,8 +409,9 @@ The shared server modules for these items (a quota service with a MongoDB cache 
 rate-limit store, one API error format) will be described in docs/architecture.md (not written yet).
 
 - Caching 404 results, in-flight de-duplication, a persistent cache → a quota service with a MongoDB TTL cache.
-  (The max-entries cap is in place since Group 1, as a stopgap.)
-- The shared publicApiLimiter → per-user daily search limits by plan (30/60/150).
+  (The max-entries cap is in place since Group 1, as a stopgap.) _Fixed by `chore/quota-service`._
+- The shared publicApiLimiter → per-user daily search limits by plan (30/60/150). _Limiter split fixed by
+  `chore/quota-service`; the daily search limits come with the search feature (`consumePersonal` is ready)._
 - Rate-limit counters reset on every restart → keep them in a persistent store (MongoDB),
   together with the per-user limits. Add tests for `tripLimiter` and `registerLimiter` when the limiters move there.
   _Fixed by `chore/persistent-store`: `middleware/rateLimitStore.js` on the `ratelimits` collection (IPs

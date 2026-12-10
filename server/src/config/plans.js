@@ -95,6 +95,8 @@ export const LIMITS = deepFreeze({
   aiToolRoundsMax: 3,
   aiHistoryMessages: 10,
   geocodeNotFoundTtlHours: 24,
+  geocodeCacheTtlHours: 7 * 24,
+  attractionsCacheTtlHours: 24,
 });
 
 export const BUDGETS = deepFreeze({

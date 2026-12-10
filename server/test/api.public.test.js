@@ -39,26 +39,6 @@ const GEOCODE_OK = {
   ],
 };
 
-const days = ['2026-11-20', '2026-11-21'];
-const FORECAST_OK = {
-  timezone: 'Europe/Warsaw',
-  current: {
-    temperature_2m: 4.4,
-    apparent_temperature: 1.2,
-    weather_code: 3,
-    wind_speed_10m: 12.6,
-    relative_humidity_2m: 80,
-  },
-  daily: {
-    time: days,
-    temperature_2m_max: [5.4, 6.6],
-    temperature_2m_min: [-1.2, 0.4],
-    weather_code: [3, 61],
-    precipitation_probability_max: [10, null],
-    wind_speed_10m_max: [14.2, 20.5],
-  },
-};
-
 const ATTRACTIONS_OK = [
   {
     xid: 'N1',
@@ -74,106 +54,6 @@ const ATTRACTIONS_OK = [
 /** Stubs fetch with a fixed response and returns the mock (for call counts and URLs). */
 const stubFetch = (impl) => mock.method(globalThis, 'fetch', impl);
 
-// --- weather --------------------------------------------------------------------
-
-describe('GET /api/weather', () => {
-  it('returns the normalized forecast', async () => {
-    const fetchMock = stubFetch(async () => json(FORECAST_OK));
-    const res = await ctx.api(nextIp()).get('/api/weather?lat=52.23&lng=21.01&tz=Europe/Warsaw');
-    assert.equal(res.status, 200);
-    assert.equal(res.body.current.temp, 4);
-    assert.equal(res.body.daily.length, 2);
-    assert.equal(res.body.daily[1].precipitationProb, 0);
-    assert.equal(fetchMock.mock.callCount(), 1);
-    const url = new URL(fetchMock.mock.calls[0].arguments[0]);
-    assert.equal(url.hostname, 'api.open-meteo.com');
-    assert.equal(url.searchParams.get('timezone'), 'Europe/Warsaw');
-    assert.deepEqual(Object.fromEntries(url.searchParams), {
-      latitude: '52.23',
-      longitude: '21.01',
-      timezone: 'Europe/Warsaw',
-      forecast_days: '7',
-      current:
-        'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m',
-      daily:
-        'temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,wind_speed_10m_max',
-    });
-  });
-
-  it('a second identical request is served from the cache', async () => {
-    const fetchMock = stubFetch(async () => json(FORECAST_OK));
-    const api = ctx.api(nextIp());
-    const first = await api.get('/api/weather?lat=10.5&lng=20.5&tz=auto');
-    const second = await api.get('/api/weather?lat=10.5&lng=20.5&tz=auto');
-    assert.equal(first.status, 200);
-    assert.equal(second.status, 200);
-    assert.deepEqual(second.body, first.body);
-    assert.equal(fetchMock.mock.callCount(), 1);
-  });
-
-  it('400 INVALID_TZ for an unknown tz, without calling upstream', async () => {
-    const fetchMock = stubFetch(async () => json(FORECAST_OK));
-    const api = ctx.api(nextIp());
-    for (const tz of ['Mars/Olympus', '../../etc', 'x'.repeat(200)]) {
-      const res = await api.get(`/api/weather?lat=1&lng=1&tz=${encodeURIComponent(tz)}`);
-      assert.equal(res.status, 400, tz);
-      assert.equal(res.body.error.code, 'INVALID_TZ');
-      assert.ok(!res.body.error.message.includes(tz));
-    }
-    assert.equal(fetchMock.mock.callCount(), 0);
-  });
-
-  it('400 INVALID_COORD for empty, missing or out-of-range coords', async () => {
-    const fetchMock = stubFetch(async () => json(FORECAST_OK));
-    const api = ctx.api(nextIp());
-    for (const qs of ['lat=&lng=', 'lng=1', 'lat=1', 'lat=91&lng=1', 'lat=1&lng=abc']) {
-      const res = await api.get(`/api/weather?${qs}`);
-      assert.equal(res.status, 400, qs);
-      assert.equal(res.body.error.code, 'INVALID_COORD');
-    }
-    assert.equal(fetchMock.mock.callCount(), 0);
-  });
-
-  it('504 UPSTREAM_TIMEOUT when the upstream call times out', async () => {
-    stubFetch(async () => {
-      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
-    });
-    const res = await ctx.api(nextIp()).get('/api/weather?lat=30.1&lng=30.1');
-    assert.equal(res.status, 504);
-    assert.equal(res.body.error.code, 'UPSTREAM_TIMEOUT');
-  });
-
-  it('502 UPSTREAM_UNAVAILABLE on a network error', async () => {
-    stubFetch(async () => {
-      throw new TypeError('fetch failed');
-    });
-    const res = await ctx.api(nextIp()).get('/api/weather?lat=30.2&lng=30.2');
-    assert.equal(res.status, 502);
-    assert.equal(res.body.error.code, 'UPSTREAM_UNAVAILABLE');
-  });
-
-  it('503 WEATHER_RATE_LIMITED on an upstream 429, without retrying', async () => {
-    const fetchMock = stubFetch(async () =>
-      json({ error: true, reason: 'Daily API request limit exceeded.' }, 429),
-    );
-    const res = await ctx.api(nextIp()).get('/api/weather?lat=30.4&lng=30.4');
-    assert.equal(res.status, 503);
-    assert.equal(res.body.error.code, 'WEATHER_RATE_LIMITED');
-    assert.equal(res.body.error.message, 'Internal Server Error'); // generic 5xx outside dev
-    assert.equal(fetchMock.mock.callCount(), 1);
-  });
-
-  it('502 WEATHER_UPSTREAM on an upstream error status, and errors are not cached', async () => {
-    const fetchMock = stubFetch(async () => json({ reason: 'boom' }, 500));
-    const api = ctx.api(nextIp());
-    const res = await api.get('/api/weather?lat=30.3&lng=30.3');
-    assert.equal(res.status, 502);
-    assert.equal(res.body.error.code, 'WEATHER_UPSTREAM');
-    await api.get('/api/weather?lat=30.3&lng=30.3');
-    assert.equal(fetchMock.mock.callCount(), 2);
-  });
-});
-
 // --- geocode --------------------------------------------------------------------
 
 describe('GET /api/geocode', () => {
@@ -188,11 +68,27 @@ describe('GET /api/geocode', () => {
     assert.equal(fetchMock.mock.callCount(), 1);
   });
 
-  it('404 GEOCODE_NO_RESULTS when nothing matches', async () => {
-    stubFetch(async () => json({}));
-    const res = await ctx.api(nextIp()).get('/api/geocode?q=Qwxzzy');
-    assert.equal(res.status, 404);
-    assert.equal(res.body.error.code, 'GEOCODE_NO_RESULTS');
+  it('404 GEOCODE_NO_RESULTS when nothing matches, and the miss is cached too', async () => {
+    const fetchMock = stubFetch(async () => json({}));
+    const api = ctx.api(nextIp());
+    for (const q of ['Qwxzzy', 'qwxzzy', '  QWXZZY ']) {
+      const res = await api.get(`/api/geocode?q=${encodeURIComponent(q)}`);
+      assert.equal(res.status, 404);
+      assert.equal(res.body.error.code, 'GEOCODE_NO_RESULTS');
+    }
+    assert.equal(fetchMock.mock.callCount(), 1);
+  });
+
+  it('spaces inside the query are collapsed for the cache key', async () => {
+    const fetchMock = stubFetch(async () => json(GEOCODE_OK));
+    const api = ctx.api(nextIp());
+    await api.get(`/api/geocode?q=${encodeURIComponent('New   York')}`);
+    await api.get(`/api/geocode?q=${encodeURIComponent('new york')}`);
+    assert.equal(fetchMock.mock.callCount(), 1);
+    assert.equal(
+      new URL(fetchMock.mock.calls[0].arguments[0]).searchParams.get('name'),
+      'New York',
+    );
   });
 
   it('400 for a missing or too long query, without calling upstream', async () => {
@@ -230,6 +126,43 @@ describe('GET /api/attractions', () => {
     assert.equal(fetchMock.mock.callCount(), 1);
   });
 
+  it('400 INVALID_COORD for empty, missing or out-of-range coords, without calling upstream', async () => {
+    const fetchMock = stubFetch(async () => json(ATTRACTIONS_OK));
+    const api = ctx.api(nextIp());
+    for (const qs of ['lat=&lng=', 'lng=1', 'lat=1', 'lat=91&lng=1', 'lat=1&lng=abc']) {
+      const res = await api.get(`/api/attractions?${qs}`);
+      assert.equal(res.status, 400, qs);
+      assert.equal(res.body.error.code, 'INVALID_COORD');
+    }
+    assert.equal(fetchMock.mock.callCount(), 0);
+  });
+
+  it('504 UPSTREAM_TIMEOUT when the upstream call times out', async () => {
+    stubFetch(async () => {
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    });
+    const res = await ctx.api(nextIp()).get('/api/attractions?lat=30.1&lng=30.1');
+    assert.equal(res.status, 504);
+    assert.equal(res.body.error.code, 'UPSTREAM_TIMEOUT');
+  });
+
+  it('502 UPSTREAM_UNAVAILABLE on a network error', async () => {
+    stubFetch(async () => {
+      throw new TypeError('fetch failed');
+    });
+    const res = await ctx.api(nextIp()).get('/api/attractions?lat=30.2&lng=30.2');
+    assert.equal(res.status, 502);
+    assert.equal(res.body.error.code, 'UPSTREAM_UNAVAILABLE');
+  });
+
+  it('upstream errors are not cached: the next request tries again', async () => {
+    const fetchMock = stubFetch(async () => json({ error: 'boom' }, 500));
+    const api = ctx.api(nextIp());
+    assert.equal((await api.get('/api/attractions?lat=30.3&lng=30.3')).status, 502);
+    assert.equal((await api.get('/api/attractions?lat=30.3&lng=30.3')).status, 502);
+    assert.equal(fetchMock.mock.callCount(), 2);
+  });
+
   it('502 ATTRACTIONS_UPSTREAM without leaking the upstream URL or key', async () => {
     stubFetch(async () => json({ error: 'Invalid API key' }, 403));
     const res = await ctx.api(nextIp()).get('/api/attractions?lat=40.1&lng=40.1');
@@ -241,7 +174,17 @@ describe('GET /api/attractions', () => {
 
 // --- rate limit -----------------------------------------------------------------
 
-describe('public API rate limit', () => {
+describe('geocode and search rate limits', () => {
+  it('geocode and attractions have separate limits', async () => {
+    stubFetch(async (url) =>
+      String(url).includes('opentripmap') ? json(ATTRACTIONS_OK) : json(GEOCODE_OK),
+    );
+    const api = ctx.api(nextIp());
+    for (let i = 0; i < 30; i++) await api.get('/api/geocode?q=Warsaw');
+    assert.equal((await api.get('/api/geocode?q=Warsaw')).status, 429);
+    assert.equal((await api.get('/api/attractions?lat=52.23&lng=21.01')).status, 200);
+  });
+
   it('blocks the 31st request from one IP in the window, not other IPs', async () => {
     stubFetch(async () => json(GEOCODE_OK));
     const api = ctx.api(nextIp());
