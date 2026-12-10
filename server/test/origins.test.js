@@ -57,6 +57,7 @@ describe('CORS on the real app', () => {
     // env.js reads these at import time; dotenv never overrides variables already set.
     process.env.CLIENT_ORIGIN = `${ALLOWED}/, http://localhost:5173`;
     process.env.JWT_SECRET = crypto.randomBytes(32).toString('hex');
+    process.env.SEARCH_IP_HASH_KEY = crypto.randomBytes(32).toString('hex');
     process.env.MONGODB_URI ||= 'mongodb://127.0.0.1:1/unused';
     process.env.NODE_ENV = 'test'; // quiet morgan's dev format a bit; no DB is touched
     const { default: app } = await import('../src/app.js');
