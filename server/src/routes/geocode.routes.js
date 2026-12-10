@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { geocode } from '../controllers/geocode.controller.js';
-import { publicApiLimiter } from '../middleware/rateLimit.js';
+import { geocodeLimiter } from '../middleware/rateLimit.js';
 
 const router = Router();
-router.use(publicApiLimiter);
+router.use(geocodeLimiter);
 router.get('/', geocode);
 export default router;

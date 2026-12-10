@@ -1,6 +1,6 @@
 # 0005. Forecasts for alerts are fetched by the GitHub Actions runner; `GET /api/weather` is removed
 
-- **Status:** accepted, not implemented yet
+- **Status:** accepted; `GET /api/weather` and `getForecast` removed in `chore/quota-service`. The alert job itself comes with the alerts feature
 - **Date:** 2026-12-03
 - **Supersedes:** part of [0003](0003-forecast-from-browser.md): "`GET /api/weather` stays … for
   future server-side jobs" and its "Revisit when" plan for server-side weather. The rest of 0003

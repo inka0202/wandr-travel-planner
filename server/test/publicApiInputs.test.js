@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { parseCoord } from '../src/utils/parseCoord.js';
 import { isValidTimeZone, MAX_TZ_LENGTH } from '../src/utils/timezone.js';
-import { getCached, setCached, MAX_ENTRIES } from '../src/utils/cache.js';
 import {
   fetchWithTimeout,
   describeUpstreamFailure,
@@ -63,22 +62,6 @@ describe('isValidTimeZone', () => {
     }
     assert.equal(isValidTimeZone('A'.repeat(MAX_TZ_LENGTH + 1)), false);
     assert.equal(isValidTimeZone(`Europe/Paris${'x'.repeat(10_000)}`), false);
-  });
-});
-
-describe('cache size cap', () => {
-  it('evicts the oldest entry when full', () => {
-    for (let i = 0; i <= MAX_ENTRIES; i++) setCached(`cap:${i}`, i, 60);
-    assert.equal(getCached('cap:0'), null, 'oldest evicted');
-    assert.equal(getCached('cap:1'), 1);
-    assert.equal(getCached(`cap:${MAX_ENTRIES}`), MAX_ENTRIES);
-  });
-
-  it('re-setting a key makes it the newest', () => {
-    setCached('cap:1', 'again', 60); // cap:1 was the oldest; now cap:2 is
-    setCached('cap:new', 'x', 60);
-    assert.equal(getCached('cap:1'), 'again');
-    assert.equal(getCached('cap:2'), null);
   });
 });
 

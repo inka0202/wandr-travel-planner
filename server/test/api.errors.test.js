@@ -47,9 +47,9 @@ describe('5xx in production', () => {
     mock.method(
       globalThis,
       'fetch',
-      async () => new Response(JSON.stringify({ current: {} }), { status: 200 }),
+      async () => new Response(JSON.stringify({ results: [null] }), { status: 200 }),
     );
-    const res = await ctx.api(nextIp()).get('/api/weather?lat=1&lng=1');
+    const res = await ctx.api(nextIp()).get('/api/geocode?q=Malformed');
     assertGeneric500(res);
   });
 });

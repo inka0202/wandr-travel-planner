@@ -1,9 +1,7 @@
 import { ApiError } from '../utils/ApiError.js';
 import { fetchWithTimeout } from '../utils/fetchWithTimeout.js';
-import { FORECAST_PARAMS, normalizeForecast } from '../utils/forecast.js';
 
 const GEOCODE_BASE = 'https://geocoding-api.open-meteo.com/v1/search';
-const FORECAST_BASE = 'https://api.open-meteo.com/v1/forecast';
 
 /**
  * Geocode a city name → array of matches with coords + timezone.
@@ -38,33 +36,4 @@ export const geocodeCity = async (query, count = 5) => {
     longitude: r.longitude,
     timezone: r.timezone, // critical — passed to forecast endpoint
   }));
-};
-
-/**
- * Fetch current weather + 7-day daily forecast.
- * Returns a normalized shape, NOT the raw Open-Meteo response.
- */
-export const getForecast = async ({ latitude, longitude, timezone = 'auto' }) => {
-  const url = new URL(FORECAST_BASE);
-  url.searchParams.set('latitude', String(latitude));
-  url.searchParams.set('longitude', String(longitude));
-  url.searchParams.set('timezone', timezone);
-  for (const [name, value] of Object.entries(FORECAST_PARAMS)) {
-    url.searchParams.set(name, value);
-  }
-
-  const { ok, status, data } = await fetchWithTimeout(url, undefined, {
-    service: 'open-meteo-forecast',
-    redact: [String(latitude), String(longitude), timezone],
-  });
-  // Open-Meteo limits per IP, and Render shares outbound IPs, so this is usually the
-  // daily limit used up by other apps. No retry: it would only spend more of the limit.
-  if (status === 429) {
-    throw new ApiError(503, 'Weather is unavailable right now', 'WEATHER_RATE_LIMITED');
-  }
-  if (!ok || !data) {
-    throw new ApiError(502, 'Weather service unavailable', 'WEATHER_UPSTREAM');
-  }
-
-  return normalizeForecast(data);
 };
