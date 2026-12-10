@@ -276,7 +276,7 @@ Client-side but similar: favourited attractions on the search page are only Reac
 | fix/weather-upstream   | done                      | `8d7386c` (Phase 1), `c29c3df` (Phase 2) | TripPage shows nothing on a weather error (→ 5)                                                 |
 | fix/usefetch-stale     | done                      | `4128fd6`                                | aborting stale requests (→ 5)                                                                   |
 | Group 3, chore/cleanup | done                      | `6360f9c`                                | `publicApiLimiter` still uses `max` (→ 4); ProfilePage stub, notes endpoint (→ 5)               |
-| Group 4                | in progress               | –                                        | done: limiter store (`chore/persistent-store`); persistent cache, 404 caching, in-flight de-duplication, limiter split (`chore/quota-service`); open: error format, JWT revocation, localStorage decision |
+| Group 4                | in progress               | –                                        | done: limiter store (`chore/persistent-store`); persistent cache, 404 caching, in-flight de-duplication, limiter split (`chore/quota-service`); error format (`chore/error-format`, `chore/client-messages`); open: JWT revocation, localStorage decision |
 | Group 5                | open, fixed with features | –                                        | –                                                                                               |
 
 ### Group 1. Security: fix first, branch fix/security (done)
@@ -417,7 +417,9 @@ rate-limit store, one API error format) will be described in docs/architecture.m
   _Fixed by `chore/persistent-store`: `middleware/rateLimitStore.js` on the `ratelimits` collection (IPs
   stored only as keyed hashes), with tests for `tripLimiter` and `registerLimiter`._
 - The error format → one standard API error format. (Generic 5xx in production is done since Group 1;
-  `ApiError.isOperational` is still set but never read.)
+  `ApiError.isOperational` is still set but never read.) _Fixed by `chore/error-format` (every 5xx has a
+  code, `isOperational` removed) and `chore/client-messages` (the client shows text by code from
+  `lib/messages.js`, never the server's message)._
 - JWT revocation → a tokenVersion field, added with the password reset feature.
 - httpOnly cookies: decision to keep localStorage for now; record it in docs/decisions/.
 
@@ -442,7 +444,8 @@ on 8 Dec (`docs/requirements.md` D3).
 - With account settings: replace the ProfilePage stub.
 - With the auth pages: LoginPage maps every non-RATE_LIMITED error, including 5xx/504 on a Render
   cold start, to "Invalid email or password." Show a generic server/timeout message for
-  status >= 500.
+  status >= 500. _Fixed by `chore/client-messages`: login errors go through `errorMessage`, so a 5xx
+  shows M43 and no response shows the connection message._
 - With password reset: login timing difference for unknown emails (use a dummy bcrypt compare),
   and forgot-password must respond the same way and in the same time whether the email exists
   or not (don't await the email send).

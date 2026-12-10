@@ -1,4 +1,5 @@
 import AttractionCard from './AttractionCard';
+import { errorMessage } from '@/lib/messages';
 
 export default function AttractionList({
   attractions,
@@ -20,7 +21,7 @@ export default function AttractionList({
     );
   }
   if (error) {
-    return <p className="text-red-700">Couldn&apos;t load attractions. Try again.</p>;
+    return <p className="text-red-700">{errorMessage(error, { on: 'attractions' })}</p>;
   }
   if (!attractions?.length) {
     return <p className="text-navy-500">No attractions found nearby.</p>;

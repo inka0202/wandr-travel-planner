@@ -10,6 +10,7 @@ import WeatherAttribution from '@/components/weather/WeatherAttribution';
 import TripMap from '@/components/map/TripMap';
 import { Button } from '@/components/ui/Button';
 import { fmtRange, toDateOnly, todayISO } from '@/lib/dates';
+import { errorMessage } from '@/lib/messages';
 
 // The trip hasn't ended yet in the user's own time zone (a trip ending today still counts).
 const isFuture = (endDate) => {
@@ -57,7 +58,7 @@ export default function TripDetailPage() {
   if (error) {
     return (
       <div className="container py-10">
-        <p className="mb-4 text-red-700">Trip not found.</p>
+        <p className="mb-4 text-red-700">{errorMessage(error)}</p>
         <Link to="/trips">
           <Button variant="primary">Back to trips</Button>
         </Link>

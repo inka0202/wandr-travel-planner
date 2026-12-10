@@ -4,12 +4,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useAuthSubmit } from '@/hooks/useAuthSubmit';
 import { FormField } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
+import { errorMessage } from '@/lib/messages';
 
-const describeLoginError = (err) =>
-  err.response?.data?.error?.code === 'RATE_LIMITED'
-    ? 'Too many attempts. Wait 15 minutes and try again.'
-    : // Generic message — never reveal whether email or password was wrong
-      'Invalid email or password.';
+// Generic message — never reveal whether email or password was wrong
+const describeLoginError = (err) => errorMessage(err, { on: 'login' });
 
 export default function LoginPage() {
   const { login } = useAuth();

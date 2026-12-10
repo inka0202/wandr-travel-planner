@@ -7,6 +7,7 @@ import { FormField } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
 import { addDaysISO, todayISO } from '@/lib/dates';
 import { endDateError, maxEndISO, maxStartISO, startDateError } from '@/lib/tripDates';
+import { errorMessage } from '@/lib/messages';
 
 export default function SearchBar({ variant = 'hero' }) {
   const navigate = useNavigate();
@@ -48,12 +49,7 @@ export default function SearchBar({ variant = 'hero' }) {
       });
       navigate(`/search?${params.toString()}`);
     } catch (err) {
-      const code = err.response?.data?.error?.code;
-      if (code === 'GEOCODE_NO_RESULTS') {
-        setSubmitError(`We couldn't find "${form.destination}". Try a different spelling.`);
-      } else {
-        setSubmitError('Something went wrong. Try again.');
-      }
+      setSubmitError(errorMessage(err, { on: 'search', destination: form.destination.trim() }));
     }
   };
 

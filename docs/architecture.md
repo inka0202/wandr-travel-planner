@@ -367,6 +367,20 @@ When a **budget** is the cause, the message says when the service is back; when 
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
 | Existing user without the 18+ confirmation, at login  | **Before you continue** — We've updated our terms. Please confirm to keep using Wandr. ☐ I am at least 18 years old and I have read the Privacy Policy. — **Continue** (active once ticked) / **Log out** | Checkbox NFR-G4; rest **New** |
 
+### 6.10 Existing app messages
+
+Already in the MVP and kept word for word.
+
+| When                                         | Message                                                   | Source       |
+| -------------------------------------------- | --------------------------------------------------------- | ------------ |
+| Login: wrong email or password               | Invalid email or password.                                | **Existing** |
+| Login: too many failed attempts              | Too many attempts. Wait 15 minutes and try again.         | **Existing** |
+| Register: email already used                 | That email is already registered. **Log in instead.** (link) | **Existing** |
+| Register: too many sign-ups from one address | Too many accounts created. Try again in an hour.          | **Existing** |
+| Any other burst limit                        | Too many requests. Try again in 15 minutes.               | **Existing** |
+| No response from the server                  | Connection failed. Check your internet and try again.     | **Existing** |
+| My Trips can't load                          | Couldn't load your trips. — **Try again**                 | **Existing** |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)
