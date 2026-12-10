@@ -177,7 +177,7 @@ Client-side but similar: favourited attractions on the search page are only Reac
 4. **Unique email index may be missing in production.** `autoIndex: false` in production, and register does a check-then-insert. If the Atlas index was never built (for example the prod DB was never touched in dev mode), two parallel registrations can create duplicate accounts. Check in Atlas. Fixed by fix/security (§8 Group 1): `npm run indexes`; checked in Atlas, the indexes exist and there are no duplicates.
 5. **Open redirect via `?next=`.** [LoginPage.jsx](../client/src/pages/LoginPage.jsx) and [RegisterPage.jsx](../client/src/pages/RegisterPage.jsx) passed `next` straight to `navigate()`. Together with the react-router advisory above, a crafted login link can send users off-site. Accept only values that start with `/` and not with `//` or `/\`. Fixed by fix/security (§8 Group 1): `lib/safeRedirect.js`.
 6. **JWT in `localStorage`** (any XSS can steal it). There is no revocation: logout is client-side only and tokens stay valid for 7 days. `jwt.verify` doesn't pin `algorithms`. `JWT_SECRET` strength isn't checked at startup. This is acceptable for a portfolio app, but should be decided before adding anything sensitive.
-   - `localStorage`: Accepted — kept for now by decision (the decision record is still to be written, Group 4).
+   - `localStorage`: Accepted — kept for now by decision 0006 (`chore/decision-0006`).
    - Revocation: Open → Group 4.
    - `algorithms` and `JWT_SECRET` strength: Fixed by fix/security (§8 Group 1).
 7. **Rate-limiter design.**
@@ -276,7 +276,7 @@ Client-side but similar: favourited attractions on the search page are only Reac
 | fix/weather-upstream   | done                      | `8d7386c` (Phase 1), `c29c3df` (Phase 2) | TripPage shows nothing on a weather error (→ 5)                                                 |
 | fix/usefetch-stale     | done                      | `4128fd6`                                | aborting stale requests (→ 5)                                                                   |
 | Group 3, chore/cleanup | done                      | `6360f9c`                                | `publicApiLimiter` still uses `max` (→ 4); ProfilePage stub, notes endpoint (→ 5)               |
-| Group 4                | in progress               | –                                        | done: limiter store (`chore/persistent-store`); persistent cache, 404 caching, in-flight de-duplication, limiter split (`chore/quota-service`); error format (`chore/error-format`, `chore/client-messages`); open: JWT revocation, localStorage decision |
+| Group 4                | in progress               | –                                        | done: limiter store (`chore/persistent-store`); persistent cache, 404 caching, in-flight de-duplication, limiter split (`chore/quota-service`); error format (`chore/error-format`, `chore/client-messages`); localStorage decision (0006); open: JWT revocation (with password reset) |
 | Group 5                | open, fixed with features | –                                        | –                                                                                               |
 
 ### Group 1. Security: fix first, branch fix/security (done)
@@ -421,7 +421,8 @@ rate-limit store, one API error format) will be described in docs/architecture.m
   code, `isOperational` removed) and `chore/client-messages` (the client shows text by code from
   `lib/messages.js`, never the server's message)._
 - JWT revocation → a tokenVersion field, added with the password reset feature.
-- httpOnly cookies: decision to keep localStorage for now; record it in docs/decisions/.
+- httpOnly cookies: decision to keep localStorage for now; record it in docs/decisions/. _Done:
+  decision 0006 (`chore/decision-0006`)._
 
 ### Group 5. Backlog: fix inside later features or at the end
 
