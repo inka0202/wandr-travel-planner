@@ -97,7 +97,7 @@ describe('[upstream] logging', () => {
     const [log] = upstreamLogs();
     assert.equal(log.parsed.reason, `${'x'.repeat(200)}…`);
   });
-  
+
   it('OpenTripMap 403: never logs the key or the URL', async () => {
     stubFetch(async () => jsonResponse({ error: `Invalid API key ${TEST_OTM_KEY}` }, 403));
 
