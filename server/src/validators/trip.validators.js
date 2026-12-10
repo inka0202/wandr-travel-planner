@@ -10,28 +10,13 @@ const rule = (check) => (value, meta) => {
   return true;
 };
 
-export const createTripValidator = [
-  body('destination.name')
-    .isString()
-    .trim()
-    .notEmpty()
-    .withMessage('Destination name is required')
-    .isLength({ max: 100 })
-    .withMessage('Destination name too long'),
-  body('destination.country')
-    .optional()
-    .isString()
-    .trim()
-    .isLength({ max: 80 })
-    .withMessage('Country too long'),
-  body('destination.latitude').isFloat({ min: -90, max: 90 }).withMessage('Invalid latitude'),
-  body('destination.longitude').isFloat({ min: -180, max: 180 }).withMessage('Invalid longitude'),
-
+const startDateFormat = () =>
   body('startDate')
     .isISO8601({ strict: true, strictSeparator: true })
-    .withMessage('startDate must be a valid date (YYYY-MM-DD)')
-    .bail()
-    .custom(rule((value) => checkStartDate(value))),
+    .withMessage('startDate must be a valid date (YYYY-MM-DD)');
+
+// Shared by create and edit: end date, notes and the saved attractions.
+const tripContent = [
   body('endDate')
     .isISO8601({ strict: true, strictSeparator: true })
     .withMessage('endDate must be a valid date (YYYY-MM-DD)')
@@ -40,10 +25,6 @@ export const createTripValidator = [
 
   body('notes').optional().isString().isLength({ max: 1000 }).withMessage('Notes too long'),
 
-  body('savedAttractions')
-    .optional()
-    .isArray({ max: MAX_ATTRACTIONS })
-    .withMessage(`Maximum ${MAX_ATTRACTIONS} attractions per trip`),
   body('savedAttractions.*').isObject().withMessage('Each saved attraction must be an object'),
   body('savedAttractions.*.xid')
     .isString()
@@ -79,9 +60,50 @@ export const createTripValidator = [
     .withMessage('Attraction address too long'),
 ];
 
+export const createTripValidator = [
+  body('destination.name')
+    .isString()
+    .trim()
+    .notEmpty()
+    .withMessage('Destination name is required')
+    .isLength({ max: 100 })
+    .withMessage('Destination name too long'),
+  body('destination.country')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ max: 80 })
+    .withMessage('Country too long'),
+  body('destination.latitude').isFloat({ min: -90, max: 90 }).withMessage('Invalid latitude'),
+  body('destination.longitude').isFloat({ min: -180, max: 180 }).withMessage('Invalid longitude'),
+
+  startDateFormat()
+    .bail()
+    .custom(rule((value) => checkStartDate(value))),
+  body('savedAttractions')
+    .optional()
+    .isArray({ max: MAX_ATTRACTIONS })
+    .withMessage(`Maximum ${MAX_ATTRACTIONS} attractions per trip`),
+  ...tripContent,
+];
+
 export const tripIdValidator = [param('id').isMongoId().withMessage('Invalid trip id')];
 
-export const updateNotesValidator = [
+// The whole editable state. The start-date rule is checked by tripService,
+// only when the start date changes.
+export const updateTripValidator = [
   ...tripIdValidator,
-  body('notes').isString().isLength({ max: 1000 }),
+  body('version').isInt({ min: 0 }).withMessage('version is required'),
+  body('title')
+    .isString()
+    .trim()
+    .notEmpty()
+    .withMessage('Title is required')
+    .isLength({ max: 100 })
+    .withMessage('Title too long'),
+  startDateFormat(),
+  body('savedAttractions')
+    .isArray({ max: MAX_ATTRACTIONS })
+    .withMessage(`Maximum ${MAX_ATTRACTIONS} attractions per trip`),
+  ...tripContent,
 ];

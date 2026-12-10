@@ -35,6 +35,17 @@ const tripBody = (overrides = {}) => ({
   ...overrides,
 });
 
+// The full editable state PATCH expects, taken from a trip as returned by the API.
+const editBody = (trip, overrides = {}) => ({
+  version: trip.version,
+  title: trip.title,
+  startDate: trip.startDate.slice(0, 10),
+  endDate: trip.endDate.slice(0, 10),
+  notes: trip.notes,
+  savedAttractions: trip.savedAttractions,
+  ...overrides,
+});
+
 let userNo = 0;
 /** Registers a user and returns an api client that sends their token. */
 const newUser = async () => {
@@ -59,12 +70,14 @@ describe('trip ownership', () => {
   let alice;
   let bob;
   let tripId;
+  let created;
   before(async () => {
     alice = await newUser();
     bob = await newUser();
     const res = await alice.post('/api/trips', tripBody({ notes: 'alice private notes' }));
     assert.equal(res.status, 201);
-    tripId = res.body.trip._id;
+    created = res.body.trip;
+    tripId = created._id;
   });
 
   it('the owner can read the trip', async () => {
@@ -75,7 +88,7 @@ describe('trip ownership', () => {
 
   it("another user gets 404 on GET, PATCH and DELETE of someone else's trip", async () => {
     const get = await bob.get(`/api/trips/${tripId}`);
-    const patch = await bob.patch(`/api/trips/${tripId}`, { notes: 'hijacked' });
+    const patch = await bob.patch(`/api/trips/${tripId}`, editBody(created, { notes: 'hijacked' }));
     const del = await bob.delete(`/api/trips/${tripId}`);
     for (const res of [get, patch, del]) {
       assert.equal(res.status, 404);
@@ -102,9 +115,13 @@ describe('trip ownership', () => {
   });
 
   it('the owner can update notes and delete the trip', async () => {
-    const patch = await alice.patch(`/api/trips/${tripId}`, { notes: 'updated' });
+    const patch = await alice.patch(
+      `/api/trips/${tripId}`,
+      editBody(created, { notes: 'updated' }),
+    );
     assert.equal(patch.status, 200);
     assert.equal(patch.body.trip.notes, 'updated');
+    assert.equal(patch.body.trip.version, 1);
     const del = await alice.delete(`/api/trips/${tripId}`);
     assert.equal(del.status, 204);
     assert.equal((await alice.get(`/api/trips/${tripId}`)).status, 404);
@@ -203,8 +220,8 @@ describe('POST /api/trips saves only validated fields', () => {
   it('PATCH rejects notes that are too long or not a string', async () => {
     const alice = await newUser();
     const { trip } = (await alice.post('/api/trips', tripBody())).body;
-    for (const notes of ['x'.repeat(1001), 42, undefined]) {
-      const res = await alice.patch(`/api/trips/${trip._id}`, { notes });
+    for (const notes of ['x'.repeat(1001), 42]) {
+      const res = await alice.patch(`/api/trips/${trip._id}`, editBody(trip, { notes }));
       assert.equal(res.status, 400, JSON.stringify(notes));
     }
   });
