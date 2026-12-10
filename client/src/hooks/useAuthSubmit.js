@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { safeNext } from '../lib/safeRedirect.js';
+import { MESSAGES } from '../lib/messages.js';
 
 // No `@/` imports and no JSX: `node --test` loads this file directly.
 
-export const CONNECTION_ERROR = 'Connection failed. Check your internet and try again.';
+export const CONNECTION_ERROR = MESSAGES.CONNECTION_ERROR;
 
 /**
  * The submit flow shared by LoginPage and RegisterPage.

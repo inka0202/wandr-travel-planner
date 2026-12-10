@@ -5,6 +5,7 @@ import { useFetch } from '@/hooks/useFetch';
 import { listTrips } from '@/api/trips';
 import TripCard from '@/components/trips/TripCard';
 import { Button } from '@/components/ui/Button';
+import { MESSAGES } from '@/lib/messages';
 
 export default function DashboardPage() {
   const { data, isLoading, error, refetch } = useFetch(listTrips, []);
@@ -39,9 +40,9 @@ export default function DashboardPage() {
 
       {error && (
         <div className="py-12 text-center">
-          <p className="mb-4 text-red-700">Couldn&apos;t load your trips.</p>
+          <p className="mb-4 text-red-700">{MESSAGES.TRIPS_LOAD_FAILED}</p>
           <Button variant="secondary" onClick={refetch}>
-            Try again
+            {MESSAGES.TRY_AGAIN}
           </Button>
         </div>
       )}

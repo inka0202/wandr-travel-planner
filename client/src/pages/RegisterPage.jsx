@@ -5,17 +5,18 @@ import { useAuthSubmit } from '@/hooks/useAuthSubmit';
 import { FormField } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
 import { EMAIL_RE } from '@/lib/email';
+import { MESSAGES, errorMessage } from '@/lib/messages';
 
 const describeRegisterError = (err) =>
   err.response?.data?.error?.code === 'EMAIL_EXISTS' ? (
     <>
-      That email is already registered.{' '}
+      {MESSAGES.EMAIL_EXISTS}{' '}
       <Link to="/login" className="font-medium underline">
-        Log in instead.
+        {MESSAGES.EMAIL_EXISTS_LINK}
       </Link>
     </>
   ) : (
-    err.response?.data?.error?.message || 'Something went wrong. Try again.'
+    errorMessage(err, { on: 'register' })
   );
 
 export default function RegisterPage() {

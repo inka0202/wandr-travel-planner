@@ -13,6 +13,7 @@ import AttractionList from '@/components/attractions/AttractionList';
 import TripMap from '@/components/map/TripMap';
 import { Button } from '@/components/ui/Button';
 import { fmtRange } from '@/lib/dates';
+import { MESSAGES, errorMessage } from '@/lib/messages';
 
 export default function SearchResultsPage() {
   const [params] = useSearchParams();
@@ -78,7 +79,7 @@ export default function SearchResultsPage() {
       });
       navigate(`/trips/${trip._id}`);
     } catch (err) {
-      setSaveError(err.response?.data?.error?.message || 'Could not save trip.');
+      setSaveError(errorMessage(err));
     } finally {
       setIsSaving(false);
     }
@@ -133,7 +134,7 @@ export default function SearchResultsPage() {
       <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
         {/* LEFT column — weather + attractions */}
         <div className="order-2 space-y-6 lg:order-1">
-          {weatherState.error && <p className="text-red-700">Weather temporarily unavailable.</p>}
+          {weatherState.error && <p className="text-red-700">{MESSAGES.M36}</p>}
           {weatherState.isLoading && (
             <div className="h-40 animate-pulse rounded-2xl bg-white p-6 shadow-card" />
           )}

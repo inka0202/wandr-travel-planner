@@ -1,0 +1,219 @@
+// test/messages.test.js checks every text word for word against the architecture doc.
+// No `@/` imports and no JSX: `node --test` loads this file directly.
+
+const WARSAW = 'Europe/Warsaw';
+
+const formatDate = (value) =>
+  new Intl.DateTimeFormat('en-US', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: WARSAW,
+  }).format(new Date(value));
+
+const formatTime = (value) =>
+  new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: WARSAW,
+  }).format(new Date(value));
+
+export const MESSAGES = Object.freeze({
+  // Search and trip limits
+  M1: "You have reached today's search limit. It resets at midnight (Warsaw time).",
+  M2: 'Confirm your email to search up to 60 times a day',
+  M3: "You're searching too fast. Wait a few minutes and try again.",
+  M4: 'Free accounts can save up to 2 trips created manually. You can still create 1 trip with the AI assistant.',
+  M5: 'Free accounts can save up to 2 trips created manually.',
+  M6: 'Free accounts can save 1 trip created with the AI assistant.',
+  M7: "You've reached 100 saved trips. Delete a trip to save a new one.",
+  M8: 'You have more trips than the Free plan allows. Upgrade to Wandr Plus, or delete trips to save a new one.',
+
+  // Email verification
+  M9: 'Confirm your email to save trips',
+  M10: 'Confirm your email to rate attractions',
+  M11_PLUS: 'Confirm your email to upgrade to Wandr Plus',
+  M11_PLACEMENT: 'Confirm your email to buy a featured placement',
+  RESEND_VERIFICATION: 'Resend verification email',
+
+  // Sharing and access
+  M12: 'Trip sharing is a Wandr Plus feature',
+  M13: 'No Wandr account uses this email',
+  M14: 'This person already has access to the trip',
+  M15: 'This trip has reached its member limit of 8 people',
+  M16: 'This person needs to confirm their email before they can be added',
+  M17: "Partner accounts can't be added to trips",
+  M18: "Partner accounts can't save trips",
+  M19: "Leave this trip? You'll lose access to the trip and its chat.",
+  M20: "You don't have access to this trip",
+  M21: 'This trip is no longer available',
+  M22: 'You no longer have access to this trip',
+  M23: 'You can view this trip but not edit it',
+  M23a: 'Someone else changed this trip while you were editing. Reload to see the latest version, then make your changes again.',
+
+  // Plus ended, frozen trips, payments and account deletion
+  M24: "Your Wandr Plus has ended. People already in this trip keep their access, but the chat is read-only and you can't change sharing until you upgrade.",
+  M25: "This chat is read-only because the trip owner's Wandr Plus has ended.",
+  M26: "This trip is read-only because the owner's Wandr Plus has ended.",
+  M27: "This trip is read-only because it's over the Free limit. Upgrade to Wandr Plus, or delete older trips to edit it.",
+  M27a: 'Your Wandr Plus has ended. Nothing was deleted. Trips over the Free limit are read-only until you upgrade or delete trips.',
+  M28: (date) => `Plus until ${date}`,
+  M29: 'Your last payment failed. Update your card to keep Wandr Plus.',
+  M30: "Your folders are hidden while you're on the Free plan. They come back when you upgrade.",
+  M31: 'Finishing your upgrade…',
+  M31a: (n) =>
+    `Deleting your account cancels Wandr Plus at once, with no refund. Trips you own are deleted, including ${n} shared trips; their members will lose them.`,
+  M31b: 'Deleting your account ends your featured placements at once, with no refund, including any waiting for approval.',
+  UPGRADE: 'Upgrade to Wandr Plus',
+
+  // AI assistant
+  M32: 'On the Free plan, the AI assistant works only in your trip created with AI.',
+  M32a: "You've used your 5 AI messages for today. They reset at midnight (Warsaw time).",
+  M32b: "You've used your 25 AI messages for today. They reset at midnight (Warsaw time).",
+  M33: 'Only editors with Wandr Plus can message the assistant in this trip.',
+  M34: (time) =>
+    `The AI assistant is unavailable until ${time} (Warsaw time). The rest of your trip works as usual.`,
+  M34a: "The AI assistant isn't responding right now. Try again later.",
+  AI_PANEL_NOTICE: "Don't share personal details. Messages are processed by Google Gemini.",
+  AI_TRIP_POPUP: 'Want AI to plan this trip? This creates your 1 free AI trip.',
+  AI_TRIP_POPUP_PLAN: 'Plan with AI',
+  AI_TRIP_POPUP_NOT_NOW: 'Not now',
+  AI_MESSAGE_TOO_LONG: 'Messages to the assistant can be up to 2,000 characters',
+  AI_TRIP_PROMPT_PLUS: 'Plan this trip with AI',
+
+  // Unavailable services and budgets
+  M35: 'Attractions are unavailable right now',
+  M35a: "Attractions are unavailable right now. They'll be back after midnight (Warsaw time).",
+  M36: 'Weather temporarily unavailable.',
+  M37: "We can't search places right now. Try again in a moment.",
+  M37a: "We can't search new places right now. Try again after midnight (Warsaw time).",
+  M38: (destination) => `We couldn't find "${destination}". Check the spelling and try again.`,
+  M39: 'Map needs a connection',
+  M40: 'No forecast yet',
+  M40a: 'The dates of this trip have passed.',
+  M41: "We can't send emails right now. Try again after midnight (Warsaw time).",
+  M42: 'Payments are unavailable right now. Try again in a moment.',
+  M43: 'Something went wrong. Try again in a moment.',
+
+  // Chat
+  CHAT_TOO_LONG: 'Messages can be up to 1,000 characters',
+  CHAT_NOT_SENT: 'Not sent',
+  CHAT_RETRY: 'Retry',
+  CHAT_RECONNECTING: 'Reconnecting…',
+  CHAT_FORECAST_UPDATE: (change, day) => `Forecast update: ${change} is now expected on ${day}.`,
+  CHAT_REMOVED: (name) => `${name} (removed from the trip)`,
+  CHAT_LEFT: (name) => `${name} (left the trip)`,
+  CHAT_DELETED_USER: 'Deleted user',
+  NAME_PROMPT: "Add your name so others in this trip know who's writing.",
+  NAME_PROMPT_SAVE: 'Save',
+  NAME_PROMPT_CANCEL: 'Cancel',
+  OWNER_NO_NAME: 'A Wandr user',
+
+  // Partner and placements
+  CITY_FULL_NEXT: (date) =>
+    `This city has no free featured places right now. The next one frees up on ${date}.`,
+  CITY_FULL_WAITING: 'This city has no free featured places right now. Check back in a few days.',
+  PLACEMENT_WAITING: 'Waiting for approval',
+  PLACEMENT_LIVE: (date) => `Live until ${date}`,
+  PLACEMENT_REJECTED: 'Not approved, €20 refunded',
+  PLACEMENT_NOT_REVIEWED: 'Not reviewed in time, €20 refunded',
+  PLACEMENT_ENDED: 'Ended',
+  PLACEMENT_ENDED_EARLY: 'Ended early',
+  SPONSORED: 'Sponsored',
+
+  // Account
+  TERMS_TITLE: 'Before you continue',
+  TERMS_TEXT: "We've updated our terms. Please confirm to keep using Wandr.",
+  TERMS_CHECKBOX: 'I am at least 18 years old and I have read the Privacy Policy.',
+  TERMS_CONTINUE: 'Continue',
+  TERMS_LOG_OUT: 'Log out',
+
+  // Existing app messages
+  INVALID_CREDENTIALS: 'Invalid email or password.',
+  LOGIN_RATE_LIMITED: 'Too many attempts. Wait 15 minutes and try again.',
+  EMAIL_EXISTS: 'That email is already registered.',
+  EMAIL_EXISTS_LINK: 'Log in instead.',
+  REGISTER_RATE_LIMITED: 'Too many accounts created. Try again in an hour.',
+  RATE_LIMITED: 'Too many requests. Try again in 15 minutes.',
+  CONNECTION_ERROR: 'Connection failed. Check your internet and try again.',
+  TRIPS_LOAD_FAILED: "Couldn't load your trips.",
+  TRY_AGAIN: 'Try again',
+});
+
+const M = MESSAGES;
+
+// The same code can need a different text depending on where it happened.
+const RATE_LIMITED_BY_PLACE = {
+  search: M.M3,
+  login: M.LOGIN_RATE_LIMITED,
+  register: M.REGISTER_RATE_LIMITED,
+};
+const UPSTREAM_BY_PLACE = { search: M.M37, attractions: M.M35 };
+const NOT_VERIFIED_BY_PLACE = {
+  rating: M.M10,
+  buyPlus: M.M11_PLUS,
+  buyPlacement: M.M11_PLACEMENT,
+};
+
+const BY_CODE = {
+  INVALID_CREDENTIALS: () => M.INVALID_CREDENTIALS,
+  // A malformed email on login must not hint which part was wrong.
+  VALIDATION_ERROR: (_, { on }) => (on === 'login' ? M.INVALID_CREDENTIALS : M.M43),
+  EMAIL_EXISTS: () => M.EMAIL_EXISTS,
+  EMAIL_NOT_VERIFIED: (_, { on }) => NOT_VERIFIED_BY_PLACE[on] ?? M.M9,
+  TRIP_LIMIT_MANUAL: (details) => (details?.aiSlotFree ? M.M4 : M.M5),
+  TRIP_LIMIT_AI: () => M.M6,
+  TRIP_LIMIT_PLUS: () => M.M7,
+  TRIP_LIMIT_OVER_FREE: () => M.M8,
+  PLUS_REQUIRED: () => M.M12,
+  PARTNER_NO_TRIPS: () => M.M18,
+  TRIP_VIEWER_READ_ONLY: () => M.M23,
+  TRIP_FROZEN: () => M.M26,
+  TRIP_OVER_FREE_LIMIT: () => M.M27,
+  SHARING_FROZEN: () => M.M24,
+  CHAT_READ_ONLY: () => M.M25,
+  AI_FREE_SCOPE: () => M.M32,
+  AI_EDITORS_WITH_PLUS_ONLY: () => M.M33,
+  TRIP_NOT_FOUND: (_, { on }) => (on === 'editTrip' ? M.M21 : M.M20),
+  INVITEE_NOT_FOUND: () => M.M13,
+  GEOCODE_NO_RESULTS: (_, { destination }) => M.M38(destination),
+  ALREADY_MEMBER: () => M.M14,
+  MEMBER_LIMIT: () => M.M15,
+  INVITEE_UNVERIFIED: () => M.M16,
+  INVITEE_PARTNER: () => M.M17,
+  TRIP_VERSION_CONFLICT: () => M.M23a,
+  CITY_FULL: (details) =>
+    details?.nextFreeAt ? M.CITY_FULL_NEXT(formatDate(details.nextFreeAt)) : M.CITY_FULL_WAITING,
+  RATE_LIMITED: (_, { on }) => RATE_LIMITED_BY_PLACE[on] ?? M.RATE_LIMITED,
+  DAILY_SEARCH_LIMIT: (details) => (details?.plan === 'unverified' ? `${M.M1} ${M.M2}` : M.M1),
+  AI_DAILY_LIMIT: (details) => (details?.plan === 'plus' ? M.M32b : M.M32a),
+  ATTRACTIONS_UPSTREAM: () => M.M35,
+  OPENTRIPMAP_BUDGET_EXHAUSTED: () => M.M35a,
+  GEOCODE_UPSTREAM: () => M.M37,
+  GEOCODE_BUDGET_EXHAUSTED: () => M.M37a,
+  UPSTREAM_TIMEOUT: (_, { on }) => UPSTREAM_BY_PLACE[on] ?? M.M43,
+  UPSTREAM_UNAVAILABLE: (_, { on }) => UPSTREAM_BY_PLACE[on] ?? M.M43,
+  AI_BUDGET_EXHAUSTED: (details) =>
+    details?.resetsAt ? M.M34(formatTime(details.resetsAt)) : M.M34a,
+  AI_UNAVAILABLE: () => M.M34a,
+  EMAIL_BUDGET_EXHAUSTED: () => M.M41,
+  PAYMENTS_UNAVAILABLE: () => M.M42,
+  NAME_REQUIRED: () => M.NAME_PROMPT,
+};
+
+/**
+ * The text to show for a failed API call. Never the server's `message`.
+ *
+ * @param {unknown} err  an axios error (or anything thrown)
+ * @param {object} [context]
+ * @param {string} [context.on]  where it happened: 'search', 'attractions', 'login', 'register',
+ *   'editTrip', 'rating', 'buyPlus', 'buyPlacement'
+ * @param {string} [context.destination]  what the user searched for (M38)
+ * @returns {string}
+ */
+export const errorMessage = (err, context = {}) => {
+  if (!err?.response) return M.CONNECTION_ERROR;
+  const { code, details } = err.response.data?.error ?? {};
+  const pick = BY_CODE[code];
+  return pick ? pick(details, context) : M.M43;
+};

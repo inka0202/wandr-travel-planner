@@ -1,0 +1,160 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { MESSAGES as M, errorMessage } from '../src/lib/messages.js';
+
+const DOC = fs.readFileSync(new URL('../../docs/architecture.md', import.meta.url), 'utf8');
+
+// Rows like "| M23a | When … | Message | Source |"
+const docMessages = new Map(
+  [...DOC.matchAll(/^\| (M\d+a?) +\|[^|]*\| ([^|]+?) +\|/gm)].map(([, id, text]) => [id, text]),
+);
+
+// Templates filled with the document's own placeholders.
+const filled = {
+  M11: `${M.M11_PLUS} / ${M.M11_PLACEMENT}`,
+  M28: M.M28('[date]'),
+  M31a: M.M31a('[n]'),
+  M34: M.M34('[time]'),
+  M38: M.M38('[destination]'),
+};
+
+describe('messages match the architecture doc word for word', () => {
+  it('every numbered message in the doc exists here with the same text', () => {
+    assert.ok(docMessages.size >= 50, `found only ${docMessages.size} rows`);
+    for (const [id, text] of docMessages) {
+      const ours = filled[id] ?? M[id];
+      assert.equal(typeof ours, 'string', `${id} is missing`);
+      assert.equal(ours, text, id);
+    }
+  });
+
+  it('every other text appears in the doc', () => {
+    const named = Object.entries(M).filter(([key]) => !/^M\d+a?(_|$)/.test(key));
+    const samples = {
+      CHAT_FORECAST_UPDATE: M.CHAT_FORECAST_UPDATE('rain', 'Sat 14 Dec'),
+      CHAT_REMOVED: M.CHAT_REMOVED('[Name]'),
+      CHAT_LEFT: M.CHAT_LEFT('[Name]'),
+      CITY_FULL_NEXT: M.CITY_FULL_NEXT('[date]'),
+      PLACEMENT_LIVE: M.PLACEMENT_LIVE('[date]'),
+    };
+    for (const [key, value] of named) {
+      const text = samples[key] ?? value;
+      assert.equal(typeof text, 'string', `${key} needs a sample`);
+      assert.ok(DOC.includes(text), `${key}: "${text}" is not in the doc`);
+    }
+  });
+});
+
+const failed = (code, details) => ({
+  response: { data: { error: { code, details, message: 'DEV NOTE' } } },
+});
+
+describe('errorMessage', () => {
+  it('no response from the server: the connection message', () => {
+    assert.equal(errorMessage(new Error('Network Error')), M.CONNECTION_ERROR);
+    assert.equal(errorMessage(undefined), M.CONNECTION_ERROR);
+  });
+
+  it('never shows the server message; unknown codes and INTERNAL give M43', () => {
+    for (const code of ['INTERNAL', 'SOMETHING_NEW', undefined]) {
+      assert.equal(errorMessage(failed(code)), M.M43, String(code));
+    }
+    assert.equal(errorMessage({ response: { data: 'not json' } }), M.M43);
+  });
+
+  it('maps every code the server sends (hand-written expectations)', () => {
+    const expected = [
+      ['INVALID_CREDENTIALS', M.INVALID_CREDENTIALS],
+      ['EMAIL_EXISTS', M.EMAIL_EXISTS],
+      ['VALIDATION_ERROR', M.M43],
+      ['INVALID_JSON', M.M43],
+      ['INVALID_ID', M.M43],
+      ['EMAIL_NOT_VERIFIED', M.M9],
+      ['TRIP_LIMIT_AI', M.M6],
+      ['TRIP_LIMIT_PLUS', M.M7],
+      ['TRIP_LIMIT_OVER_FREE', M.M8],
+      ['PLUS_REQUIRED', M.M12],
+      ['PARTNER_NO_TRIPS', M.M18],
+      ['TRIP_VIEWER_READ_ONLY', M.M23],
+      ['TRIP_FROZEN', M.M26],
+      ['TRIP_OVER_FREE_LIMIT', M.M27],
+      ['SHARING_FROZEN', M.M24],
+      ['CHAT_READ_ONLY', M.M25],
+      ['AI_FREE_SCOPE', M.M32],
+      ['AI_EDITORS_WITH_PLUS_ONLY', M.M33],
+      ['NOT_TRIP_OWNER', M.M43],
+      ['OWNER_CANNOT_LEAVE', M.M43],
+      ['COPY_NOT_ALLOWED', M.M43],
+      ['TRIP_NOT_FOUND', M.M20],
+      ['INVITEE_NOT_FOUND', M.M13],
+      ['ALREADY_MEMBER', M.M14],
+      ['MEMBER_LIMIT', M.M15],
+      ['INVITEE_UNVERIFIED', M.M16],
+      ['INVITEE_PARTNER', M.M17],
+      ['TRIP_VERSION_CONFLICT', M.M23a],
+      ['ALREADY_PLUS', M.M43],
+      ['CITY_FULL', M.CITY_FULL_WAITING],
+      ['RATE_LIMITED', M.RATE_LIMITED],
+      ['DAILY_SEARCH_LIMIT', M.M1],
+      ['AI_DAILY_LIMIT', M.M32a],
+      ['ATTRACTIONS_UPSTREAM', M.M35],
+      ['OPENTRIPMAP_BUDGET_EXHAUSTED', M.M35a],
+      ['GEOCODE_UPSTREAM', M.M37],
+      ['GEOCODE_BUDGET_EXHAUSTED', M.M37a],
+      ['UPSTREAM_TIMEOUT', M.M43],
+      ['UPSTREAM_UNAVAILABLE', M.M43],
+      ['AI_UNAVAILABLE', M.M34a],
+      ['EMAIL_BUDGET_EXHAUSTED', M.M41],
+      ['PAYMENTS_UNAVAILABLE', M.M42],
+      ['NAME_REQUIRED', M.NAME_PROMPT],
+    ];
+    for (const [code, text] of expected) assert.equal(errorMessage(failed(code)), text, code);
+  });
+
+  it('picks the text by where it happened', () => {
+    const cases = [
+      [failed('RATE_LIMITED'), { on: 'search' }, M.M3],
+      [failed('RATE_LIMITED'), { on: 'login' }, M.LOGIN_RATE_LIMITED],
+      [failed('RATE_LIMITED'), { on: 'register' }, M.REGISTER_RATE_LIMITED],
+      [failed('VALIDATION_ERROR'), { on: 'login' }, M.INVALID_CREDENTIALS],
+      [failed('INTERNAL'), { on: 'login' }, M.M43],
+      [failed('TRIP_NOT_FOUND'), { on: 'editTrip' }, M.M21],
+      [failed('EMAIL_NOT_VERIFIED'), { on: 'rating' }, M.M10],
+      [failed('EMAIL_NOT_VERIFIED'), { on: 'buyPlus' }, M.M11_PLUS],
+      [failed('EMAIL_NOT_VERIFIED'), { on: 'buyPlacement' }, M.M11_PLACEMENT],
+      [failed('UPSTREAM_TIMEOUT'), { on: 'search' }, M.M37],
+      [failed('UPSTREAM_UNAVAILABLE'), { on: 'attractions' }, M.M35],
+    ];
+    for (const [err, context, text] of cases) {
+      assert.equal(errorMessage(err, context), text, JSON.stringify(context));
+    }
+  });
+
+  it('uses details: AI slot, plan, reset time and next free date', () => {
+    assert.equal(errorMessage(failed('TRIP_LIMIT_MANUAL', { aiSlotFree: true })), M.M4);
+    assert.equal(errorMessage(failed('TRIP_LIMIT_MANUAL', { aiSlotFree: false })), M.M5);
+    assert.equal(
+      errorMessage(failed('DAILY_SEARCH_LIMIT', { plan: 'unverified' })),
+      `${M.M1} ${M.M2}`,
+    );
+    assert.equal(errorMessage(failed('AI_DAILY_LIMIT', { plan: 'plus' })), M.M32b);
+    // Midnight Pacific in December is 09:00 in Warsaw.
+    assert.equal(
+      errorMessage(failed('AI_BUDGET_EXHAUSTED', { resetsAt: '2026-12-11T08:00:00.000Z' })),
+      M.M34('09:00'),
+    );
+    assert.equal(
+      errorMessage(failed('CITY_FULL', { nextFreeAt: '2026-12-20T10:00:00.000Z' })),
+      M.CITY_FULL_NEXT('Dec 20, 2026'),
+    );
+  });
+
+  it('puts the searched name in M38 exactly as typed', () => {
+    const typed = 'Kraków "<b>"';
+    assert.equal(
+      errorMessage(failed('GEOCODE_NO_RESULTS'), { destination: typed }),
+      `We couldn't find "${typed}". Check the spelling and try again.`,
+    );
+  });
+});
