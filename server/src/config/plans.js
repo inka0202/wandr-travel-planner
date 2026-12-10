@@ -1,0 +1,123 @@
+import { WARSAW, PACIFIC } from '../utils/days.js';
+
+const deepFreeze = (obj) => {
+  for (const value of Object.values(obj)) {
+    if (value && typeof value === 'object') deepFreeze(value);
+  }
+  return Object.freeze(obj);
+};
+
+const MINUTE = 60 * 1000;
+const NO_TRIPS = { manual: 0, ai: 0, total: 0 };
+
+const GUEST = {
+  searchesPerDay: 30,
+  trips: NO_TRIPS,
+  keepsDraft: true,
+  aiMessagesPerDay: 0,
+  aiScope: null,
+  canRate: false,
+  canBeMember: false,
+  canCopy: false,
+  canShare: false,
+  maxMembers: 0,
+  folders: false,
+  compare: null,
+  alerts: false,
+  aiTripPrompt: null,
+  canBuyPlus: false,
+  canBuyPlacement: false,
+  reports: false,
+};
+
+export const PLANS = deepFreeze({
+  guest: { ...GUEST },
+  unverified: { ...GUEST },
+  free: {
+    ...GUEST,
+    searchesPerDay: 60,
+    trips: { manual: 2, ai: 1, total: 3 },
+    keepsDraft: false,
+    aiMessagesPerDay: 5,
+    aiScope: 'ownAiTrip',
+    canRate: true,
+    canBeMember: true,
+    canCopy: true,
+    aiTripPrompt: 'popup',
+    canBuyPlus: true,
+  },
+  plus: {
+    ...GUEST,
+    searchesPerDay: 150,
+    // null = no cap of its own, only the total
+    trips: { manual: null, ai: null, total: 100 },
+    keepsDraft: false,
+    aiMessagesPerDay: 25,
+    aiScope: 'ownAndEditable',
+    canRate: true,
+    canBeMember: true,
+    canCopy: true,
+    canShare: true,
+    maxMembers: 8,
+    folders: true,
+    compare: { min: 2, max: 3 },
+    alerts: true,
+    aiTripPrompt: 'small',
+  },
+  partner: {
+    ...GUEST,
+    searchesPerDay: 60,
+    keepsDraft: false,
+    canBuyPlacement: true,
+    reports: true,
+  },
+});
+
+export const LIMITS = deepFreeze({
+  chatMessageMaxChars: 1000,
+  aiMessageMaxChars: 2000,
+  reviewMaxChars: 500,
+  ratingMin: 1,
+  ratingMax: 5,
+  tripTitleMaxChars: 100,
+  attractionsPerTrip: 50,
+  verifyTokenHours: 24,
+  resetTokenMinutes: 30,
+  placement: {
+    days: 30,
+    placesPerCity: 3,
+    reviewDays: 7,
+    reminderDaysBefore: 3,
+    checkoutHoldMinutes: 30,
+  },
+  alertEmailsPerDay: 1,
+  aiTripPrompt: { perSearch: 1, notNowPerSession: 2 },
+  aiToolRoundsMax: 3,
+  aiHistoryMessages: 10,
+  geocodeNotFoundTtlHours: 24,
+});
+
+export const BUDGETS = deepFreeze({
+  geocode: { perDay: 8000, zone: WARSAW },
+  opentripmap: { perDay: 4500, zone: WARSAW },
+  // 80% of Google's 500, on Google's Pacific day
+  gemini: { perDay: 400, zone: PACIFIC },
+  // Sending stops at these totals per priority, so priority 1 always has room.
+  email: { perDay: 290, zone: WARSAW, stopAfter: { 1: 290, 2: 220, 3: 150 } },
+});
+
+export const BURST = deepFreeze({
+  login: { limit: 10, windowMs: 15 * MINUTE },
+  register: { limit: 5, windowMs: 60 * MINUTE },
+  resendVerification: { perUser: 3, perIp: 10, windowMs: 60 * MINUTE },
+  forgotPassword: { limit: 5, windowMs: 60 * MINUTE },
+  geocode: { limit: 30, windowMs: 15 * MINUTE },
+  search: { limit: 30, windowMs: 15 * MINUTE },
+  trips: { limit: 200, windowMs: 15 * MINUTE },
+  public: { limit: 60, windowMs: 15 * MINUTE },
+  ai: { limit: 10, windowMs: 5 * MINUTE },
+  billing: { limit: 10, windowMs: 15 * MINUTE },
+  socketConnect: { limit: 20, windowMs: MINUTE },
+  jobs: { limit: 30, windowMs: 60 * MINUTE },
+  chatSend: { limit: 10, windowMs: 10 * 1000 },
+});

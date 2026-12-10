@@ -1,4 +1,5 @@
 import rateLimit from 'express-rate-limit';
+import { BURST } from '../config/plans.js';
 
 // One instance per route group: instances share nothing, so each group
 // gets its own counter (audit §6.7). All limits are per IP.
@@ -7,48 +8,34 @@ const limited = (message) => ({
   error: { message, code: 'RATE_LIMITED' },
 });
 
-// 10 failed logins per 15 minutes. Successful logins (status < 400) don't count,
-// so a user who logs in and out repeatedly is never blocked.
+const headers = { standardHeaders: true, legacyHeaders: false };
+
+// Successful logins (status < 400) don't count, so logging in and out
+// repeatedly is never blocked.
 export const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
+  ...BURST.login,
   skipSuccessfulRequests: true,
   message: limited('Too many failed login attempts. Try again in 15 minutes.'),
-  standardHeaders: true, // RateLimit-* headers
-  legacyHeaders: false, // disable X-RateLimit-* (deprecated)
+  ...headers,
 });
 
-// 5 registrations per hour.
 export const registerLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  limit: 5,
+  ...BURST.register,
   message: limited('Too many accounts created. Try again in an hour.'),
-  standardHeaders: true,
-  legacyHeaders: false,
+  ...headers,
 });
 
-// 100 trip requests per 15 minutes. Mounted before verifyJWT, so requests with
-// bad tokens are counted too and can't hammer the DB user lookup.
+// Mounted before verifyJWT, so requests with bad tokens are counted too and
+// can't hammer the DB user lookup.
 export const tripLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 100,
+  ...BURST.trips,
   message: limited('Too many requests. Try again in 15 minutes.'),
-  standardHeaders: true,
-  legacyHeaders: false,
+  ...headers,
 });
 
-// For endpoints that proxy external paid APIs.
-// 30 requests per 15 minutes per IP — generous enough for real users,
-// low enough to cap accidental or malicious hammering.
+// Shared by geocode, weather and attractions until they get their own limiters.
 export const publicApiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 30,
-  message: {
-    error: {
-      message: 'Too many requests. Try again in 15 minutes.',
-      code: 'RATE_LIMITED',
-    },
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
+  ...BURST.geocode,
+  message: limited('Too many requests. Try again in 15 minutes.'),
+  ...headers,
 });
