@@ -18,19 +18,26 @@ const BUDGET_CODES = {
 // Identical cold requests share one provider call. Losing this on a restart costs nothing.
 const inFlight = new Map();
 
-const spendBudget = async (name) => {
-  const { perDay, zone } = BUDGETS[name];
+const budgetId = (name, now = new Date()) => `budget:${name}:${dayKey(BUDGETS[name].zone, now)}`;
+
+// `limit` lets email stop lower priorities early; the default is the whole budget.
+export const spendBudget = async (name, limit = BUDGETS[name].perDay) => {
   const now = new Date();
-  const resetsAt = nextMidnight(zone, now);
+  const resetsAt = nextMidnight(BUDGETS[name].zone, now);
   const result = await usage.incrementIfBelow(
-    `budget:${name}:${dayKey(zone, now)}`,
-    perDay,
+    budgetId(name, now),
+    limit,
     new Date(resetsAt.getTime() + BUDGET_KEEP_MS),
   );
   if (!result.ok) {
     throw new ApiError(503, `Daily ${name} budget used up`, BUDGET_CODES[name], { resetsAt });
   }
 };
+
+// Only for requests that never reached the provider's quota (e.g. an email Brevo refused).
+export const refundBudget = (name) => usage.decrement(budgetId(name));
+
+export const budgetUsed = (name) => usage.getCount(budgetId(name));
 
 const notFoundError = (notFound) => new ApiError(404, 'Nothing found', notFound.code);
 
