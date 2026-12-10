@@ -48,7 +48,7 @@ describe('errorHandler: 5xx', () => {
   it('hides the raw message and stack of an unexpected error in production', () => {
     const { status, error } = run(prod, new Error('connect ECONNREFUSED 10.0.0.5:27017'));
     assert.equal(status, 500);
-    assert.deepEqual(error, { message: 'Internal Server Error' });
+    assert.deepEqual(error, { message: 'Internal Server Error', code: 'INTERNAL' });
   });
 
   it('hides operational 5xx messages in production but keeps our code', () => {
@@ -63,8 +63,13 @@ describe('errorHandler: 5xx', () => {
     assert.equal(run(prod, err).status, 502);
   });
 
-  it('does not forward library error codes', () => {
+  it('does not forward library error codes; sends INTERNAL instead', () => {
     const err = Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+    assert.equal(run(prod, err).error.code, 'INTERNAL');
+  });
+
+  it('a 4xx that is not ours gets no invented code', () => {
+    const err = Object.assign(new Error('too large'), { statusCode: 413 });
     assert.equal(run(prod, err).error.code, undefined);
   });
 

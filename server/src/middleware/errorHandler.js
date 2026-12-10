@@ -62,6 +62,7 @@ export const createErrorHandler =
     if (status >= 500) {
       console.error('[5xx]', err);
       if (!isDevelopment) message = GENERIC_5XX;
+      code ??= 'INTERNAL';
     }
 
     res.status(status).json({

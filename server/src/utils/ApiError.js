@@ -19,7 +19,6 @@ export class ApiError extends Error {
     this.statusCode = statusCode;
     this.code = code;
     if (details !== undefined) this.details = details;
-    this.isOperational = true;
     Error.captureStackTrace(this, this.constructor);
   }
 }

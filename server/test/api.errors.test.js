@@ -39,7 +39,7 @@ describe('5xx in production', () => {
     });
     const res = await api.get('/api/trips').set('Authorization', `Bearer ${reg.body.token}`);
     assertGeneric500(res);
-    assert.equal(res.body.error.code, undefined);
+    assert.equal(res.body.error.code, 'INTERNAL');
   });
 
   it('a malformed upstream body (TypeError while normalizing) returns the generic message', async (t) => {
