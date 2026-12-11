@@ -3,7 +3,7 @@ import { BURST } from '../config/plans.js';
 import { MongoRateLimitStore } from './rateLimitStore.js';
 
 // One instance per route group: instances share nothing, so each group
-// gets its own counter (audit §6.7). All limits are per IP.
+// gets its own counter (audit §6.7). Limits are per IP unless a keyGenerator says otherwise.
 
 const limited = (message) => ({
   error: { message, code: 'RATE_LIMITED' },
@@ -54,4 +54,29 @@ export const searchLimiter = rateLimit({
   ...BURST.search,
   message: limited('Too many requests. Try again in 15 minutes.'),
   ...common('search'),
+});
+
+// Shared by the verify and reset links.
+export const authTokenLimiter = rateLimit({
+  ...BURST.authToken,
+  message: limited('Too many attempts. Wait a few minutes and try again.'),
+  ...common('authToken'),
+});
+
+const resendMessage = limited('Too many verification emails. Try again later.');
+
+export const resendVerificationIpLimiter = rateLimit({
+  limit: BURST.resendVerification.perIp,
+  windowMs: BURST.resendVerification.windowMs,
+  message: resendMessage,
+  ...common('resendVerificationIp'),
+});
+
+// After verifyJWT; the store hashes this key like an IP.
+export const resendVerificationUserLimiter = rateLimit({
+  limit: BURST.resendVerification.perUser,
+  windowMs: BURST.resendVerification.windowMs,
+  keyGenerator: (req) => `u:${req.user._id}`,
+  message: resendMessage,
+  ...common('resendVerificationUser'),
 });

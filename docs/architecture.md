@@ -807,6 +807,7 @@ Today's `MemoryStore` resets on every Render restart (audit §5). `middleware/ra
 | `register`           | IP        | 5 / h                                  | both register routes                      |
 | `resendVerification` | user + IP | 3 / h per user, 10 / h per IP          | resend verification                       |
 | `forgotPassword`     | IP        | 5 / h                                  | forgot password                           |
+| `authToken`          | IP        | 20 / 15 min                            | verify email, reset password              |
 | `geocode`            | IP        | 30 / 15 min                            | `/geocode`                                |
 | `search`             | IP        | 30 / 15 min (M3)                       | `/attractions`                            |
 | `trips`              | IP        | 200 / 15 min (today 100)               | `/trips`, `/folders`, `/ratings` writes, `/account` |
@@ -918,7 +919,7 @@ emailService.hasRoom(priority); // forgot password checks it before any lookup
 
 | Template            | Priority | Caller           | When the budget is used up                                                                                       |
 | ------------------- | -------- | ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `verifyEmail`       | 1        | Register, resend | Account still created; register returns `emailSent: false`, resend 503 `EMAIL_BUDGET_EXHAUSTED` → M41           |
+| `verifyEmail`       | 1        | Register, resend | Account still created; register returns `emailSent: false` with `emailError` (the resend code), resend 503 `EMAIL_BUDGET_EXHAUSTED` → M41 |
 | `resetPassword`     | 1        | Forgot password  | `hasRoom(1)` checked **before** the lookup: false → M41 for everyone (NFR-S6); else the same 200 for every address, send not awaited |
 | `tripShared`        | 2        | Invite (UC-2 9)  | Skipped; the "New" badge remains (UC-2 E5)                                                                       |
 | `placementReminder` | 2        | Maintenance job  | `reminderSentAt` stays null; retried each run until the placement ends (C23)                                     |
@@ -1117,14 +1118,14 @@ The format exists today (Group 1); this makes it the rule.
 
 **Codes** (status → message):
 
-- **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `NAME_REQUIRED` → the name prompt (part 1 §6.7).
+- **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `NAME_REQUIRED` → the name prompt (part 1 §6.7); `TOKEN_INVALID` (verify or reset link expired, used or unknown).
 - **401:** `NO_TOKEN`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `USER_NOT_FOUND` → the client logs out.
 - **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12 or an upgrade prompt); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED` (M43; the UI hides these actions).
 - **404:** `TRIP_NOT_FOUND` (M20 opening, M21 while editing); `INVITEE_NOT_FOUND` (M13); `GEOCODE_NO_RESULTS` (M38).
-- **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`).
+- **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `ALREADY_VERIFIED`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`).
 - **429:** `RATE_LIMITED` (M3 on search, generic elsewhere); `DAILY_SEARCH_LIMIT` (M1, + M2 for unverified); `AI_DAILY_LIMIT` (M32a/M32b).
 - **502/504:** `ATTRACTIONS_UPSTREAM`, `GEOCODE_UPSTREAM`, `UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE` → M35 on attractions, M37 on geocoding.
-- **503:** `AI_BUDGET_EXHAUSTED` (M34), `AI_UNAVAILABLE` (M34a), `OPENTRIPMAP_BUDGET_EXHAUSTED` (M35a), `GEOCODE_BUDGET_EXHAUSTED` (M37a), `EMAIL_BUDGET_EXHAUSTED` (M41), `PAYMENTS_UNAVAILABLE` (M42).
+- **503:** `AI_BUDGET_EXHAUSTED` (M34), `AI_UNAVAILABLE` (M34a), `OPENTRIPMAP_BUDGET_EXHAUSTED` (M35a), `GEOCODE_BUDGET_EXHAUSTED` (M37a), `EMAIL_BUDGET_EXHAUSTED` (M41), `EMAIL_UNAVAILABLE` (Brevo refused), `PAYMENTS_UNAVAILABLE` (M42).
 - **500:** `INTERNAL` → M43.
 
 A client test checks that every code the server can raise has a text in `messages.js`.

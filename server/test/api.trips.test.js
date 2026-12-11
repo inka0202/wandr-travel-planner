@@ -2,6 +2,7 @@ import { describe, it, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import { startTestApp, assertNoRealFetch, ipFactory } from './helpers/testApp.js';
+import { registerUser } from './helpers/users.js';
 
 const ctx = await startTestApp();
 const nextIp = ipFactory(2);
@@ -50,10 +51,7 @@ let userNo = 0;
 /** Registers a user and returns an api client that sends their token. */
 const newUser = async () => {
   const ip = nextIp();
-  const res = await ctx
-    .api(ip)
-    .post('/api/auth/register')
-    .send({ email: `trips${++userNo}@example.com`, password: 'correct-horse-battery' });
+  const res = await registerUser(ctx.api(ip), { email: `trips${++userNo}@example.com` });
   assert.equal(res.status, 201);
   const auth = `Bearer ${res.body.token}`;
   const api = ctx.api(ip);

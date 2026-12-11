@@ -5,6 +5,8 @@ import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { planKeyOf } from '../utils/plan.js';
 import { PLANS, LIMITS } from '../config/plans.js';
+import { consume } from '../utils/authTokens.js';
+import { sendVerificationEmail, emailErrorCode } from '../services/verificationService.js';
 
 const SALT_ROUNDS = 12;
 
@@ -37,11 +39,24 @@ export const register = asyncHandler(async (req, res) => {
   if (exists) throw new ApiError(409, 'Email already in use', 'EMAIL_EXISTS');
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-  // TODO(verification): drop emailVerifiedAt here once email verification exists.
-  const user = await User.create({ email, passwordHash, displayName, emailVerifiedAt: new Date() });
+  const user = await User.create({ email, passwordHash, displayName, termsAcceptedAt: new Date() });
+
+  // Registration never fails because of email: the banner offers Resend.
+  let sendResult;
+  try {
+    sendResult = await sendVerificationEmail(user);
+  } catch {
+    console.error('[auth]', JSON.stringify({ step: 'registerVerificationEmail' }));
+    sendResult = { sent: false, reason: 'PROVIDER' };
+  }
 
   const token = generateToken(user);
-  res.status(201).json({ user: publicUser(user), token });
+  res.status(201).json({
+    user: publicUser(user),
+    token,
+    emailSent: sendResult.sent,
+    ...(!sendResult.sent && { emailError: emailErrorCode(sendResult.reason) }),
+  });
 });
 
 export const login = asyncHandler(async (req, res) => {
@@ -81,6 +96,34 @@ export const me = asyncHandler(async (req, res) => {
       paymentFailed: stripe.status === 'past_due',
     },
   });
+});
+
+const tokenInvalid = () => new ApiError(400, 'Token invalid or expired', 'TOKEN_INVALID');
+
+// Confirms the account the link belongs to, never the session's; logs nobody in.
+export const verifyEmail = asyncHandler(async (req, res) => {
+  const record = await consume(req.body?.token, 'verify');
+  if (!record) throw tokenInvalid();
+
+  const { matchedCount } = await User.updateOne(
+    { _id: record.user, deletingAt: null, emailVerifiedAt: null },
+    { $set: { emailVerifiedAt: new Date() } },
+  );
+  if (!matchedCount && !(await User.exists({ _id: record.user, deletingAt: null }))) {
+    throw tokenInvalid();
+  }
+  res.json({});
+});
+
+export const resendVerification = asyncHandler(async (req, res) => {
+  if (req.user.emailVerifiedAt) {
+    throw new ApiError(409, 'Email already verified', 'ALREADY_VERIFIED');
+  }
+  const result = await sendVerificationEmail(req.user);
+  if (!result.sent) {
+    throw new ApiError(503, 'Verification email not sent', emailErrorCode(result.reason));
+  }
+  res.json({});
 });
 
 export const logout = asyncHandler(async (req, res) => {

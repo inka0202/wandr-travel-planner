@@ -1,6 +1,6 @@
 # Email verification
 
-**Status:** draft
+**Status:** in progress
 **Priority:** high. Foundation for every "verified only" rule; build first, because password reset
 reuses its token module.
 **Risk level:** full
@@ -242,8 +242,11 @@ The full text is drafted in this branch for review.
 - **Link address:** `CLIENT_ORIGIN` (the one client address). Nothing new to set.
 - **`POST /auth/register`:** `termsAccepted` must be the boolean `true` (validator). Creates the
   user with `emailVerifiedAt: null`, `termsAcceptedAt: now`. Issues a `verify` token and **awaits**
-  the send (Brevo has the 8 s timeout), because the response reports `emailSent`. A failed send
-  discards the token. Remove the `TODO(verification)` line.
+  the send (Brevo has the 8 s timeout), because the response reports `emailSent`, and on a failed
+  send `emailError` (`EMAIL_BUDGET_EXHAUSTED` or `EMAIL_UNAVAILABLE`, the resend codes) so the
+  banner can pick its text. A failed send discards the token. Remove the `TODO(verification)` line.
+  `displayName` follows the account settings rules (trimmed, ≤ 60, no control characters, empty →
+  no name), because it goes into the email.
 - **`POST /auth/verify-email { token }`:** no login; `authTokenLimiter`. Consumes the token, then
   `updateOne({ _id, deletingAt: null, emailVerifiedAt: null }, { $set: { emailVerifiedAt: now } })`.
   No user, or `deletingAt` set → 400 `TOKEN_INVALID`. Already verified → 200 (the token is used
@@ -315,3 +318,9 @@ The full text is drafted in this branch for review.
 - Register, receive the email, open it on a phone (through Brevo's redirect), confirm. Back on the
   laptop, switch to the tab and save the trip without reloading.
 - Mobile layout at 320 px; keyboard only.
+
+## 9. Progress log
+
+- 2026-12-11: server part done: `AuthToken`, `utils/authTokens.js`, `services/verificationService.js`,
+  `termsAccepted` on register (required at once: server and client ship in one merge), verify and
+  resend endpoints, limiters, template, tests (`test/api.verification.test.js`). Left: the client part.

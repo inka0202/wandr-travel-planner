@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { startTestApp, assertNoRealFetch, ipFactory } from './helpers/testApp.js';
+import { registerUser, PASSWORD } from './helpers/users.js';
 
 const ctx = await startTestApp();
 const nextIp = ipFactory(1);
@@ -12,10 +13,7 @@ afterEach(() => assertNoRealFetch());
 
 let emailNo = 0;
 const newEmail = () => `user${++emailNo}@example.com`;
-const PASSWORD = 'correct-horse-battery';
-
-const register = (api, email = newEmail(), password = PASSWORD) =>
-  api.post('/api/auth/register').send({ email, password, displayName: 'Tester' });
+const register = (api, email = newEmail()) => registerUser(api, { email, displayName: 'Tester' });
 
 describe('POST /api/auth/register', () => {
   it('creates the user and returns a token, never the password hash', async () => {
@@ -46,7 +44,7 @@ describe('POST /api/auth/register', () => {
       { email: newEmail(), password: 'x'.repeat(129) },
       { email: newEmail(), password: PASSWORD, displayName: 'x'.repeat(61) },
     ]) {
-      const res = await api.post('/api/auth/register').send(body);
+      const res = await api.post('/api/auth/register').send({ termsAccepted: true, ...body });
       assert.equal(res.status, 400, JSON.stringify(body));
       assert.equal(res.body.error.code, 'VALIDATION_ERROR');
     }

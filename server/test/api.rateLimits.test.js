@@ -6,6 +6,7 @@ import supertest from 'supertest';
 import RateLimit from '../src/models/RateLimit.js';
 import { BURST } from '../src/config/plans.js';
 import { startTestApp, assertNoRealFetch, ipFactory } from './helpers/testApp.js';
+import { registerUser } from './helpers/users.js';
 
 const ctx = await startTestApp();
 const nextIp = ipFactory(11);
@@ -45,14 +46,10 @@ describe('registerLimiter and tripLimiter', () => {
   it(`blocks registration number ${BURST.register.limit + 1} from one IP`, async () => {
     const api = ctx.api(nextIp());
     for (let i = 0; i < BURST.register.limit; i++) {
-      const res = await api
-        .post('/api/auth/register')
-        .send({ email: `limit${i}@example.com`, password: 'correct-horse-battery' });
+      const res = await registerUser(api, { email: `limit${i}@example.com`, verified: false });
       assert.equal(res.status, 201);
     }
-    const blocked = await api
-      .post('/api/auth/register')
-      .send({ email: 'one-too-many@example.com', password: 'correct-horse-battery' });
+    const blocked = await registerUser(api, { email: 'one-too-many@example.com' });
     assert.deepEqual([blocked.status, blocked.body.error.code], [429, 'RATE_LIMITED']);
   });
 

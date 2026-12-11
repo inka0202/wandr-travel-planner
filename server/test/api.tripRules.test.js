@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import Trip from '../src/models/Trip.js';
 import User from '../src/models/User.js';
 import { startTestApp, assertNoRealFetch, ipFactory } from './helpers/testApp.js';
+import { registerUser } from './helpers/users.js';
 
 const ctx = await startTestApp();
 const nextIp = ipFactory(9);
@@ -36,10 +37,7 @@ const editBody = (trip, overrides = {}) => ({
 let userNo = 0;
 const newUser = async (fields = {}) => {
   const ip = nextIp();
-  const res = await ctx
-    .api(ip)
-    .post('/api/auth/register')
-    .send({ email: `rules${++userNo}@example.com`, password: 'correct-horse-battery' });
+  const res = await registerUser(ctx.api(ip), { email: `rules${++userNo}@example.com` });
   assert.equal(res.status, 201);
   const id = res.body.user._id;
   if (Object.keys(fields).length) await User.updateOne({ _id: id }, { $set: fields });
