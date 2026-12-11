@@ -3,36 +3,59 @@
 **Status:** draft
 **Priority:** high
 **Risk level:** full
-**Uses shared modules:** tripService, `can()` (access module), emailService (via resend)
+**Uses shared modules:** tripService (owned-trip deletion), can() (indirectly, through the trip
+membership rules), emailService (via resend)
 
 ## 1. Goal
 
-One page where users manage their account: name, email confirmation, password and deleting the
-account. It also asks existing users to confirm the 18+ / Privacy Policy terms once.
+One page where users manage their account: display name, email confirmation, password, and
+deleting the account with all its data. Deleting in the app is the only privacy right offered
+during the student project (NFR-G3), so it must remove everything it promises.
+
+The same feature asks existing MVP users, once, to confirm the 18+ / Privacy Policy terms that new
+users accept at registration.
 
 ## 2. Use cases
 
-Brief 3.2 ("Change password and delete account options on a new account settings page");
-architecture §9.4 (existing users and the terms), §9.5 (account deletion), part 1 §6.9;
-requirements NFR-G4; audit §8 Group 5 ("replace the ProfilePage stub").
+- Brief 3.2 ("Change password and delete account options on a new account settings page"; what
+  deletion removes).
+- Architecture §1.2 (every logged-in account type can use the page), §2.1 (deletion), §6.4 (M31a,
+  M31b), §6.9 (terms modal), §9.4 (existing users and the terms), §9.5 (account deletion).
+- Part 1 §6.7 (the display-name prompt in chat uses the same field).
+- Requirements NFR-G3, NFR-G4, NFR-A3, NFR-A5, NFR-D1.
+- Audit §8 Group 5 ("replace the ProfilePage stub").
 
 ## 3. Acceptance criteria
 
 **The page**
 
-- [ ] `/account` replaces the `/profile` stub (`/profile` redirects there). The navbar links to it.
-- [ ] It shows the email (read-only), the display name, the email status, the change-password form
-      and "Delete account".
+- [ ] `/account` replaces the `/profile` stub, and `/profile` redirects there. It needs login;
+      logged-out visitors go to login with `?next=/account`.
+- [ ] The navbar links to it. The link shows the display name, or "Account" when there is none.
+      Long names are cut with an ellipsis.
+- [ ] Sections, in order: "Profile" (email read-only, email status, display name), "Password"
+      (change form, password reset spec) and "Delete account".
+- [ ] The page is the same for every logged-in account type (unverified, Free, Plus, Partner,
+      admin). Only the delete confirmation text differs (§5).
 
 **Display name**
 
-- [ ] Can be set, changed or cleared (0–60 characters) with `PATCH /account { displayName }`.
-      Saved names show in the navbar at once.
+- [ ] Can be set, changed or cleared with `PATCH /account { displayName }`.
+- [ ] Spaces at both ends are trimmed. Empty or spaces only → saved as no name (`null`). At most 60
+      characters after trimming; the field stops input at 60.
+- [ ] Line breaks and other control characters are rejected (400 `VALIDATION_ERROR`). Emoji and
+      letters from any language are allowed. The name is always shown as plain text.
+- [ ] After saving, the navbar shows the new name at once (`AuthContext.updateUser()`), and
+      "Saved." appears next to the button. **Save** is disabled while nothing has changed and while
+      saving.
+- [ ] Names aren't unique, and a name may look like anything (even an email address): it's only a
+      label for other members of shared trips.
 
 **Email status**
 
-- [ ] Verified: **New** "Email confirmed". Unverified: **New** "Not confirmed yet" with **Resend
-      verification email** (email verification spec).
+- [ ] Verified: "Email confirmed".
+- [ ] Unverified: "Not confirmed yet" with **Resend verification email**, which behaves exactly as
+      in the email verification spec (limits, messages).
 
 **Change password**
 
@@ -41,71 +64,232 @@ requirements NFR-G4; audit §8 Group 5 ("replace the ProfilePage stub").
 **Terms for existing users**
 
 - [ ] A user with `needsTerms: true` (`termsAcceptedAt` null, MVP accounts) sees the blocking
-      **"Before you continue"** modal (part 1 §6.9) on every page until they accept. **Continue**
-      is active only once the checkbox is ticked and saves it (`PATCH /account { termsAccepted:
-      true }`); **Log out** is the only other way out.
+      **"Before you continue"** modal (part 1 §6.9) on every page until they accept, except on
+      `/privacy`.
+- [ ] **Continue** is active only once the checkbox is ticked, and saves it with
+      `PATCH /account { termsAccepted: true }`. **Log out** is the only other way out.
+- [ ] The modal can't be closed: no ✕, Esc does nothing, clicking outside does nothing. The page
+      behind can't be used. Focus stays inside the modal.
+- [ ] "Privacy Policy" in the modal opens `/privacy` in a new tab.
+- [ ] The server sets `termsAcceptedAt` only once. `true` again → 200 and the date stays.
+      `termsAccepted: false` → 400.
+- [ ] The block is on the client only (architecture §9.4). The server doesn't refuse other requests
+      from a user who hasn't accepted yet.
 
 **Delete account**
 
-- [ ] Needs the password. The confirmation says what will happen before anything is deleted.
-- [ ] Deleting follows §9.5 for what exists today: set `deletingAt` (logs the user out everywhere
-      at once), delete the trips the user owns, remove the user from trips shared with them, delete
-      their auth tokens, then the user. Each step can be repeated, so a failed deletion can be
-      retried.
-- [ ] Afterwards the client logs out and shows **New** "Your account has been deleted."
-- [ ] The Stripe, placement, chat, rating and folder steps of §9.5 are added by those features.
+- [ ] **Delete account** opens a confirmation that says what will happen before anything is
+      deleted, asks for the password, and has **Delete my account** (disabled until a password is
+      typed) and **Cancel**.
+- [ ] A wrong password → 400 `WRONG_PASSWORD`, counted by the `login` limiter. Nothing is deleted
+      and the dialog stays open.
+- [ ] With the right password, deleting follows §9.5 for what exists today:
+  1. Set `deletingAt`. From that moment the user can't log in or use any session; login answers
+     "Invalid email or password."
+  2. Delete each trip the user owns, through `tripService`. The chat, AI and folder cleanups added
+     there later then apply here automatically.
+  3. Remove the user from trips shared with them. They are not added to `formerMembers`.
+  4. Delete their auth tokens.
+  5. Delete the user.
+- [ ] Each step can be repeated without harm. Within the request, a step that fails is tried once
+      more (decided 2026-12-11).
+- [ ] When all steps are done → 200. The client clears the login token on this device, goes to the
+      home page, and shows "Your account has been deleted." (Once the device draft exists, with
+      trip editing, it is cleared too.)
+- [ ] If a step still fails after its retry → 500 `ACCOUNT_DELETION_INCOMPLETE`. The user stays
+      locked out (`deletingAt` is set). The client logs out and shows the "closed, but not fully
+      removed" message (§5). The rest is finished by hand with a script (§7).
+- [ ] While deleting, the dialog shows "Deleting…" and can't be closed or submitted again.
+- [ ] Later features add their steps from §9.5, and their warnings to the confirmation:
+  - Stripe: cancel Plus at once (M31a); if Stripe fails, `deletingAt` is cleared and the user gets
+    M42.
+  - Sharing: "[n] shared trips" (M31a).
+  - Partner: placements end (M31b).
+  - Chat: messages become "Deleted user"; `trip:deleted` reaches members (M21).
+  - Ratings and folders: deleted.
 
 ## 4. Edge cases and errors
 
-- Wrong password on delete → `WRONG_PASSWORD`, counted by the login limiter.
-- A deletion that fails halfway: the user stays logged out (`deletingAt` is set) and the request
-  can be repeated; nothing is left half-shared.
-- Display name with only spaces → saved as no name (null).
-- Terms modal: the page behind it can't be used; reloading shows it again; a 401 logs out as
-  usual.
-- New users never see the modal (they tick the box at registration).
-- Mobile: the page is one column; the delete confirmation is a full-width dialog.
+**Display name**
+
+- Only spaces → saved as no name (`null`).
+- More than 60 characters sent anyway (client bypassed) → 400. The client never shows the input
+  back (NFR-S5).
+- Two tabs save different names → the last save wins (no conflict check for a single field).
+- A failed save → M43. The field keeps what was typed, so the user can press **Save** again.
+
+**Terms modal**
+
+- Reloading shows it again; another tab shows it too.
+- A 401 while it's open logs out as usual.
+- A failed **Continue** → M43 under the button; the modal stays.
+- New users never see it (they tick the box at registration).
+- Partners will tick the same box at Partner registration (with that feature).
+
+**Delete account**
+
+- An unverified user can delete. This is the way out of a typo in the email.
+- A Partner (no trips) or an admin can delete. The admin flag goes with the account.
+- An owner with trips that someone is editing right now → that member's next save gets M21 (404).
+- The user is an editor or viewer in someone else's trip → removed from it. The trip stays for
+  everyone else.
+- Other tabs on this device, or other devices → their next request gets 401 and they log out as
+  usual. Only the tab that deleted shows "Your account has been deleted."
+- Double-click on **Delete my account** → the button is disabled; a second request would get 401
+  anyway.
+- Network drops after the request was sent → the client can't know the result. It logs out and
+  shows M43. Logging in then answers "Invalid email or password." if the deletion went through.
+- Deletion incomplete (a step failed twice):
+  - The user is logged out and locked out.
+  - The same email gets `EMAIL_EXISTS` at registration, and Forgot password sends nothing, until
+    the deletion is finished by hand.
+  - Verification and reset links already sent don't work (`TOKEN_INVALID`).
+- Too many wrong passwords → 429 `RATE_LIMITED` (shared `login` limiter) with the password reset
+  spec's limiter message.
+- Data that stays after deletion, as the Privacy Policy says: the anonymous search log and daily
+  counts (no user ID); usage counters and search keys until midnight (they expire on their own);
+  rate-limit windows (hashed keys, up to an hour).
+
+**Screens**
+
+- Mobile: the page is one column. The delete confirmation is a full-width dialog, and its buttons
+  are at least 44 px high and stacked: **Delete my account** above **Cancel**.
+- Keyboard: every control can be reached. The dialogs trap focus. In the delete dialog Esc and
+  **Cancel** close it; when it closes, focus goes back to **Delete account**.
+- The destructive button looks destructive (danger style) and says what it does; colour is never
+  the only signal (NFR-A4).
 
 ## 5. Interface and copy
 
-**`/account`:** title **New** "Account"; sections **New** "Profile" (Email, Display name —
-**Save**), "Password" (change form), "Delete account" (button **Delete account**).
+**`/account`:** title **New:** "Account".
 
-- Saved name **New:** "Saved."
-- Delete confirmation **New:** "Delete your account? Your trips and everything in them will be
-  deleted. This can't be undone." — field Password — buttons **Delete my account** / **Cancel**
-  (later, when Plus and placements exist, M31a and M31b replace this text where they apply)
-- After deleting **New:** "Your account has been deleted."
-- Terms modal: part 1 §6.9, word for word.
+- **"Profile":**
+  - Email (read-only).
+  - Email status **New:** "Email confirmed" / "Not confirmed yet" + **Resend verification email**.
+  - Display name, with the hint **New:** "Shown to people in your shared trips. Up to 60
+    characters." — **Save**. Saved **New:** "Saved."
+- **"Password":** the change form (password reset spec).
+- **"Delete account":**
+  - Text **New:** "Permanently delete your account and everything in it."
+  - Button **Delete account**.
+
+**Navbar:** the display name, or **New:** "Account".
+
+**Delete confirmation:**
+
+- Title **New:** "Delete your account?"
+- Text, user account **New:** "Your trips and everything in them will be deleted. This can't be
+  undone."
+- Text, Partner account (no trips) **New:** "Your account will be deleted. This can't be undone."
+- Field Password — buttons **Delete my account** / **Cancel**.
+- While deleting, the button reads **New:** "Deleting…".
+- Later, M31a and M31b replace or add to this text where they apply.
+
+**Afterwards:**
+
+- Deleted **New:** "Your account has been deleted."
+- Deletion incomplete **New:** "Your account has been closed, but we couldn't remove all of its
+  data yet. It will be removed soon."
+- `WRONG_PASSWORD`: the password reset spec's "Your current password is wrong." This is the same
+  code, and the dialog asks for the current password, so one text fits both.
+
+**Terms modal:** part 1 §6.9, word for word.
 
 ## 6. Out of scope
 
 - Changing the email address.
-- Billing and Plus management (Stripe feature).
-- Data export.
+- Billing and Plus management (Stripe feature, billing page).
+- Data export, or requests for access or correction (before launch, NFR-G3).
+- Showing the plan or usage on this page.
+- Undoing a deletion, or a grace period before it.
+- An automatic job to finish incomplete deletions (decided 2026-12-11: finished by hand).
+- Server-side blocking of users who haven't accepted the terms.
 
 ## 7. Technical plan
 
-- **Routes** (`routes/account.routes.js`, `trips` limiter, `verifyJWT`): `PATCH /account {
-  displayName?, termsAccepted? }`; `POST /account/password` (password reset spec); `DELETE /account
-  { password }`.
-- **`services/accountService.js#deleteAccount(user)`**: the §9.5 steps that exist today, each
-  idempotent. It may use the Trip model (allowed by the architecture rules; the Trip guard test
-  gets `services/accountService.js` added to its list).
+**Server**
+
+- **`routes/account.routes.js`**, mounted at `/api/account`; every route: `tripLimiter` →
+  `verifyJWT`:
+  - `PATCH /account { displayName?, termsAccepted? }`: validator: at least one of the two;
+    `displayName` a string, trimmed, ≤ 60, no control characters (`/[\u0000-\u001f\u007f]/`),
+    empty → `null`; `termsAccepted` only the boolean `true`. Other fields ignored (explicit pick).
+    `termsAcceptedAt` is set with `updateOne({ _id, termsAcceptedAt: null }, …)`, so it never
+    changes once set. Returns the safe `user` object.
+  - `POST /account/password` (password reset spec).
+  - `DELETE /account { password }`: `loginLimiter` **after** `verifyJWT` (the same instance as on
+    `/auth/login`, shared counter), then a bcrypt compare; wrong → 400 `WRONG_PASSWORD`.
+- **`tripService.removeAllOwned(userId)`** (new): deletes the user's owned trips one by one through
+  the same code as `remove`, so later cascades (chat, AI messages, folders) live in one place.
+  `remove({ ctx })` itself is unchanged.
+- **`services/accountService.js#deleteAccount(user)`:**
+  1. `updateOne({ _id }, { $set: { deletingAt: now } })` (kept if already set).
+  2. `tripService.removeAllOwned(user._id)`.
+  3. `Trip.updateMany({ 'members.user': id, owner: { $ne: id } }, { $pull: { members: { user: id }
+     } })`. This is a membership change, not an access decision, which architecture §13.3 allows
+     for `accountService`: add `services/accountService.js` to the Trip guard test's list.
+  4. `AuthToken.deleteMany({ user: id })`.
+  5. `User.deleteOne({ _id: id })`.
+  - Each step runs at most twice. A step that fails twice logs one line, `[account] deletion
+    incomplete step=<name>` (no email or ID), and throws 500 `ACCOUNT_DELETION_INCOMPLETE`.
+- **`scripts/finish-deletions.js`:** finds users with `deletingAt` set and reruns `deleteAccount`.
+  Dry run by default (prints the count only), `--apply` to change data, like the migration script.
+  Run by hand.
+- **New code** `ACCOUNT_DELETION_INCOMPLETE` (500; the error handler keeps our code on 5xx).
+  `WRONG_PASSWORD` comes from the password reset spec.
 - `/me` already returns `needsTerms`.
-- **Client:** `AccountPage` (replaces `ProfilePage`), `TermsModal` in the root layout, navbar link,
-  `AuthContext.updateUser()`.
-- All texts in part 1 §6 and `messages.js`.
+
+**Client**
+
+- `AccountPage` (`/account`, behind `ProtectedRoute`) replaces `ProfilePage`; `/profile` redirects
+  to `/account`.
+- `TermsModal` in `RootLayout`, shown when `user.needsTerms`, skipped on `/privacy`; focus trap,
+  no close on Esc or outside click.
+- `DeleteAccountDialog`: password field, danger button, focus returns to the trigger.
+- Navbar: the display name or "Account", truncated.
+- `AuthContext`: `updateUser(user)` after saving, `logout()` after deletion.
+- `api/account.js`: `updateAccount`, `deleteAccount`.
+
+**Texts**
+
+- Every **New** text in §5 goes into architecture part 1 §6.11 and `messages.js` (word-for-word
+  test); `errorMessage` gets `ACCOUNT_DELETION_INCOMPLETE` and the delete context.
+
+**Docs**
+
+- Architecture §21 (`ACCOUNT_DELETION_INCOMPLETE`), part 1 §6.11; audit §8 Group 5 ("replace the
+  ProfilePage stub") marked fixed.
 
 ## 8. How to test
 
-- Server: display name set / cleared / too long; `termsAccepted: true` sets `termsAcceptedAt`
-  once, `false` is rejected; delete with a wrong password (counted) and the right one; after
-  deleting: the user's JWT is rejected, owned trips are gone, the user is no longer a member of
-  shared trips, auth tokens are gone; a repeated delete after a simulated failure finishes the job.
-- Client: the modal blocks until ticked; messages map.
-- By hand: an MVP account (migrated) sees the modal once; a fresh account doesn't.
+**Server**
 
-## 9. Progress log
+- Display name: set, trimmed, spaces only → null, cleared, 60 and 61 characters, a line break
+  (400), emoji.
+- `termsAccepted: true` sets `termsAcceptedAt` once (a second call keeps the date); `false` → 400;
+  an empty body → 400.
+- Delete with a wrong password → 400, counted by the `login` limiter; nothing changed.
+- Delete with the right password, then check:
+  - The user's JWT is rejected and login says "Invalid email or password."
+  - Owned trips are gone, through `tripService`.
+  - The user is no longer a member of shared trips, and those trips still exist.
+  - Auth tokens are gone; the user document is gone.
+  - The email can register again.
+- A step that fails once is retried and the deletion completes. A step that fails twice → 500
+  `ACCOUNT_DELETION_INCOMPLETE` with `deletingAt` still set; `finish-deletions.js --apply` then
+  completes it, and a second run changes nothing.
 
-- 2026-12-10: draft spec.
+**Client**
+
+- The modal blocks until ticked, can't be closed with Esc or outside clicks, and isn't shown on
+  `/privacy`.
+- The delete button stays disabled without a password; the dialog can't be closed while deleting.
+- After deletion the token is gone from storage.
+- Messages map.
+
+**By hand**
+
+- A migrated MVP account sees the modal once; a fresh account doesn't.
+- Delete an account that owns a trip and is a member of another (two browsers): the other trip
+  stays for its owner.
+- 320 px, keyboard only.
