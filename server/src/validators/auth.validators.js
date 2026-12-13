@@ -10,7 +10,10 @@ export const registerValidator = [
     .withMessage('Email too long'),
   body('password').isLength({ min: 8, max: 128 }).withMessage('Password must be 8-128 characters'),
   displayNameField(),
+  // TODO(contract): required again once the client sends it (spec §3); until then a missing
+  // value registers with needsTerms, like MVP users.
   body('termsAccepted')
+    .optional()
     .custom((value) => value === true)
     .withMessage('termsAccepted must be true'),
 ];

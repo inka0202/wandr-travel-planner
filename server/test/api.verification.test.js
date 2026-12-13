@@ -71,8 +71,9 @@ const assertTokenInvalid = (res) =>
   assert.deepEqual([res.status, res.body.error.code], [400, 'TOKEN_INVALID']);
 
 describe('POST /api/auth/register', () => {
-  it('refuses termsAccepted missing, false or "true"', async () => {
-    for (const termsAccepted of [undefined, false, 'true']) {
+  // TODO(contract): add `undefined` back to the refused values once termsAccepted is required.
+  it('refuses termsAccepted false or "true"', async () => {
+    for (const termsAccepted of [false, 'true']) {
       const email = newEmail();
       const res = await ctx
         .api(nextIp())
@@ -81,6 +82,15 @@ describe('POST /api/auth/register', () => {
       assert.deepEqual([res.status, res.body.error.code], [400, 'VALIDATION_ERROR'], termsAccepted);
       assert.equal(await User.exists({ email }), null);
     }
+  });
+
+  // TODO(contract): remove once termsAccepted is required again (the deployed client doesn't send it).
+  it('registers without termsAccepted, with needsTerms like MVP users', async () => {
+    brevo();
+    const res = await register({ termsAccepted: undefined });
+    assert.equal(res.status, 201);
+    assert.equal(res.body.user.needsTerms, true);
+    assert.equal((await User.findById(res.body.user._id).lean()).termsAcceptedAt, null);
   });
 
   it('creates an unverified user and emails a 24-hour link to the client address', async () => {
