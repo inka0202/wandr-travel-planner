@@ -178,7 +178,7 @@ Client-side but similar: favourited attractions on the search page are only Reac
 5. **Open redirect via `?next=`.** [LoginPage.jsx](../client/src/pages/LoginPage.jsx) and [RegisterPage.jsx](../client/src/pages/RegisterPage.jsx) passed `next` straight to `navigate()`. Together with the react-router advisory above, a crafted login link can send users off-site. Accept only values that start with `/` and not with `//` or `/\`. Fixed by fix/security (§8 Group 1): `lib/safeRedirect.js`.
 6. **JWT in `localStorage`** (any XSS can steal it). There is no revocation: logout is client-side only and tokens stay valid for 7 days. `jwt.verify` doesn't pin `algorithms`. `JWT_SECRET` strength isn't checked at startup. This is acceptable for a portfolio app, but should be decided before adding anything sensitive.
    - `localStorage`: Accepted — kept for now by decision 0006 (`chore/decision-0006`).
-   - Revocation: Open → Group 4.
+   - Revocation: Fixed by `feature/accounts`: password reset and change bump `tokenVersion` (the `tv` claim), so `authenticate` rejects older tokens. Logout stays client-side.
    - `algorithms` and `JWT_SECRET` strength: Fixed by fix/security (§8 Group 1).
 7. **Rate-limiter design.**
    - `authLimiter` is one shared instance for login and register: 5 attempts in total per IP per 15 min, and **successful** logins count too (`skipSuccessfulRequests` is not set). Users behind a shared NAT can lock each other out. Fixed by fix/security (§8 Group 1): `loginLimiter` and `registerLimiter`.
@@ -276,7 +276,7 @@ Client-side but similar: favourited attractions on the search page are only Reac
 | fix/weather-upstream   | done                      | `8d7386c` (Phase 1), `c29c3df` (Phase 2) | TripPage shows nothing on a weather error (→ 5)                                                 |
 | fix/usefetch-stale     | done                      | `4128fd6`                                | aborting stale requests (→ 5)                                                                   |
 | Group 3, chore/cleanup | done                      | `6360f9c`                                | `publicApiLimiter` still uses `max` (→ 4); ProfilePage stub, notes endpoint (→ 5)               |
-| Group 4                | in progress               | –                                        | done: limiter store (`chore/persistent-store`); persistent cache, 404 caching, in-flight de-duplication, limiter split (`chore/quota-service`); error format (`chore/error-format`, `chore/client-messages`); localStorage decision (0006); open: JWT revocation (with password reset) |
+| Group 4                | done                      | –                                        | done: limiter store (`chore/persistent-store`); persistent cache, 404 caching, in-flight de-duplication, limiter split (`chore/quota-service`); error format (`chore/error-format`, `chore/client-messages`); localStorage decision (0006); JWT revocation (`feature/accounts`) |
 | Group 5                | open, fixed with features | –                                        | –                                                                                               |
 
 ### Group 1. Security: fix first, branch fix/security (done)
@@ -403,7 +403,7 @@ error screen. Everything else is behaviour-neutral.
 
 Deferred: publicApiLimiter still uses `max` (Group 4 limiter work). _Fixed by `chore/plans`: every limiter takes `limit` and `windowMs` from `BURST`._
 
-### Group 4. Not fixed now: will be replaced by shared modules (architecture work, later)
+### Group 4. Not fixed now: will be replaced by shared modules (architecture work, later) (done)
 
 The shared server modules for these items (a quota service with a MongoDB cache and counters, a persistent
 rate-limit store, one API error format) will be described in docs/architecture.md (not written yet).
@@ -420,7 +420,8 @@ rate-limit store, one API error format) will be described in docs/architecture.m
   `ApiError.isOperational` is still set but never read.) _Fixed by `chore/error-format` (every 5xx has a
   code, `isOperational` removed) and `chore/client-messages` (the client shows text by code from
   `lib/messages.js`, never the server's message)._
-- JWT revocation → a tokenVersion field, added with the password reset feature.
+- JWT revocation → a tokenVersion field, added with the password reset feature. _Fixed by
+  `feature/accounts`: reset and change password bump `tokenVersion`._
 - httpOnly cookies: decision to keep localStorage for now; record it in docs/decisions/. _Done:
   decision 0006 (`chore/decision-0006`)._
 
@@ -449,7 +450,9 @@ on 8 Dec (`docs/requirements.md` D3).
   shows M43 and no response shows the connection message._
 - With password reset: login timing difference for unknown emails (use a dummy bcrypt compare),
   and forgot-password must respond the same way and in the same time whether the email exists
-  or not (don't await the email send).
+  or not (don't await the email send). _Fixed by `feature/accounts`: a dummy compare for unknown
+  and deleting accounts (`utils/password.js`); forgot password answers before the lookup
+  (`passwordResetService`)._
 - On its own `fix/` branch on 8 Dec (`docs/requirements.md` D3): in production, log without the
   query string and the client IP, so the logs match the anonymous-logging promise.
 - When touching those pages, before 6 Dec (`docs/requirements.md` NFR-D1, NFR-A5): responsive

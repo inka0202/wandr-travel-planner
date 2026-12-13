@@ -807,6 +807,7 @@ Today's `MemoryStore` resets on every Render restart (audit §5). `middleware/ra
 | `register`           | IP        | 5 / h                                  | both register routes                      |
 | `resendVerification` | user + IP | 3 / h per user, 10 / h per IP          | resend verification                       |
 | `forgotPassword`     | IP        | 5 / h                                  | forgot password                           |
+| `forgotPasswordAccount` | user   | 3 / h, silent: the normal answer, no email | forgot password                       |
 | `authToken`          | IP        | 20 / 15 min                            | verify email, reset password              |
 | `geocode`            | IP        | 30 / 15 min                            | `/geocode`                                |
 | `search`             | IP        | 30 / 15 min (M3)                       | `/attractions`                            |
@@ -932,7 +933,7 @@ No other emails (part 1 §5). The share email says "[Owner name] shared …"; an
 - 32 random bytes, base64url; only the SHA-256 hash is stored (TTL 24 h verify, 30 min reset). Resending deletes older tokens of the same purpose.
 - **Opening a link never uses the token.** Links are `${CLIENT_ORIGIN}/verify-email#token=…` and `/reset-password#token=…`: the fragment isn't sent to Vercel or any referrer. The page has a button that POSTs the token; it's consumed with `findOneAndDelete({ tokenHash, purpose, expiresAt: { $gt: now } })`, single-use even under parallel requests.
 - Reset saves the new hash, increments `tokenVersion` (logs out every session) and deletes other reset tokens. Changing the password also increments it.
-- Login for unknown emails gets a dummy bcrypt compare (audit §8 Group 5, with password reset).
+- Login for unknown emails and for accounts being deleted gets a dummy bcrypt compare (`utils/password.js#checkPassword`), so both answer like a wrong password (audit §8 Group 5).
 
 ---
 
@@ -1118,7 +1119,7 @@ The format exists today (Group 1); this makes it the rule.
 
 **Codes** (status → message):
 
-- **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `NAME_REQUIRED` → the name prompt (part 1 §6.7); `TOKEN_INVALID` (verify or reset link expired, used or unknown).
+- **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `NAME_REQUIRED` → the name prompt (part 1 §6.7); `TOKEN_INVALID` (verify or reset link expired, used or unknown); `WRONG_PASSWORD` (current password wrong on change password or account deletion, counted by the `login` limiter, never 401).
 - **401:** `NO_TOKEN`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `USER_NOT_FOUND` → the client logs out.
 - **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12 or an upgrade prompt); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED` (M43; the UI hides these actions).
 - **404:** `TRIP_NOT_FOUND` (M20 opening, M21 while editing); `INVITEE_NOT_FOUND` (M13); `GEOCODE_NO_RESULTS` (M38).

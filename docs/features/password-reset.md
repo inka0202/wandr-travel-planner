@@ -1,6 +1,6 @@
 # Password reset and change
 
-**Status:** draft
+**Status:** in progress
 **Priority:** high
 **Risk level:** full
 **Uses shared modules:** emailService, rate-limit store (reuses `AuthToken` and `utils/authTokens.js`
@@ -274,3 +274,20 @@ timeout error: M43 (already in place).
 - Change password on the laptop → a second tab on the laptop keeps working, and the phone is logged
   out.
 - Keyboard only; 320 px.
+
+## 9. Progress log
+
+- 2026-12-13: server part done on `feature/accounts`:
+  - `utils/password.js` (shared hashing, dummy compare for unknown and deleting accounts at login)
+    and `validators/password.js` (one 8–128 rule).
+  - `POST /auth/forgot-password`: per-IP limiter, `hasRoom(1)` before any lookup, the same `200 {}`
+    for every address; lookup, per-account cap, token and email run after the response
+    (`services/passwordResetService.js`, `emails/resetPassword.js`).
+  - `POST /auth/reset-password` and `POST /account/password` (new `routes/account.routes.js`), both
+    bumping `tokenVersion`; `WRONG_PASSWORD`.
+  - Registration accepts a missing `termsAccepted` (`needsTerms: true`) until the client sends it
+    (`TODO(contract)`, removed in the contract PR).
+  - Tests: `test/api.passwordReset.test.js`, `test/api.changePassword.test.js`, login timing in
+    `test/api.auth.test.js`.
+  - Left: the client part (after the email-verification client and account settings), texts in
+    part 1 §6.11 and `messages.js`, and the checks by hand with Brevo.
