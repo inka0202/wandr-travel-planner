@@ -113,6 +113,8 @@ export const BURST = deepFreeze({
   register: { limit: 5, windowMs: 60 * MINUTE },
   resendVerification: { perUser: 3, perIp: 10, windowMs: 60 * MINUTE },
   forgotPassword: { limit: 5, windowMs: 60 * MINUTE },
+  // Per account, silent: further requests get the normal answer and send nothing.
+  forgotPasswordAccount: { limit: 3, windowMs: 60 * MINUTE },
   authToken: { limit: 20, windowMs: 15 * MINUTE },
   geocode: { limit: 30, windowMs: 15 * MINUTE },
   search: { limit: 30, windowMs: 15 * MINUTE },

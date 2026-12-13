@@ -19,6 +19,10 @@ export const registerValidator = [
     .withMessage('termsAccepted must be true'),
 ];
 
+// Never answered with 400 (no `validate`): a malformed address gets the normal answer.
+// A valid one is normalized exactly as at login, so the lookup finds the account.
+export const forgotPasswordEmail = [body('email').isEmail().bail().normalizeEmail()];
+
 export const loginValidator = [
   body('email').isEmail().withMessage('Must be a valid email').normalizeEmail(),
   body('password').notEmpty().withMessage('Password is required'),

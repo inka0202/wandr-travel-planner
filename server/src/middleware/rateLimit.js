@@ -56,6 +56,12 @@ export const searchLimiter = rateLimit({
   ...common('search'),
 });
 
+export const forgotPasswordLimiter = rateLimit({
+  ...BURST.forgotPassword,
+  message: limited('Too many reset requests. Try again in an hour.'),
+  ...common('forgotPassword'),
+});
+
 // Shared by the verify and reset links.
 export const authTokenLimiter = rateLimit({
   ...BURST.authToken,

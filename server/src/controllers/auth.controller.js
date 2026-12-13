@@ -1,3 +1,4 @@
+import { validationResult } from 'express-validator';
 import User from '../models/User.js';
 import { generateToken } from '../utils/generateToken.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -7,6 +8,8 @@ import { PLANS, LIMITS } from '../config/plans.js';
 import { consume } from '../utils/authTokens.js';
 import { hashPassword, checkPassword } from '../utils/password.js';
 import { sendVerificationEmail, emailErrorCode } from '../services/verificationService.js';
+import { hasRoom } from '../services/emailService.js';
+import { startReset } from '../services/passwordResetService.js';
 
 const UI_LIMITS = Object.freeze({
   chatMessageMaxChars: LIMITS.chatMessageMaxChars,
@@ -132,4 +135,17 @@ export const logout = asyncHandler(async (req, res) => {
   // localStorage auth: logout is client-side (clear token). Server returns 200
   // so the client has a consistent flow and a hook for a future blacklist.
   res.json({ message: 'Logged out' });
+});
+
+// The same answer, in the same time, for every address (NFR-S6). The lookup and the email
+// happen after the response is sent.
+export const forgotPassword = asyncHandler(async (req, res) => {
+  // Checked before any lookup, so a used-up budget answers everyone the same (M41).
+  if (!(await hasRoom(1))) {
+    throw new ApiError(503, 'Email budget used up', 'EMAIL_BUDGET_EXHAUSTED');
+  }
+  const { email } = req.body ?? {};
+  const valid = validationResult(req).isEmpty() && typeof email === 'string';
+  res.json({});
+  startReset(valid ? email : null);
 });
