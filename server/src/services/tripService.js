@@ -27,9 +27,14 @@ const reserveFilter = (plan, bucket) => {
 };
 
 const limitError = async (userId, plan, bucket) => {
+  // The reservation also fails for an account being deleted: no trip may be saved after
+  // deleteAccount has swept the owned trips.
+  const user = await User.findById(userId).select('ownedTrips deletingAt').lean();
+  if (!user || user.deletingAt) {
+    return new ApiError(401, 'User no longer exists', 'USER_NOT_FOUND');
+  }
   if (plan === 'plus') return new ApiError(403, 'Plus trip limit reached', 'TRIP_LIMIT_PLUS');
-  const { ownedTrips } = await User.findById(userId).select('ownedTrips').lean();
-  const { manual = 0, ai = 0 } = ownedTrips ?? {};
+  const { manual = 0, ai = 0 } = user.ownedTrips ?? {};
   const limits = PLANS.free.trips;
   if (manual > limits.manual || ai > limits.ai) {
     return new ApiError(403, 'Over the Free trip limit', 'TRIP_LIMIT_OVER_FREE');
@@ -55,7 +60,7 @@ export const create = async ({ user, fields, origin = 'manual', copiedFrom = nul
 
   const bucket = bucketOf(origin);
   const reserved = await User.updateOne(
-    { _id: user._id, ...reserveFilter(plan, bucket) },
+    { _id: user._id, deletingAt: null, ...reserveFilter(plan, bucket) },
     { $inc: { [counter(bucket)]: 1 } },
   );
   if (!reserved.modifiedCount) throw await limitError(user._id, plan, bucket);
@@ -102,8 +107,22 @@ export const update = async ({ ctx, version, fields }) => {
   throw new ApiError(409, 'Trip was changed by someone else', 'TRIP_VERSION_CONFLICT');
 };
 
+// The one path that deletes a trip, so later cascades (chat, AI messages, folders) are added
+// here once and apply to both "Delete trip" and account deletion. Null if it was already gone.
+const deleteOwned = async (tripId, ownerId) => {
+  const deleted = await Trip.findOneAndDelete({ _id: tripId, owner: ownerId });
+  if (deleted) await release(deleted.owner, bucketOf(deleted.origin));
+  return deleted;
+};
+
 export const remove = async ({ ctx }) => {
-  const deleted = await Trip.findOneAndDelete({ _id: ctx.trip._id, owner: ctx.actor._id });
+  const deleted = await deleteOwned(ctx.trip._id, ctx.actor._id);
   if (!deleted) throw new ApiError(404, 'Trip not found', 'TRIP_NOT_FOUND');
-  await release(deleted.owner, bucketOf(deleted.origin));
+};
+
+// Account deletion: every trip the user owns, one by one. The list is read again on each
+// call, so a retry finishes what is left and a trip already gone is skipped.
+export const removeAllOwned = async (userId) => {
+  const owned = await Trip.find({ owner: userId }).select('_id').lean();
+  for (const { _id } of owned) await deleteOwned(_id, userId);
 };

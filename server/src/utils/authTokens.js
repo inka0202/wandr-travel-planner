@@ -32,3 +32,6 @@ export const consume = (token, purpose) => {
     expiresAt: { $gt: new Date() },
   }).lean();
 };
+
+// Account deletion: every verify and reset token of the user.
+export const revokeAllForUser = (userId) => AuthToken.deleteMany({ user: userId });
