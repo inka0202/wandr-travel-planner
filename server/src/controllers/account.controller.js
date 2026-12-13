@@ -3,6 +3,34 @@ import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { generateToken } from '../utils/generateToken.js';
 import { hashPassword, checkPassword } from '../utils/password.js';
+import { publicUser } from '../utils/publicUser.js';
+
+const userGone = () => new ApiError(401, 'User no longer exists', 'USER_NOT_FOUND');
+
+// Explicit pick: only displayName and termsAccepted are read from the body.
+// Two tabs saving different names: the last save wins (no version for one field).
+export const updateAccount = asyncHandler(async (req, res) => {
+  const { _id } = req.user;
+
+  if (Object.hasOwn(req.body, 'displayName')) {
+    await User.updateOne(
+      { _id, deletingAt: null },
+      { $set: { displayName: req.body.displayName } },
+      { runValidators: true },
+    );
+  }
+  // Set once: a second `true` matches nothing and keeps the first date.
+  if (req.body.termsAccepted === true) {
+    await User.updateOne(
+      { _id, deletingAt: null, termsAcceptedAt: null },
+      { $set: { termsAcceptedAt: new Date() } },
+    );
+  }
+
+  const user = await User.findOne({ _id, deletingAt: null }).lean();
+  if (!user) throw userGone();
+  res.json({ user: publicUser(user) });
+});
 
 // Logs out every other session (tokenVersion + 1) and returns a new token for this one.
 // The new password may equal the current one: that is the "log out everywhere" route.
@@ -21,7 +49,7 @@ export const changePassword = asyncHandler(async (req, res) => {
     { $set: { passwordHash }, $inc: { tokenVersion: 1 } },
     { new: true },
   );
-  if (!updated) throw new ApiError(401, 'User no longer exists', 'USER_NOT_FOUND');
+  if (!updated) throw userGone();
 
   res.json({ token: generateToken(updated) });
 });

@@ -4,6 +4,7 @@ import { generateToken } from '../utils/generateToken.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { planKeyOf } from '../utils/plan.js';
+import { publicUser } from '../utils/publicUser.js';
 import { PLANS, LIMITS } from '../config/plans.js';
 import { consume, revokeAll } from '../utils/authTokens.js';
 import { hashPassword, checkPassword } from '../utils/password.js';
@@ -19,17 +20,6 @@ const UI_LIMITS = Object.freeze({
   ratingMax: LIMITS.ratingMax,
   tripTitleMaxChars: LIMITS.tripTitleMaxChars,
   attractionsPerTrip: LIMITS.attractionsPerTrip,
-});
-
-// The only user fields sent to the client.
-const publicUser = (user) => ({
-  _id: user._id,
-  email: user.email,
-  displayName: user.displayName ?? null,
-  accountType: user.accountType,
-  emailVerified: Boolean(user.emailVerifiedAt),
-  isAdmin: user.isAdmin,
-  needsTerms: !user.termsAcceptedAt,
 });
 
 export const register = asyncHandler(async (req, res) => {
