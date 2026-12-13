@@ -322,5 +322,10 @@ The full text is drafted in this branch for review.
 ## 9. Progress log
 
 - 2026-12-11: server part done: `AuthToken`, `utils/authTokens.js`, `services/verificationService.js`,
-  `termsAccepted` on register (required at once: server and client ship in one merge), verify and
-  resend endpoints, limiters, template, tests (`test/api.verification.test.js`). Left: the client part.
+  `termsAccepted` on register, verify and resend endpoints, limiters, template, tests
+  (`test/api.verification.test.js`). Left: the client part.
+- 2026-12-13: released in three PRs, so the server merges first (DoD): server (with password reset
+  and account settings), then the client once Render is live, then a contract PR. Until the client
+  is live, register accepts a **missing** `termsAccepted` and saves `termsAcceptedAt: null`
+  (`needsTerms: true`, like MVP users); `false` or `"true"` still get 400. The contract PR makes it
+  required again, as §3 says.
