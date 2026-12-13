@@ -7,12 +7,14 @@ import {
   verifyEmail,
   resendVerification,
   forgotPassword,
+  resetPassword,
 } from '../controllers/auth.controller.js';
 import {
   registerValidator,
   loginValidator,
   forgotPasswordEmail,
 } from '../validators/auth.validators.js';
+import { passwordField } from '../validators/password.js';
 import { validate } from '../middleware/validate.js';
 import { verifyJWT } from '../middleware/auth.js';
 import {
@@ -31,6 +33,14 @@ router.post('/register', registerLimiter, registerValidator, validate, register)
 router.post('/login', loginLimiter, loginValidator, validate, login);
 router.post('/verify-email', authTokenLimiter, verifyEmail);
 router.post('/forgot-password', forgotPasswordLimiter, forgotPasswordEmail, forgotPassword);
+// Validated before the token is used, so a too-short password doesn't burn the link.
+router.post(
+  '/reset-password',
+  authTokenLimiter,
+  passwordField('password'),
+  validate,
+  resetPassword,
+);
 
 // Protected
 router.get('/me', verifyJWT, me);

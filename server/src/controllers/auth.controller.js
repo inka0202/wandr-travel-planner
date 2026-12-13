@@ -5,7 +5,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { planKeyOf } from '../utils/plan.js';
 import { PLANS, LIMITS } from '../config/plans.js';
-import { consume } from '../utils/authTokens.js';
+import { consume, revokeAll } from '../utils/authTokens.js';
 import { hashPassword, checkPassword } from '../utils/password.js';
 import { sendVerificationEmail, emailErrorCode } from '../services/verificationService.js';
 import { hasRoom } from '../services/emailService.js';
@@ -148,4 +148,21 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   const valid = validationResult(req).isEmpty() && typeof email === 'string';
   res.json({});
   startReset(valid ? email : null);
+});
+
+// Logs out every session, this device included (tokenVersion + 1). Doesn't confirm the email.
+export const resetPassword = asyncHandler(async (req, res) => {
+  const record = await consume(req.body?.token, 'reset');
+  if (!record) throw tokenInvalid();
+
+  const passwordHash = await hashPassword(req.body.password);
+  const { matchedCount } = await User.updateOne(
+    { _id: record.user, deletingAt: null },
+    { $set: { passwordHash }, $inc: { tokenVersion: 1 } },
+  );
+  if (!matchedCount) throw tokenInvalid();
+
+  // Other reset links die with the old password; verification links stay valid.
+  await revokeAll(record.user, 'reset');
+  res.json({});
 });

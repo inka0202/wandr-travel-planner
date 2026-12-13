@@ -8,11 +8,12 @@ import Usage from '../src/models/Usage.js';
 import { BUDGETS, BURST, LIMITS } from '../src/config/plans.js';
 import { dayKey } from '../src/utils/days.js';
 import { startTestApp, assertNoRealFetch, ipFactory, ALLOWED_ORIGIN } from './helpers/testApp.js';
-import { brevoAccepted, registerUser } from './helpers/users.js';
+import { brevoAccepted, registerUser, PASSWORD } from './helpers/users.js';
 
 const ctx = await startTestApp();
 const nextIp = ipFactory(14);
 const { whenIdle } = await import('../src/services/passwordResetService.js');
+const { issue } = await import('../src/utils/authTokens.js');
 
 let emailNo = 0;
 const newEmail = () => `reset${++emailNo}@example.com`;
@@ -51,7 +52,7 @@ const newUser = async ({ verified = true, ...fields } = {}) => {
   assert.equal(res.status, 201);
   const id = res.body.user._id;
   if (Object.keys(fields).length) await User.updateOne({ _id: id }, { $set: fields });
-  return { email, id };
+  return { email, id, auth: `Bearer ${res.body.token}` };
 };
 
 const forgot = (email, ip = nextIp()) =>
@@ -214,5 +215,116 @@ describe('POST /api/auth/forgot-password', () => {
     const keys = (await RateLimit.find().lean()).map((doc) => doc._id);
     assert.ok(keys.some((key) => key.startsWith('forgotPasswordAccount:')));
     assert.ok(!keys.some((key) => key.includes(id)));
+  });
+});
+
+const NEW_PASSWORD = 'a-brand-new-password';
+const MINUTE = 60_000;
+
+/** A user with a reset link from a real forgot-password round. */
+const userWithLink = async (fields) => {
+  const user = await newUser(fields);
+  brevo();
+  await forgotAndWait(user.email);
+  return { ...user, token: tokenIn(sent[0]) };
+};
+
+const reset = (token, password = NEW_PASSWORD) =>
+  ctx.api(nextIp()).post('/api/auth/reset-password').send({ token, password });
+const login = (email, password) =>
+  ctx.api(nextIp()).post('/api/auth/login').send({ email, password });
+const assertTokenInvalid = (res, label) =>
+  assert.deepEqual([res.status, res.body.error?.code], [400, 'TOKEN_INVALID'], label);
+
+describe('POST /api/auth/reset-password', () => {
+  it('sets the new password once; the link then stops working', async () => {
+    const { email, token } = await userWithLink();
+    const res = await reset(token);
+    assert.deepEqual([res.status, res.body], [200, {}]);
+
+    assert.equal((await login(email, NEW_PASSWORD)).status, 200);
+    assert.equal((await login(email, PASSWORD)).status, 401);
+    assertTokenInvalid(await reset(token, 'yet-another-password'), 'second use');
+    assert.equal((await login(email, NEW_PASSWORD)).status, 200);
+  });
+
+  it('refuses unknown, malformed, missing, expired and verify-purpose tokens the same way', async () => {
+    const { id } = await newUser();
+    const expired = await issue(id, 'reset', -MINUTE);
+    const verify = await issue(id, 'verify', 60 * MINUTE);
+    const tokens = [
+      crypto.randomBytes(32).toString('base64url'),
+      'not a token!',
+      '',
+      42,
+      undefined,
+      expired.token,
+      verify.token,
+    ];
+    for (const token of tokens) assertTokenInvalid(await reset(token), JSON.stringify(token));
+    assert.ok(await AuthToken.exists({ tokenHash: verify.tokenHash }), 'verify token untouched');
+  });
+
+  it('refuses the link of an account being deleted and changes nothing', async () => {
+    const { id, email, token } = await userWithLink();
+    await User.updateOne({ _id: id }, { $set: { deletingAt: new Date() } });
+    assertTokenInvalid(await reset(token));
+    const user = await User.findById(id).lean();
+    assert.equal(user.tokenVersion, 0);
+    await User.updateOne({ _id: id }, { $set: { deletingAt: null } });
+    assert.equal((await login(email, PASSWORD)).status, 200);
+  });
+
+  it('a too short or too long password is a 400 and keeps the link usable', async () => {
+    const { token } = await userWithLink();
+    for (const password of ['short', 'x'.repeat(129), undefined, 12345678]) {
+      // Not reset(): its default would replace a missing password.
+      const res = await ctx
+        .api(nextIp())
+        .post('/api/auth/reset-password')
+        .send({ token, password });
+      assert.deepEqual(
+        [res.status, res.body.error.code],
+        [400, 'VALIDATION_ERROR'],
+        String(password),
+      );
+    }
+    assert.equal((await reset(token)).status, 200);
+  });
+
+  it('two parallel uses of one link: exactly one succeeds', async () => {
+    const { token } = await userWithLink();
+    const results = await Promise.all([reset(token), reset(token)]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [200, 400]);
+  });
+
+  it('logs out every session, drops other reset links, keeps verify links and verification', async () => {
+    const { id, auth, token } = await userWithLink({ verified: false });
+    const otherReset = await issue(id, 'reset', 30 * MINUTE);
+    const verify = await issue(id, 'verify', 60 * MINUTE);
+    assert.equal(
+      (await ctx.api(nextIp()).get('/api/auth/me').set('Authorization', auth)).status,
+      200,
+    );
+
+    assert.equal((await reset(token)).status, 200);
+
+    const me = await ctx.api(nextIp()).get('/api/auth/me').set('Authorization', auth);
+    assert.deepEqual([me.status, me.body.error.code], [401, 'INVALID_TOKEN']);
+    assert.equal(await AuthToken.exists({ tokenHash: otherReset.tokenHash }), null);
+    assert.ok(await AuthToken.exists({ tokenHash: verify.tokenHash }));
+    const user = await User.findById(id).lean();
+    assert.equal(user.tokenVersion, 1);
+    assert.equal(user.emailVerifiedAt, null);
+  });
+
+  it('logs neither the token nor the password', async () => {
+    const { token } = await userWithLink();
+    await reset(token);
+    await reset(token);
+    for (const line of logged) {
+      assert.ok(!line.includes(token), line);
+      assert.ok(!line.includes(NEW_PASSWORD), line);
+    }
   });
 });

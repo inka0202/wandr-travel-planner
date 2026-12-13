@@ -21,6 +21,8 @@ export const revokeOthers = (userId, purpose, keepHash) =>
 
 export const discard = (tokenHash) => AuthToken.deleteOne({ tokenHash });
 
+export const revokeAll = (userId, purpose) => AuthToken.deleteMany({ user: userId, purpose });
+
 // Single use even under parallel requests: only one findOneAndDelete gets the record.
 export const consume = (token, purpose) => {
   if (typeof token !== 'string' || !token) return null;
