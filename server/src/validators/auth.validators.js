@@ -1,5 +1,6 @@
 import { body } from 'express-validator';
 import { displayNameField } from './displayName.js';
+import { passwordField } from './password.js';
 
 export const registerValidator = [
   body('email')
@@ -8,7 +9,7 @@ export const registerValidator = [
     .normalizeEmail()
     .isLength({ max: 254 })
     .withMessage('Email too long'),
-  body('password').isLength({ min: 8, max: 128 }).withMessage('Password must be 8-128 characters'),
+  passwordField('password'),
   displayNameField(),
   // TODO(contract): required again once the client sends it (spec §3); until then a missing
   // value registers with needsTerms, like MVP users.

@@ -1,7 +1,9 @@
-import { describe, it, before, after, afterEach } from 'node:test';
+import { describe, it, before, after, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+import User from '../src/models/User.js';
 import { startTestApp, assertNoRealFetch, ipFactory } from './helpers/testApp.js';
 import { registerUser, PASSWORD } from './helpers/users.js';
 
@@ -9,7 +11,10 @@ const ctx = await startTestApp();
 const nextIp = ipFactory(1);
 
 after(() => ctx.stop());
-afterEach(() => assertNoRealFetch());
+afterEach(() => {
+  mock.restoreAll();
+  assertNoRealFetch();
+});
 
 let emailNo = 0;
 const newEmail = () => `user${++emailNo}@example.com`;
@@ -79,6 +84,35 @@ describe('POST /api/auth/login', () => {
       assert.equal(res.body.token, undefined);
     }
     assert.equal(wrongPassword.body.error.message, unknownEmail.body.error.message);
+  });
+
+  // Audit §8 Group 5: no timing difference between a known and an unknown account.
+  it('runs one bcrypt compare for an unknown email, like for a wrong password', async () => {
+    const compare = mock.method(bcrypt, 'compare');
+    const res = await ctx
+      .api(nextIp())
+      .post('/api/auth/login')
+      .send({ email: newEmail(), password: PASSWORD });
+    assert.deepEqual([res.status, res.body.error.code], [401, 'INVALID_CREDENTIALS']);
+    assert.equal(compare.mock.callCount(), 1);
+  });
+
+  it('refuses an account being deleted, even with the right password, after one compare', async () => {
+    const deleting = newEmail();
+    const reg = await register(ctx.api(nextIp()), deleting);
+    await User.updateOne({ _id: reg.body.user._id }, { $set: { deletingAt: new Date() } });
+    const { passwordHash } = await User.findById(reg.body.user._id).select('+passwordHash').lean();
+
+    const compare = mock.method(bcrypt, 'compare');
+    const res = await ctx
+      .api(nextIp())
+      .post('/api/auth/login')
+      .send({ email: deleting, password: PASSWORD });
+    assert.deepEqual([res.status, res.body.error.code], [401, 'INVALID_CREDENTIALS']);
+    assert.equal(res.body.token, undefined);
+    assert.equal(compare.mock.callCount(), 1);
+    // Compared against the dummy hash, never the account's own.
+    assert.notEqual(compare.mock.calls[0].arguments[1], passwordHash);
   });
 
   it('never blocks successful logins (12 in a row from one IP)', async () => {

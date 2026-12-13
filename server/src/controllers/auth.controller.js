@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
 import { generateToken } from '../utils/generateToken.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -6,9 +5,8 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { planKeyOf } from '../utils/plan.js';
 import { PLANS, LIMITS } from '../config/plans.js';
 import { consume } from '../utils/authTokens.js';
+import { hashPassword, checkPassword } from '../utils/password.js';
 import { sendVerificationEmail, emailErrorCode } from '../services/verificationService.js';
-
-const SALT_ROUNDS = 12;
 
 const UI_LIMITS = Object.freeze({
   chatMessageMaxChars: LIMITS.chatMessageMaxChars,
@@ -38,7 +36,7 @@ export const register = asyncHandler(async (req, res) => {
   const exists = await User.findOne({ email });
   if (exists) throw new ApiError(409, 'Email already in use', 'EMAIL_EXISTS');
 
-  const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+  const passwordHash = await hashPassword(password);
   // TODO(contract): always now once termsAccepted is required again.
   const user = await User.create({
     email,
@@ -70,11 +68,9 @@ export const login = asyncHandler(async (req, res) => {
 
   // +passwordHash because the schema has select: false on it
   const user = await User.findOne({ email }).select('+passwordHash');
-  if (!user) {
-    throw new ApiError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
-  }
-
-  const matches = await bcrypt.compare(password, user.passwordHash);
+  // Unknown or being deleted: the dummy compare keeps the answer and its timing the same.
+  const active = user && !user.deletingAt;
+  const matches = await checkPassword(password, active ? user.passwordHash : null);
   if (!matches) {
     throw new ApiError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
   }
