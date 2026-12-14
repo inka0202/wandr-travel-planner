@@ -115,6 +115,8 @@ describe('errorMessage', () => {
       ['TOKEN_INVALID', M.LINK_EXPIRED_LOG_IN],
       ['ALREADY_VERIFIED', M.ALREADY_VERIFIED],
       ['EMAIL_UNAVAILABLE', M.EMAIL_UNAVAILABLE],
+      ['WRONG_PASSWORD', M.WRONG_PASSWORD],
+      ['ACCOUNT_DELETION_INCOMPLETE', M.ACCOUNT_DELETION_INCOMPLETE],
     ];
     for (const [code, text] of expected) assert.equal(errorMessage(failed(code)), text, code);
   });
@@ -140,6 +142,8 @@ describe('errorMessage', () => {
       [failed('RATE_LIMITED'), { on: 'resetPassword' }, M.AUTH_TOKEN_RATE_LIMITED],
       [failed('RATE_LIMITED'), { on: 'forgotPassword' }, M.FORGOT_RATE_LIMITED],
       [failed('EMAIL_BUDGET_EXHAUSTED'), { on: 'forgotPassword' }, M.M41],
+      [failed('RATE_LIMITED'), { on: 'changePassword' }, M.WRONG_PASSWORD_RATE_LIMITED],
+      [failed('RATE_LIMITED'), { on: 'deleteAccount' }, M.WRONG_PASSWORD_RATE_LIMITED],
     ];
     for (const [err, context, text] of cases) {
       assert.equal(errorMessage(err, context), text, JSON.stringify(context));

@@ -102,6 +102,11 @@ export function AuthProvider({ children }) {
     return data.user;
   }, []);
 
+  const updateUser = useCallback((next) => setUser(next), []);
+
+  // A password change returns a new token; other tabs here share it through localStorage.
+  const setToken = useCallback((token) => localStorage.setItem(TOKEN_KEY, token), []);
+
   const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout');
@@ -115,7 +120,17 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, emailDelivery, login, register, logout, refreshUser }}
+      value={{
+        user,
+        isLoading,
+        emailDelivery,
+        login,
+        register,
+        logout,
+        refreshUser,
+        updateUser,
+        setToken,
+      }}
     >
       {children}
     </AuthContext.Provider>

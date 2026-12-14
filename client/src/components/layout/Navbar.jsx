@@ -1,6 +1,7 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
+import { MESSAGES } from '@/lib/messages';
 
 export default function Navbar() {
   const { user, isLoading, logout } = useAuth();
@@ -29,9 +30,14 @@ export default function Navbar() {
               >
                 My trips
               </NavLink>
-              <span className="hidden text-sm text-navy-500 sm:inline">
-                {user.displayName || user.email}
-              </span>
+              <NavLink
+                to="/account"
+                className={({ isActive }) =>
+                  `max-w-[8rem] truncate text-sm font-medium sm:max-w-[14rem] ${isActive ? 'text-orange-700' : 'text-navy-600 hover:text-navy-900'}`
+                }
+              >
+                {user.displayName || MESSAGES.ACCOUNT_TITLE}
+              </NavLink>
               <Button variant="ghost" size="sm" onClick={handleLogout}>
                 Log out
               </Button>

@@ -1,8 +1,22 @@
+import { useLocation } from 'react-router-dom';
 import SearchBar from '@/components/search/SearchBar';
 
 export default function HomePage() {
+  // Set by the delete-account dialog.
+  const notice = useLocation().state?.notice;
+
   return (
     <>
+      {notice && (
+        <div className="container pt-6">
+          <p
+            role="status"
+            className="rounded-lg border border-navy-200 bg-white p-4 text-navy-800 shadow-soft"
+          >
+            {notice}
+          </p>
+        </div>
+      )}
       {/* Hero */}
       <section className="container py-16 sm:py-24">
         <div className="mx-auto mb-10 max-w-3xl text-center">

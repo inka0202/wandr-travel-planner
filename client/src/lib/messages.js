@@ -156,6 +156,25 @@ export const MESSAGES = Object.freeze({
   PASSWORDS_DONT_MATCH: "The passwords don't match.",
   PASSWORD_RESET_DONE: 'Your password has been changed. Log in with your new password.',
   REQUEST_NEW_LINK: 'Request a new link',
+  PASSWORD_CHANGED: "Your password has been changed. You've been logged out on your other devices.",
+  WRONG_PASSWORD: 'Your current password is wrong.',
+  WRONG_PASSWORD_RATE_LIMITED: 'Too many wrong passwords. Wait 15 minutes and try again.',
+  ACCOUNT_TITLE: 'Account',
+  EMAIL_CONFIRMED: 'Email confirmed',
+  EMAIL_NOT_CONFIRMED: 'Not confirmed yet',
+  DISPLAY_NAME_HINT: 'Shown to people in your shared trips. Up to 60 characters.',
+  SAVED: 'Saved.',
+  DELETE_ACCOUNT_TEXT: 'Permanently delete your account and everything in it.',
+  DELETE_ACCOUNT: 'Delete account',
+  DELETE_TITLE: 'Delete your account?',
+  DELETE_TEXT_USER: "Your trips and everything in them will be deleted. This can't be undone.",
+  DELETE_TEXT_PARTNER: "Your account will be deleted. This can't be undone.",
+  DELETE_CONFIRM: 'Delete my account',
+  CANCEL: 'Cancel',
+  DELETING: 'Deleting…',
+  ACCOUNT_DELETED: 'Your account has been deleted.',
+  ACCOUNT_DELETION_INCOMPLETE:
+    "Your account has been closed, but we couldn't remove all of its data yet. It will be removed soon.",
 
   // Existing app messages
   INVALID_CREDENTIALS: 'Invalid email or password.',
@@ -180,6 +199,9 @@ const RATE_LIMITED_BY_PLACE = {
   authToken: M.AUTH_TOKEN_RATE_LIMITED,
   resetPassword: M.AUTH_TOKEN_RATE_LIMITED,
   forgotPassword: M.FORGOT_RATE_LIMITED,
+  // Shared with failed logins: the login limiter counts wrong passwords on both.
+  changePassword: M.WRONG_PASSWORD_RATE_LIMITED,
+  deleteAccount: M.WRONG_PASSWORD_RATE_LIMITED,
 };
 const UPSTREAM_BY_PLACE = { search: M.M37, attractions: M.M35 };
 const NOT_VERIFIED_BY_PLACE = {
@@ -237,6 +259,8 @@ const BY_CODE = {
     loggedIn || on === 'resetPassword' ? M.LINK_EXPIRED : M.LINK_EXPIRED_LOG_IN,
   ALREADY_VERIFIED: () => M.ALREADY_VERIFIED,
   EMAIL_UNAVAILABLE: () => M.EMAIL_UNAVAILABLE,
+  WRONG_PASSWORD: () => M.WRONG_PASSWORD,
+  ACCOUNT_DELETION_INCOMPLETE: () => M.ACCOUNT_DELETION_INCOMPLETE,
 };
 
 /**
@@ -246,7 +270,7 @@ const BY_CODE = {
  * @param {object} [context]
  * @param {string} [context.on]  where it happened: 'search', 'attractions', 'login', 'register',
  *   'editTrip', 'rating', 'buyPlus', 'buyPlacement', 'resendVerification', 'authToken',
- *   'forgotPassword', 'resetPassword'
+ *   'forgotPassword', 'resetPassword', 'changePassword', 'deleteAccount'
  * @param {string} [context.destination]  what the user searched for (M38)
  * @param {boolean} [context.loggedIn]  TOKEN_INVALID: logged-out visitors are told to log in
  * @returns {string}

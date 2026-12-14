@@ -1,6 +1,7 @@
 import { Link, Outlet } from 'react-router-dom';
 import Navbar from './Navbar';
 import VerifyBanner from './VerifyBanner';
+import TermsModal from '@/components/auth/TermsModal';
 import { MESSAGES } from '@/lib/messages';
 
 export default function RootLayout() {
@@ -14,6 +15,7 @@ export default function RootLayout() {
       </a>
       <Navbar />
       <VerifyBanner />
+      <TermsModal />
       <main id="main" className="flex-1">
         <Outlet />
       </main>

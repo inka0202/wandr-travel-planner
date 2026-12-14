@@ -205,7 +205,7 @@ Client-side but similar: favourited attractions on the search page are only Reac
 - The health route is defined twice (`/health` in app.js and `/api/health` in routes/index.js). Fixed by chore/cleanup (§8 Group 3): `/api/health` removed.
 - Login and Register pages repeat the same `next` redirect and error-handling logic. The email regex is in both `User.js` and `RegisterPage.jsx`. Fixed by chore/cleanup (§8 Group 3): `useAuthSubmit`; one regex + parity test.
 - The delete-trip flow is implemented separately in `TripCard` and `TripPage`, with different UX (inline confirm vs `window.confirm`). Open → Group 5.
-- Dead code: `client/src/App.css` (Vite template), `client/README.md` (Vite boilerplate), the unused `ui/Input`, `ui/Card`, `ui/Spinner` and `ui/index.js` barrel (`FormField` and `Button` are imported directly), `apiLimiter`, server `wmoCodeToGroup`, and `ProfilePage` (a routed stub that shows only a heading). The `PATCH /trips/:id` notes endpoint has no UI, and trips are always created with `notes: ''`. Fixed by chore/cleanup (§8 Group 3), except `ProfilePage` and the notes endpoint: Open → Group 5.
+- Dead code: `client/src/App.css` (Vite template), `client/README.md` (Vite boilerplate), the unused `ui/Input`, `ui/Card`, `ui/Spinner` and `ui/index.js` barrel (`FormField` and `Button` are imported directly), `apiLimiter`, server `wmoCodeToGroup`, and `ProfilePage` (a routed stub that shows only a heading). The `PATCH /trips/:id` notes endpoint has no UI, and trips are always created with `notes: ''`. Fixed by chore/cleanup (§8 Group 3), except `ProfilePage` and the notes endpoint: Open → Group 5. `ProfilePage`: Fixed by `feature/accounts` (replaced by `/account`; `/profile` redirects).
 
 ### Bugs and robustness (client)
 
@@ -443,7 +443,8 @@ on 8 Dec (`docs/requirements.md` D3).
 - Abort stale requests (AbortController via `api/*` and `lib/openMeteo.js`). Worthwhile only with
   search-as-you-type or many in-flight requests. `useFetch` calls `fetchFn()` with no arguments,
   so adding `{ signal }` later is not a breaking change.
-- With account settings: replace the ProfilePage stub.
+- With account settings: replace the ProfilePage stub. _Fixed by `feature/accounts`: `pages/AccountPage.jsx`
+  at `/account`, `/profile` redirects there, `ProfilePage.jsx` deleted._
 - With the auth pages: LoginPage maps every non-RATE_LIMITED error, including 5xx/504 on a Render
   cold start, to "Invalid email or password." Show a generic server/timeout message for
   status >= 500. _Fixed by `chore/client-messages`: login errors go through `errorMessage`, so a 5xx

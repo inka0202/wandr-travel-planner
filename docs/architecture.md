@@ -418,6 +418,26 @@ From the email verification, password reset and account settings specs (section 
 | After the reset, on the login page                      | Your password has been changed. Log in with your new password.                                             | **New** |
 | Reset link expired or used                              | This link has expired or was already used. — **Request a new link**                                        | **New** |
 | Reset link without a token; too many attempts           | The verify page's texts above                                                                              | **New** |
+| Change password (account page), success                 | Your password has been changed. You've been logged out on your other devices.                              | **New** |
+| Change password or delete account, wrong password       | Your current password is wrong.                                                                            | **New** |
+| Change password or delete account, too many wrong       | Too many wrong passwords. Wait 15 minutes and try again.                                                   | **New** |
+
+**Account settings**
+
+| When                                                    | Message                                                                                                    | Source  |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------- |
+| `/account` title; the navbar link without a display name | Account                                                                                                   | **New** |
+| Email status                                            | Email confirmed / Not confirmed yet — **Resend verification email**                                        | **New** |
+| Display name hint                                       | Shown to people in your shared trips. Up to 60 characters.                                                 | **New** |
+| Display name saved                                      | Saved.                                                                                                     | **New** |
+| "Delete account" section                                | Permanently delete your account and everything in it. — **Delete account**                                 | **New** |
+| Delete confirmation title                               | Delete your account?                                                                                       | **New** |
+| Delete confirmation, user account                       | Your trips and everything in them will be deleted. This can't be undone.                                   | **New** |
+| Delete confirmation, Partner account                    | Your account will be deleted. This can't be undone.                                                        | **New** |
+| Delete confirmation buttons                             | **Delete my account** / **Cancel**; while deleting: Deleting…                                              | **New** |
+| Deleted (home page)                                     | Your account has been deleted.                                                                             | **New** |
+| Deletion incomplete (home page)                         | Your account has been closed, but we couldn't remove all of its data yet. It will be removed soon.        | **New** |
+| Terms modal                                             | §6.9                                                                                                       | §6.9    |
 
 ---
 

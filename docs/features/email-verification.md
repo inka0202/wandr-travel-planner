@@ -325,7 +325,7 @@ The full text is drafted in this branch for review.
 
 - 2026-12-11: server part done: `AuthToken`, `utils/authTokens.js`, `services/verificationService.js`,
   `termsAccepted` on register, verify and resend endpoints, limiters, template, tests
-  (`test/api.verification.test.js`). Left: the client part.
+  (`test/api.verification.test.js`).
 - 2026-12-13: released in three PRs, so the server merges first (DoD): server (with password reset
   and account settings), then the client once Render is live, then a contract PR. Until the client
   is live, register accepts a **missing** `termsAccepted` and saves `termsAcceptedAt: null`
@@ -339,4 +339,4 @@ The full text is drafted in this branch for review.
   `emailDelivery` for the banner text, `/privacy` (draft text for review) and the footer link.
   The banner also updates on window `focus` and after a successful save (decided 2026-12-14, no
   polling).
-  Texts in part 1 §6.11 and `messages.js`. Left: the checks by hand with Brevo (§8).
+  Texts in part 1 §6.11 and `messages.js`.
