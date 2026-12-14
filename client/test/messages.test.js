@@ -40,6 +40,7 @@ describe('messages match the architecture doc word for word', () => {
       VERIFY_BANNER_SENT: M.VERIFY_BANNER_SENT('[email]'),
       VERIFY_BANNER_NOT_SENT: M.VERIFY_BANNER_NOT_SENT('[email]'),
       VERIFY_RESENT: M.VERIFY_RESENT('[email]'),
+      FORGOT_SENT: M.FORGOT_SENT('[email]'),
     };
     for (const [key, value] of named) {
       const text = samples[key] ?? value;
@@ -135,6 +136,10 @@ describe('errorMessage', () => {
       [failed('RATE_LIMITED'), { on: 'authToken' }, M.AUTH_TOKEN_RATE_LIMITED],
       [failed('TOKEN_INVALID'), { loggedIn: false }, M.LINK_EXPIRED_LOG_IN],
       [failed('TOKEN_INVALID'), { loggedIn: true }, M.LINK_EXPIRED],
+      [failed('TOKEN_INVALID'), { on: 'resetPassword', loggedIn: false }, M.LINK_EXPIRED],
+      [failed('RATE_LIMITED'), { on: 'resetPassword' }, M.AUTH_TOKEN_RATE_LIMITED],
+      [failed('RATE_LIMITED'), { on: 'forgotPassword' }, M.FORGOT_RATE_LIMITED],
+      [failed('EMAIL_BUDGET_EXHAUSTED'), { on: 'forgotPassword' }, M.M41],
     ];
     for (const [err, context, text] of cases) {
       assert.equal(errorMessage(err, context), text, JSON.stringify(context));

@@ -55,8 +55,7 @@ export default function PrivacyPage() {
             too many requests in a short time.
           </li>
           <li>
-            <strong>Server logs</strong> for fixing problems. Since 8 December 2026 they contain no
-            search queries and no IP addresses.
+            <strong>Server logs</strong> for fixing problems.
           </li>
           <li>
             <strong>Forecast alerts:</strong> your browser&apos;s push subscription, if you allow

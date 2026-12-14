@@ -404,6 +404,21 @@ From the email verification, password reset and account settings specs (section 
 | No token in the link                                    | This link is incomplete. Open the link from your email again.                                              | **New** |
 | Too many attempts (verify or reset link)                | Too many attempts. Wait a few minutes and try again.                                                       | **New** |
 
+**Password reset** ([email] on the forgot page is what the user typed, shown back to them in the browser)
+
+| When                                                    | Message                                                                                                    | Source  |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------- |
+| Login page, under the password field                    | Forgot password?                                                                                           | **New** |
+| `/forgot-password` title and button                     | Reset your password — **Send reset link**                                                                  | **New** |
+| After sending (the same for every address)              | If an account exists for [email], we've sent a link to reset your password. It's valid for 30 minutes. — **Back to login** | **New** |
+| Forgot password, email budget used up                   | M41                                                                                                        | §6.6    |
+| Forgot password, IP limit                               | Too many reset requests. Try again in an hour.                                                             | **New** |
+| `/reset-password` title and button                      | Set a new password — **Set new password**                                                                  | **New** |
+| The two new passwords differ                            | The passwords don't match.                                                                                 | **New** |
+| After the reset, on the login page                      | Your password has been changed. Log in with your new password.                                             | **New** |
+| Reset link expired or used                              | This link has expired or was already used. — **Request a new link**                                        | **New** |
+| Reset link without a token; too many attempts           | The verify page's texts above                                                                              | **New** |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)

@@ -144,6 +144,18 @@ export const MESSAGES = Object.freeze({
   AUTH_TOKEN_RATE_LIMITED: 'Too many attempts. Wait a few minutes and try again.',
   ALREADY_VERIFIED: 'Your email is already confirmed.',
   EMAIL_UNAVAILABLE: "We couldn't send the email right now. Try again in a moment.",
+  FORGOT_PASSWORD_LINK: 'Forgot password?',
+  FORGOT_TITLE: 'Reset your password',
+  FORGOT_SUBMIT: 'Send reset link',
+  FORGOT_SENT: (email) =>
+    `If an account exists for ${email}, we've sent a link to reset your password. It's valid for 30 minutes.`,
+  BACK_TO_LOGIN: 'Back to login',
+  FORGOT_RATE_LIMITED: 'Too many reset requests. Try again in an hour.',
+  RESET_TITLE: 'Set a new password',
+  RESET_SUBMIT: 'Set new password',
+  PASSWORDS_DONT_MATCH: "The passwords don't match.",
+  PASSWORD_RESET_DONE: 'Your password has been changed. Log in with your new password.',
+  REQUEST_NEW_LINK: 'Request a new link',
 
   // Existing app messages
   INVALID_CREDENTIALS: 'Invalid email or password.',
@@ -166,6 +178,8 @@ const RATE_LIMITED_BY_PLACE = {
   register: M.REGISTER_RATE_LIMITED,
   resendVerification: M.RESEND_RATE_LIMITED,
   authToken: M.AUTH_TOKEN_RATE_LIMITED,
+  resetPassword: M.AUTH_TOKEN_RATE_LIMITED,
+  forgotPassword: M.FORGOT_RATE_LIMITED,
 };
 const UPSTREAM_BY_PLACE = { search: M.M37, attractions: M.M35 };
 const NOT_VERIFIED_BY_PLACE = {
@@ -218,7 +232,9 @@ const BY_CODE = {
   EMAIL_BUDGET_EXHAUSTED: () => M.M41,
   PAYMENTS_UNAVAILABLE: () => M.M42,
   NAME_REQUIRED: () => M.NAME_PROMPT,
-  TOKEN_INVALID: (_, { loggedIn }) => (loggedIn ? M.LINK_EXPIRED : M.LINK_EXPIRED_LOG_IN),
+  // The reset page offers "Request a new link" itself, so it never says "Log in".
+  TOKEN_INVALID: (_, { on, loggedIn }) =>
+    loggedIn || on === 'resetPassword' ? M.LINK_EXPIRED : M.LINK_EXPIRED_LOG_IN,
   ALREADY_VERIFIED: () => M.ALREADY_VERIFIED,
   EMAIL_UNAVAILABLE: () => M.EMAIL_UNAVAILABLE,
 };
@@ -229,7 +245,8 @@ const BY_CODE = {
  * @param {unknown} err  an axios error (or anything thrown)
  * @param {object} [context]
  * @param {string} [context.on]  where it happened: 'search', 'attractions', 'login', 'register',
- *   'editTrip', 'rating', 'buyPlus', 'buyPlacement', 'resendVerification', 'authToken'
+ *   'editTrip', 'rating', 'buyPlus', 'buyPlacement', 'resendVerification', 'authToken',
+ *   'forgotPassword', 'resetPassword'
  * @param {string} [context.destination]  what the user searched for (M38)
  * @param {boolean} [context.loggedIn]  TOKEN_INVALID: logged-out visitors are told to log in
  * @returns {string}

@@ -10,6 +10,8 @@ import TripPage from '@/pages/TripPage';
 import ProfilePage from '@/pages/ProfilePage';
 import VerifyEmailPage from '@/pages/VerifyEmailPage';
 import PrivacyPage from '@/pages/PrivacyPage';
+import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
+import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import ErrorPage from '@/pages/ErrorPage';
 
@@ -29,6 +31,8 @@ export const router = createBrowserRouter([
           { path: 'search', element: <SearchResultsPage /> },
           { path: 'verify-email', element: <VerifyEmailPage /> },
           { path: 'privacy', element: <PrivacyPage /> },
+          { path: 'forgot-password', element: <ForgotPasswordPage /> },
+          { path: 'reset-password', element: <ResetPasswordPage /> },
           {
             element: <ProtectedRoute />,
             children: [

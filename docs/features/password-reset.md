@@ -291,3 +291,9 @@ timeout error: M43 (already in place).
     `test/api.auth.test.js`.
   - Left: the client part (after the email-verification client and account settings), texts in
     part 1 §6.11 and `messages.js`, and the checks by hand with Brevo.
+- 2026-12-14: client part for forgot and reset done (PR 2): **Forgot password?** on the login page
+  (the typed email in router state), `/forgot-password` (the same answer for every address, M41,
+  the IP limit text), `/reset-password` (`useLinkToken` clears `#token`; sent only with the form
+  through `useAction`, once; client checks 8–128 and matching; this device logged out on success),
+  the notice on the login page. Texts in part 1 §6.11 and `messages.js`. Left: the change-password
+  form (with the account page) and the checks by hand with Brevo.
