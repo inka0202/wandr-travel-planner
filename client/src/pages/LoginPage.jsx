@@ -1,16 +1,18 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAuthSubmit } from '@/hooks/useAuthSubmit';
 import { FormField } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
-import { errorMessage } from '@/lib/messages';
+import { MESSAGES, errorMessage } from '@/lib/messages';
 
 // Generic message — never reveal whether email or password was wrong
 const describeLoginError = (err) => errorMessage(err, { on: 'login' });
 
 export default function LoginPage() {
   const { login } = useAuth();
+  const location = useLocation();
+  const passwordWasReset = location.state?.notice === 'passwordReset';
   const { submitError, onSubmit } = useAuthSubmit(
     (data) => login(data.email, data.password),
     describeLoginError,
@@ -19,6 +21,7 @@ export default function LoginPage() {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm({ mode: 'onBlur' });
 
@@ -27,6 +30,15 @@ export default function LoginPage() {
       <div className="rounded-2xl bg-white p-8 shadow-card">
         <h1 className="mb-2 font-serif text-3xl text-navy-900">Welcome back</h1>
         <p className="mb-6 text-navy-500">Log in to your Wandr account.</p>
+
+        {passwordWasReset && (
+          <p
+            role="status"
+            className="mb-6 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800"
+          >
+            {MESSAGES.PASSWORD_RESET_DONE}
+          </p>
+        )}
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <FormField
@@ -44,6 +56,14 @@ export default function LoginPage() {
             error={errors.password?.message}
             {...register('password', { required: 'Password is required' })}
           />
+          {/* Router state, never the URL: the address stays out of history and logs. */}
+          <Link
+            to="/forgot-password"
+            state={{ email: watch('email') }}
+            className="inline-block text-sm font-medium text-orange-700 hover:text-orange-800"
+          >
+            {MESSAGES.FORGOT_PASSWORD_LINK}
+          </Link>
 
           {submitError && (
             <div

@@ -8,6 +8,7 @@ const variants = {
   primary: 'bg-orange-600 text-white hover:bg-orange-700 focus:ring-orange-600',
   secondary: 'bg-navy-100 text-navy-800 hover:bg-navy-200 focus:ring-navy-500',
   ghost: 'bg-transparent text-navy-700 hover:bg-navy-50 focus:ring-navy-500',
+  danger: 'bg-red-700 text-white hover:bg-red-800 focus:ring-red-700',
 };
 
 const sizes = {

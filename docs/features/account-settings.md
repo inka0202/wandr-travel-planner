@@ -324,6 +324,12 @@ users accept at registration.
   - `scripts/finish-deletions.js` (dry run, `--apply`).
   - Tests: `test/api.account.test.js`, `test/accountService.test.js`,
     `test/api.deleteAccount.test.js`, `test/finishDeletions.test.js`.
-  - Left: the client part, after the email-verification and password-reset clients (decided
-    2026-12-13); its texts in part 1 §6.11 and `messages.js`; audit §8 Group 5 ("replace the
-    ProfilePage stub") stays open until then.
+- 2026-12-14: client part done (PR 2): `/account` (Profile with email status, resend and display
+  name; Password with the change form; Delete account), `/profile` redirects there; the navbar links
+  to it with the display name or "Account", truncated. `TermsModal` in `RootLayout` (skipped on
+  `/privacy`) and `DeleteAccountDialog`, both on `components/ui/Dialog` (a modal `<dialog>`: the
+  page behind is inert, focus stays inside, an outside click does nothing; Esc does nothing in the
+  terms modal and closes the delete dialog unless it is deleting). A `danger` button variant.
+  After a deletion the home page shows the result (`lib/account.js#deleteOutcome`). Texts in part
+  1 §6.11 and `messages.js`; tests in `test/account.test.js`. `pages/ProfilePage.jsx` deleted;
+  audit §8 Group 5 ("replace the ProfilePage stub") marked fixed.

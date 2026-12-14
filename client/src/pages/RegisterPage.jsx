@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useAuthSubmit } from '@/hooks/useAuthSubmit';
 import { FormField } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
+import { TermsCheckbox } from '@/components/auth/TermsCheckbox';
 import { EMAIL_RE } from '@/lib/email';
 import { MESSAGES, errorMessage } from '@/lib/messages';
 
@@ -29,8 +30,10 @@ export default function RegisterPage() {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm({ mode: 'onBlur' });
+  const termsAccepted = watch('termsAccepted', false);
 
   return (
     <div className="mx-auto mt-16 max-w-md px-4">
@@ -75,6 +78,8 @@ export default function RegisterPage() {
             })}
           />
 
+          <TermsCheckbox id="termsAccepted" {...register('termsAccepted', { required: true })} />
+
           {submitError && (
             <div
               role="alert"
@@ -84,7 +89,12 @@ export default function RegisterPage() {
             </div>
           )}
 
-          <Button type="submit" variant="primary" fullWidth disabled={isSubmitting}>
+          <Button
+            type="submit"
+            variant="primary"
+            fullWidth
+            disabled={isSubmitting || !termsAccepted}
+          >
             {isSubmitting ? 'Creating account…' : 'Create account'}
           </Button>
         </form>

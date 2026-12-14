@@ -381,6 +381,64 @@ Already in the MVP and kept word for word.
 | No response from the server                  | Connection failed. Check your internet and try again.     | **Existing** |
 | My Trips can't load                          | Couldn't load your trips. — **Try again**                 | **Existing** |
 
+### 6.11 Accounts
+
+From the email verification, password reset and account settings specs (section 5 of each). [email] is the account's own stored address.
+
+**Email verification**
+
+| When                                                    | Message                                                                                                    | Source  |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------- |
+| Register page: link in the checkbox, footer link        | Privacy Policy                                                                                             | NFR-G1  |
+| Banner, logged-in unverified user, email sent           | Confirm your email to save trips and rate attractions. We sent a link to [email].                          | **New** |
+| Banner, email not sent at registration (Brevo)          | Confirm your email to save trips and rate attractions. We couldn't send the link to [email] yet.           | **New** |
+| Banner, email not sent at registration (budget)         | M41                                                                                                        | §6.6    |
+| After resending                                         | We sent a new link to [email]. It's valid for 24 hours.                                                    | **New** |
+| Resend limit reached                                    | You've asked for several links in the last hour. Try again later.                                          | **New** |
+| Resend, already verified                                | Your email is already confirmed.                                                                           | **New** |
+| Resend, Brevo down or not configured                    | We couldn't send the email right now. Try again in a moment.                                               | **New** |
+| `/verify-email` title and button                        | Confirm your email — **Confirm email**                                                                     | **New** |
+| Confirmed                                               | Your email is confirmed. — **Go to my trips**                                                              | **New** |
+| Link expired or used, logged out                        | This link has expired or was already used. Log in and request a new one.                                   | **New** |
+| Link expired or used, logged in                         | This link has expired or was already used. — **Resend verification email** (unverified) or **Go to my trips** (verified) | **New** |
+| No token in the link                                    | This link is incomplete. Open the link from your email again.                                              | **New** |
+| Too many attempts (verify or reset link)                | Too many attempts. Wait a few minutes and try again.                                                       | **New** |
+
+**Password reset** ([email] on the forgot page is what the user typed, shown back to them in the browser)
+
+| When                                                    | Message                                                                                                    | Source  |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------- |
+| Login page, under the password field                    | Forgot password?                                                                                           | **New** |
+| `/forgot-password` title and button                     | Reset your password — **Send reset link**                                                                  | **New** |
+| After sending (the same for every address)              | If an account exists for [email], we've sent a link to reset your password. It's valid for 30 minutes. — **Back to login** | **New** |
+| Forgot password, email budget used up                   | M41                                                                                                        | §6.6    |
+| Forgot password, IP limit                               | Too many reset requests. Try again in an hour.                                                             | **New** |
+| `/reset-password` title and button                      | Set a new password — **Set new password**                                                                  | **New** |
+| The two new passwords differ                            | The passwords don't match.                                                                                 | **New** |
+| After the reset, on the login page                      | Your password has been changed. Log in with your new password.                                             | **New** |
+| Reset link expired or used                              | This link has expired or was already used. — **Request a new link**                                        | **New** |
+| Reset link without a token; too many attempts           | The verify page's texts above                                                                              | **New** |
+| Change password (account page), success                 | Your password has been changed. You've been logged out on your other devices.                              | **New** |
+| Change password or delete account, wrong password       | Your current password is wrong.                                                                            | **New** |
+| Change password or delete account, too many wrong       | Too many wrong passwords. Wait 15 minutes and try again.                                                   | **New** |
+
+**Account settings**
+
+| When                                                    | Message                                                                                                    | Source  |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------- |
+| `/account` title; the navbar link without a display name | Account                                                                                                   | **New** |
+| Email status                                            | Email confirmed / Not confirmed yet — **Resend verification email**                                        | **New** |
+| Display name hint                                       | Shown to people in your shared trips. Up to 60 characters.                                                 | **New** |
+| Display name saved                                      | Saved.                                                                                                     | **New** |
+| "Delete account" section                                | Permanently delete your account and everything in it. — **Delete account**                                 | **New** |
+| Delete confirmation title                               | Delete your account?                                                                                       | **New** |
+| Delete confirmation, user account                       | Your trips and everything in them will be deleted. This can't be undone.                                   | **New** |
+| Delete confirmation, Partner account                    | Your account will be deleted. This can't be undone.                                                        | **New** |
+| Delete confirmation buttons                             | **Delete my account** / **Cancel**; while deleting: Deleting…                                              | **New** |
+| Deleted (home page)                                     | Your account has been deleted.                                                                             | **New** |
+| Deletion incomplete (home page)                         | Your account has been closed, but we couldn't remove all of its data yet. It will be removed soon.        | **New** |
+| Terms modal                                             | §6.9                                                                                                       | §6.9    |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)

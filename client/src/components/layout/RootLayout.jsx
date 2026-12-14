@@ -1,5 +1,8 @@
-import { Outlet } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
 import Navbar from './Navbar';
+import VerifyBanner from './VerifyBanner';
+import TermsModal from '@/components/auth/TermsModal';
+import { MESSAGES } from '@/lib/messages';
 
 export default function RootLayout() {
   return (
@@ -11,11 +14,18 @@ export default function RootLayout() {
         Skip to main content
       </a>
       <Navbar />
+      <VerifyBanner />
+      <TermsModal />
       <main id="main" className="flex-1">
         <Outlet />
       </main>
       <footer className="border-t border-navy-100 bg-navy-900 py-8 text-center text-sm text-navy-300">
-        <div className="container">© {new Date().getFullYear()} Wandr. All rights reserved.</div>
+        <div className="container space-y-2">
+          <p>© {new Date().getFullYear()} Wandr. All rights reserved.</p>
+          <Link to="/privacy" className="underline hover:text-white">
+            {MESSAGES.PRIVACY_POLICY}
+          </Link>
+        </div>
       </footer>
     </div>
   );

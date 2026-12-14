@@ -127,6 +127,54 @@ export const MESSAGES = Object.freeze({
   TERMS_CHECKBOX: 'I am at least 18 years old and I have read the Privacy Policy.',
   TERMS_CONTINUE: 'Continue',
   TERMS_LOG_OUT: 'Log out',
+  PRIVACY_POLICY: 'Privacy Policy',
+  VERIFY_BANNER_SENT: (email) =>
+    `Confirm your email to save trips and rate attractions. We sent a link to ${email}.`,
+  VERIFY_BANNER_NOT_SENT: (email) =>
+    `Confirm your email to save trips and rate attractions. We couldn't send the link to ${email} yet.`,
+  VERIFY_RESENT: (email) => `We sent a new link to ${email}. It's valid for 24 hours.`,
+  RESEND_RATE_LIMITED: "You've asked for several links in the last hour. Try again later.",
+  VERIFY_TITLE: 'Confirm your email',
+  VERIFY_CONFIRM: 'Confirm email',
+  VERIFY_DONE: 'Your email is confirmed.',
+  GO_TO_TRIPS: 'Go to my trips',
+  LINK_EXPIRED: 'This link has expired or was already used.',
+  LINK_EXPIRED_LOG_IN: 'This link has expired or was already used. Log in and request a new one.',
+  LINK_INCOMPLETE: 'This link is incomplete. Open the link from your email again.',
+  AUTH_TOKEN_RATE_LIMITED: 'Too many attempts. Wait a few minutes and try again.',
+  ALREADY_VERIFIED: 'Your email is already confirmed.',
+  EMAIL_UNAVAILABLE: "We couldn't send the email right now. Try again in a moment.",
+  FORGOT_PASSWORD_LINK: 'Forgot password?',
+  FORGOT_TITLE: 'Reset your password',
+  FORGOT_SUBMIT: 'Send reset link',
+  FORGOT_SENT: (email) =>
+    `If an account exists for ${email}, we've sent a link to reset your password. It's valid for 30 minutes.`,
+  BACK_TO_LOGIN: 'Back to login',
+  FORGOT_RATE_LIMITED: 'Too many reset requests. Try again in an hour.',
+  RESET_TITLE: 'Set a new password',
+  RESET_SUBMIT: 'Set new password',
+  PASSWORDS_DONT_MATCH: "The passwords don't match.",
+  PASSWORD_RESET_DONE: 'Your password has been changed. Log in with your new password.',
+  REQUEST_NEW_LINK: 'Request a new link',
+  PASSWORD_CHANGED: "Your password has been changed. You've been logged out on your other devices.",
+  WRONG_PASSWORD: 'Your current password is wrong.',
+  WRONG_PASSWORD_RATE_LIMITED: 'Too many wrong passwords. Wait 15 minutes and try again.',
+  ACCOUNT_TITLE: 'Account',
+  EMAIL_CONFIRMED: 'Email confirmed',
+  EMAIL_NOT_CONFIRMED: 'Not confirmed yet',
+  DISPLAY_NAME_HINT: 'Shown to people in your shared trips. Up to 60 characters.',
+  SAVED: 'Saved.',
+  DELETE_ACCOUNT_TEXT: 'Permanently delete your account and everything in it.',
+  DELETE_ACCOUNT: 'Delete account',
+  DELETE_TITLE: 'Delete your account?',
+  DELETE_TEXT_USER: "Your trips and everything in them will be deleted. This can't be undone.",
+  DELETE_TEXT_PARTNER: "Your account will be deleted. This can't be undone.",
+  DELETE_CONFIRM: 'Delete my account',
+  CANCEL: 'Cancel',
+  DELETING: 'Deleting…',
+  ACCOUNT_DELETED: 'Your account has been deleted.',
+  ACCOUNT_DELETION_INCOMPLETE:
+    "Your account has been closed, but we couldn't remove all of its data yet. It will be removed soon.",
 
   // Existing app messages
   INVALID_CREDENTIALS: 'Invalid email or password.',
@@ -147,6 +195,13 @@ const RATE_LIMITED_BY_PLACE = {
   search: M.M3,
   login: M.LOGIN_RATE_LIMITED,
   register: M.REGISTER_RATE_LIMITED,
+  resendVerification: M.RESEND_RATE_LIMITED,
+  authToken: M.AUTH_TOKEN_RATE_LIMITED,
+  resetPassword: M.AUTH_TOKEN_RATE_LIMITED,
+  forgotPassword: M.FORGOT_RATE_LIMITED,
+  // Shared with failed logins: the login limiter counts wrong passwords on both.
+  changePassword: M.WRONG_PASSWORD_RATE_LIMITED,
+  deleteAccount: M.WRONG_PASSWORD_RATE_LIMITED,
 };
 const UPSTREAM_BY_PLACE = { search: M.M37, attractions: M.M35 };
 const NOT_VERIFIED_BY_PLACE = {
@@ -199,6 +254,13 @@ const BY_CODE = {
   EMAIL_BUDGET_EXHAUSTED: () => M.M41,
   PAYMENTS_UNAVAILABLE: () => M.M42,
   NAME_REQUIRED: () => M.NAME_PROMPT,
+  // The reset page offers "Request a new link" itself, so it never says "Log in".
+  TOKEN_INVALID: (_, { on, loggedIn }) =>
+    loggedIn || on === 'resetPassword' ? M.LINK_EXPIRED : M.LINK_EXPIRED_LOG_IN,
+  ALREADY_VERIFIED: () => M.ALREADY_VERIFIED,
+  EMAIL_UNAVAILABLE: () => M.EMAIL_UNAVAILABLE,
+  WRONG_PASSWORD: () => M.WRONG_PASSWORD,
+  ACCOUNT_DELETION_INCOMPLETE: () => M.ACCOUNT_DELETION_INCOMPLETE,
 };
 
 /**
@@ -207,8 +269,10 @@ const BY_CODE = {
  * @param {unknown} err  an axios error (or anything thrown)
  * @param {object} [context]
  * @param {string} [context.on]  where it happened: 'search', 'attractions', 'login', 'register',
- *   'editTrip', 'rating', 'buyPlus', 'buyPlacement'
+ *   'editTrip', 'rating', 'buyPlus', 'buyPlacement', 'resendVerification', 'authToken',
+ *   'forgotPassword', 'resetPassword', 'changePassword', 'deleteAccount'
  * @param {string} [context.destination]  what the user searched for (M38)
+ * @param {boolean} [context.loggedIn]  TOKEN_INVALID: logged-out visitors are told to log in
  * @returns {string}
  */
 export const errorMessage = (err, context = {}) => {
@@ -216,4 +280,16 @@ export const errorMessage = (err, context = {}) => {
   const { code, details } = err.response.data?.error ?? {};
   const pick = BY_CODE[code];
   return pick ? pick(details, context) : M.M43;
+};
+
+/**
+ * The verification banner's text. After a reload the registration result is gone, so the
+ * banner assumes the email was sent.
+ * @param {string} email  the account's own address
+ * @param {{ sent: boolean, error?: string } | null} delivery  from registration, this session
+ */
+export const verifyBannerMessage = (email, delivery) => {
+  if (!delivery || delivery.sent) return M.VERIFY_BANNER_SENT(email);
+  if (delivery.error === 'EMAIL_BUDGET_EXHAUSTED') return M.M41;
+  return M.VERIFY_BANNER_NOT_SENT(email);
 };

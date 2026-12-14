@@ -58,8 +58,9 @@ to ships with this feature.
 
 - [ ] The account is verified at once and becomes Free (`planKeyOf`, architecture §10.2).
 - [ ] If the confirming device is logged in as that account, the banner disappears straight away.
-- [ ] Any other open page of that account picks it up on its next `/auth/me`: on reload, and when
-      the tab comes back into focus. No reload is needed to save.
+- [ ] Any other open page of that account picks it up on its next `/auth/me`: on reload, when the
+      tab or the browser window gets focus again, and after a trip is saved. No reload is needed
+      to save.
 - [ ] **Save trip** always asks the server, which reads verification from the database. A user who
       saw M9, confirmed on their phone and presses **Save trip** again on the laptop (same search
       page, still open) saves the trip (UC-1 E1 2b).
@@ -273,8 +274,9 @@ The full text is drafted in this branch for review.
 - `VerifyEmailPage` (`/verify-email`, public): reads `#token` once, clears it with
   `history.replaceState`, posts it only on **Confirm email**, button disabled after the first press.
 - `VerifyBanner` in `RootLayout`, hidden on `/verify-email`; dismissal in React state only.
-- `AuthContext`: `refreshUser()` (also on `visibilitychange` while unverified); keeps the
-  registration's `emailSent` in memory for the banner variant.
+- `AuthContext`: `refreshUser()` (also on `visibilitychange` and window `focus` while unverified,
+  one request when both fire; and after a successful save by a user shown as unverified); keeps
+  the registration's `emailSent` in memory for the banner variant.
 - `ResendVerificationButton`, used by the banner, the account page and next to M9 on save.
 - `PrivacyPage` (`/privacy`, public) and the footer link.
 - `api/auth.js`: `verifyEmail(token)`, `resendVerification()`.
@@ -323,9 +325,18 @@ The full text is drafted in this branch for review.
 
 - 2026-12-11: server part done: `AuthToken`, `utils/authTokens.js`, `services/verificationService.js`,
   `termsAccepted` on register, verify and resend endpoints, limiters, template, tests
-  (`test/api.verification.test.js`). Left: the client part.
+  (`test/api.verification.test.js`).
 - 2026-12-13: released in three PRs, so the server merges first (DoD): server (with password reset
   and account settings), then the client once Render is live, then a contract PR. Until the client
   is live, register accepts a **missing** `termsAccepted` and saves `termsAcceptedAt: null`
   (`needsTerms: true`, like MVP users); `false` or `"true"` still get 400. The contract PR makes it
   required again, as §3 says.
+- 2026-12-14: client part done (PR 2): Register checkbox (`components/auth/TermsCheckbox.jsx`, also
+  for the terms modal), `/verify-email` (`hooks/useLinkToken.js` reads and clears `#token`;
+  `hooks/useAction.js` sends it only on **Confirm email**, once), `VerifyBanner` in `RootLayout`,
+  `ResendVerification` (banner and next to M9 on save; the account page adds it with account
+  settings), `AuthContext.refreshUser` (also when the tab comes back into focus) and
+  `emailDelivery` for the banner text, `/privacy` (draft text for review) and the footer link.
+  The banner also updates on window `focus` and after a successful save (decided 2026-12-14, no
+  polling).
+  Texts in part 1 §6.11 and `messages.js`.

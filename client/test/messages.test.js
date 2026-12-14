@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MESSAGES as M, errorMessage } from '../src/lib/messages.js';
+import { MESSAGES as M, errorMessage, verifyBannerMessage } from '../src/lib/messages.js';
 
 const DOC = fs.readFileSync(new URL('../../docs/architecture.md', import.meta.url), 'utf8');
 
@@ -37,6 +37,10 @@ describe('messages match the architecture doc word for word', () => {
       CHAT_LEFT: M.CHAT_LEFT('[Name]'),
       CITY_FULL_NEXT: M.CITY_FULL_NEXT('[date]'),
       PLACEMENT_LIVE: M.PLACEMENT_LIVE('[date]'),
+      VERIFY_BANNER_SENT: M.VERIFY_BANNER_SENT('[email]'),
+      VERIFY_BANNER_NOT_SENT: M.VERIFY_BANNER_NOT_SENT('[email]'),
+      VERIFY_RESENT: M.VERIFY_RESENT('[email]'),
+      FORGOT_SENT: M.FORGOT_SENT('[email]'),
     };
     for (const [key, value] of named) {
       const text = samples[key] ?? value;
@@ -108,6 +112,11 @@ describe('errorMessage', () => {
       ['EMAIL_BUDGET_EXHAUSTED', M.M41],
       ['PAYMENTS_UNAVAILABLE', M.M42],
       ['NAME_REQUIRED', M.NAME_PROMPT],
+      ['TOKEN_INVALID', M.LINK_EXPIRED_LOG_IN],
+      ['ALREADY_VERIFIED', M.ALREADY_VERIFIED],
+      ['EMAIL_UNAVAILABLE', M.EMAIL_UNAVAILABLE],
+      ['WRONG_PASSWORD', M.WRONG_PASSWORD],
+      ['ACCOUNT_DELETION_INCOMPLETE', M.ACCOUNT_DELETION_INCOMPLETE],
     ];
     for (const [code, text] of expected) assert.equal(errorMessage(failed(code)), text, code);
   });
@@ -125,6 +134,16 @@ describe('errorMessage', () => {
       [failed('EMAIL_NOT_VERIFIED'), { on: 'buyPlacement' }, M.M11_PLACEMENT],
       [failed('UPSTREAM_TIMEOUT'), { on: 'search' }, M.M37],
       [failed('UPSTREAM_UNAVAILABLE'), { on: 'attractions' }, M.M35],
+      [failed('RATE_LIMITED'), { on: 'resendVerification' }, M.RESEND_RATE_LIMITED],
+      [failed('RATE_LIMITED'), { on: 'authToken' }, M.AUTH_TOKEN_RATE_LIMITED],
+      [failed('TOKEN_INVALID'), { loggedIn: false }, M.LINK_EXPIRED_LOG_IN],
+      [failed('TOKEN_INVALID'), { loggedIn: true }, M.LINK_EXPIRED],
+      [failed('TOKEN_INVALID'), { on: 'resetPassword', loggedIn: false }, M.LINK_EXPIRED],
+      [failed('RATE_LIMITED'), { on: 'resetPassword' }, M.AUTH_TOKEN_RATE_LIMITED],
+      [failed('RATE_LIMITED'), { on: 'forgotPassword' }, M.FORGOT_RATE_LIMITED],
+      [failed('EMAIL_BUDGET_EXHAUSTED'), { on: 'forgotPassword' }, M.M41],
+      [failed('RATE_LIMITED'), { on: 'changePassword' }, M.WRONG_PASSWORD_RATE_LIMITED],
+      [failed('RATE_LIMITED'), { on: 'deleteAccount' }, M.WRONG_PASSWORD_RATE_LIMITED],
     ];
     for (const [err, context, text] of cases) {
       assert.equal(errorMessage(err, context), text, JSON.stringify(context));
@@ -155,6 +174,27 @@ describe('errorMessage', () => {
     assert.equal(
       errorMessage(failed('GEOCODE_NO_RESULTS'), { destination: typed }),
       `We couldn't find "${typed}". Check the spelling and try again.`,
+    );
+  });
+});
+
+describe('verifyBannerMessage', () => {
+  const email = 'ana@example.com';
+
+  it('sent, or unknown after a reload: the "we sent a link" text', () => {
+    for (const delivery of [null, { sent: true }]) {
+      assert.equal(verifyBannerMessage(email, delivery), M.VERIFY_BANNER_SENT(email));
+    }
+  });
+
+  it('not sent: M41 when the budget is used up, otherwise "couldn\'t send … yet"', () => {
+    assert.equal(
+      verifyBannerMessage(email, { sent: false, error: 'EMAIL_BUDGET_EXHAUSTED' }),
+      M.M41,
+    );
+    assert.equal(
+      verifyBannerMessage(email, { sent: false, error: 'EMAIL_UNAVAILABLE' }),
+      M.VERIFY_BANNER_NOT_SENT(email),
     );
   });
 });
