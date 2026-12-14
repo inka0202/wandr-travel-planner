@@ -7,6 +7,8 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  // Whether registration's verification email went out; this session only, for the banner.
+  const [emailDelivery, setEmailDelivery] = useState(null);
 
   // On mount: only call /auth/me if a token is actually present
   useEffect(() => {
@@ -49,16 +51,53 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('auth:expired', onExpired);
   }, []);
 
+  // Errors are left to the axios interceptor (a 401 logs out); otherwise the old user stays.
+  const refreshUser = useCallback(async () => {
+    try {
+      const { data } = await api.get('/auth/me');
+      setUser(data.user);
+    } catch {
+      // keep the current user
+    }
+  }, []);
+
+  // A confirmation on another device shows up when the tab or the window gets focus again.
+  const unverified = Boolean(user && !user.emailVerified);
+  useEffect(() => {
+    if (!unverified) return;
+    // Switching back can fire both events at once: one /me is enough.
+    let checking = false;
+    const check = async () => {
+      if (checking || document.visibilityState !== 'visible') return;
+      checking = true;
+      await refreshUser();
+      checking = false;
+    };
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [unverified, refreshUser]);
+
   const login = useCallback(async (email, password) => {
     const { data } = await api.post('/auth/login', { email, password });
     localStorage.setItem(TOKEN_KEY, data.token);
+    setEmailDelivery(null);
     setUser(data.user);
     return data.user;
   }, []);
 
   const register = useCallback(async (email, password, displayName) => {
-    const { data } = await api.post('/auth/register', { email, password, displayName });
+    const { data } = await api.post('/auth/register', {
+      email,
+      password,
+      displayName,
+      termsAccepted: true,
+    });
     localStorage.setItem(TOKEN_KEY, data.token);
+    setEmailDelivery({ sent: data.emailSent, error: data.emailError });
     setUser(data.user);
     return data.user;
   }, []);
@@ -70,11 +109,14 @@ export function AuthProvider({ children }) {
       // Even if the server call fails (token expired etc.), we still log out locally
     }
     localStorage.removeItem(TOKEN_KEY);
+    setEmailDelivery(null);
     setUser(null);
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, isLoading, emailDelivery, login, register, logout, refreshUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

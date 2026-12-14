@@ -12,6 +12,7 @@ import WeatherAttribution from '@/components/weather/WeatherAttribution';
 import AttractionList from '@/components/attractions/AttractionList';
 import TripMap from '@/components/map/TripMap';
 import { Button } from '@/components/ui/Button';
+import { ResendVerification } from '@/components/auth/ResendVerification';
 import { fmtRange } from '@/lib/dates';
 import { MESSAGES, errorMessage } from '@/lib/messages';
 
@@ -19,7 +20,7 @@ export default function SearchResultsPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
 
   const name = params.get('name');
   const country = params.get('country');
@@ -53,6 +54,7 @@ export default function SearchResultsPage() {
   );
 
   const [saveError, setSaveError] = useState(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const handleSaveTrip = async () => {
@@ -62,6 +64,7 @@ export default function SearchResultsPage() {
       return;
     }
     setSaveError(null);
+    setNeedsVerification(false);
     setIsSaving(true);
     try {
       const trip = await createTrip({
@@ -77,9 +80,12 @@ export default function SearchResultsPage() {
           longitude: a.longitude,
         })),
       });
+      // The server let an unverified-looking user save: confirmed elsewhere, so drop the banner.
+      if (!user.emailVerified) refreshUser();
       navigate(`/trips/${trip._id}`);
     } catch (err) {
       setSaveError(errorMessage(err));
+      setNeedsVerification(err.response?.data?.error?.code === 'EMAIL_NOT_VERIFIED');
     } finally {
       setIsSaving(false);
     }
@@ -126,6 +132,7 @@ export default function SearchResultsPage() {
                 : `Save trip${favoritedIds.size ? ` with ${favoritedIds.size}` : ''}`}
             </Button>
             {saveError && <p className="text-xs text-red-700">{saveError}</p>}
+            {needsVerification && <ResendVerification className="text-right" />}
           </div>
         </div>
       </div>

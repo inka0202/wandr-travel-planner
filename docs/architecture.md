@@ -381,6 +381,29 @@ Already in the MVP and kept word for word.
 | No response from the server                  | Connection failed. Check your internet and try again.     | **Existing** |
 | My Trips can't load                          | Couldn't load your trips. — **Try again**                 | **Existing** |
 
+### 6.11 Accounts
+
+From the email verification, password reset and account settings specs (section 5 of each). [email] is the account's own stored address.
+
+**Email verification**
+
+| When                                                    | Message                                                                                                    | Source  |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------- |
+| Register page: link in the checkbox, footer link        | Privacy Policy                                                                                             | NFR-G1  |
+| Banner, logged-in unverified user, email sent           | Confirm your email to save trips and rate attractions. We sent a link to [email].                          | **New** |
+| Banner, email not sent at registration (Brevo)          | Confirm your email to save trips and rate attractions. We couldn't send the link to [email] yet.           | **New** |
+| Banner, email not sent at registration (budget)         | M41                                                                                                        | §6.6    |
+| After resending                                         | We sent a new link to [email]. It's valid for 24 hours.                                                    | **New** |
+| Resend limit reached                                    | You've asked for several links in the last hour. Try again later.                                          | **New** |
+| Resend, already verified                                | Your email is already confirmed.                                                                           | **New** |
+| Resend, Brevo down or not configured                    | We couldn't send the email right now. Try again in a moment.                                               | **New** |
+| `/verify-email` title and button                        | Confirm your email — **Confirm email**                                                                     | **New** |
+| Confirmed                                               | Your email is confirmed. — **Go to my trips**                                                              | **New** |
+| Link expired or used, logged out                        | This link has expired or was already used. Log in and request a new one.                                   | **New** |
+| Link expired or used, logged in                         | This link has expired or was already used. — **Resend verification email** (unverified) or **Go to my trips** (verified) | **New** |
+| No token in the link                                    | This link is incomplete. Open the link from your email again.                                              | **New** |
+| Too many attempts (verify or reset link)                | Too many attempts. Wait a few minutes and try again.                                                       | **New** |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)

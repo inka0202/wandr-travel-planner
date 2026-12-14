@@ -127,6 +127,23 @@ export const MESSAGES = Object.freeze({
   TERMS_CHECKBOX: 'I am at least 18 years old and I have read the Privacy Policy.',
   TERMS_CONTINUE: 'Continue',
   TERMS_LOG_OUT: 'Log out',
+  PRIVACY_POLICY: 'Privacy Policy',
+  VERIFY_BANNER_SENT: (email) =>
+    `Confirm your email to save trips and rate attractions. We sent a link to ${email}.`,
+  VERIFY_BANNER_NOT_SENT: (email) =>
+    `Confirm your email to save trips and rate attractions. We couldn't send the link to ${email} yet.`,
+  VERIFY_RESENT: (email) => `We sent a new link to ${email}. It's valid for 24 hours.`,
+  RESEND_RATE_LIMITED: "You've asked for several links in the last hour. Try again later.",
+  VERIFY_TITLE: 'Confirm your email',
+  VERIFY_CONFIRM: 'Confirm email',
+  VERIFY_DONE: 'Your email is confirmed.',
+  GO_TO_TRIPS: 'Go to my trips',
+  LINK_EXPIRED: 'This link has expired or was already used.',
+  LINK_EXPIRED_LOG_IN: 'This link has expired or was already used. Log in and request a new one.',
+  LINK_INCOMPLETE: 'This link is incomplete. Open the link from your email again.',
+  AUTH_TOKEN_RATE_LIMITED: 'Too many attempts. Wait a few minutes and try again.',
+  ALREADY_VERIFIED: 'Your email is already confirmed.',
+  EMAIL_UNAVAILABLE: "We couldn't send the email right now. Try again in a moment.",
 
   // Existing app messages
   INVALID_CREDENTIALS: 'Invalid email or password.',
@@ -147,6 +164,8 @@ const RATE_LIMITED_BY_PLACE = {
   search: M.M3,
   login: M.LOGIN_RATE_LIMITED,
   register: M.REGISTER_RATE_LIMITED,
+  resendVerification: M.RESEND_RATE_LIMITED,
+  authToken: M.AUTH_TOKEN_RATE_LIMITED,
 };
 const UPSTREAM_BY_PLACE = { search: M.M37, attractions: M.M35 };
 const NOT_VERIFIED_BY_PLACE = {
@@ -199,6 +218,9 @@ const BY_CODE = {
   EMAIL_BUDGET_EXHAUSTED: () => M.M41,
   PAYMENTS_UNAVAILABLE: () => M.M42,
   NAME_REQUIRED: () => M.NAME_PROMPT,
+  TOKEN_INVALID: (_, { loggedIn }) => (loggedIn ? M.LINK_EXPIRED : M.LINK_EXPIRED_LOG_IN),
+  ALREADY_VERIFIED: () => M.ALREADY_VERIFIED,
+  EMAIL_UNAVAILABLE: () => M.EMAIL_UNAVAILABLE,
 };
 
 /**
@@ -207,8 +229,9 @@ const BY_CODE = {
  * @param {unknown} err  an axios error (or anything thrown)
  * @param {object} [context]
  * @param {string} [context.on]  where it happened: 'search', 'attractions', 'login', 'register',
- *   'editTrip', 'rating', 'buyPlus', 'buyPlacement'
+ *   'editTrip', 'rating', 'buyPlus', 'buyPlacement', 'resendVerification', 'authToken'
  * @param {string} [context.destination]  what the user searched for (M38)
+ * @param {boolean} [context.loggedIn]  TOKEN_INVALID: logged-out visitors are told to log in
  * @returns {string}
  */
 export const errorMessage = (err, context = {}) => {
@@ -216,4 +239,16 @@ export const errorMessage = (err, context = {}) => {
   const { code, details } = err.response.data?.error ?? {};
   const pick = BY_CODE[code];
   return pick ? pick(details, context) : M.M43;
+};
+
+/**
+ * The verification banner's text. After a reload the registration result is gone, so the
+ * banner assumes the email was sent.
+ * @param {string} email  the account's own address
+ * @param {{ sent: boolean, error?: string } | null} delivery  from registration, this session
+ */
+export const verifyBannerMessage = (email, delivery) => {
+  if (!delivery || delivery.sent) return M.VERIFY_BANNER_SENT(email);
+  if (delivery.error === 'EMAIL_BUDGET_EXHAUSTED') return M.M41;
+  return M.VERIFY_BANNER_NOT_SENT(email);
 };

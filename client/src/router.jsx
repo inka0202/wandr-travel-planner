@@ -8,6 +8,8 @@ import SearchResultsPage from '@/pages/SearchResultsPage';
 import DashboardPage from '@/pages/DashboardPage';
 import TripPage from '@/pages/TripPage';
 import ProfilePage from '@/pages/ProfilePage';
+import VerifyEmailPage from '@/pages/VerifyEmailPage';
+import PrivacyPage from '@/pages/PrivacyPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import ErrorPage from '@/pages/ErrorPage';
 
@@ -25,6 +27,8 @@ export const router = createBrowserRouter([
           { path: 'login', element: <LoginPage /> },
           { path: 'register', element: <RegisterPage /> },
           { path: 'search', element: <SearchResultsPage /> },
+          { path: 'verify-email', element: <VerifyEmailPage /> },
+          { path: 'privacy', element: <PrivacyPage /> },
           {
             element: <ProtectedRoute />,
             children: [
