@@ -159,6 +159,8 @@ describe('pickCreateTripFields (mass assignment)', () => {
       'latitude',
       'longitude',
       'name',
+      'placeId',
+      'timezone',
     ]);
     assert.deepEqual(Object.keys(picked.savedAttractions[0]).sort(), [
       'address',

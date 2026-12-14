@@ -97,6 +97,8 @@ export const LIMITS = deepFreeze({
   geocodeNotFoundTtlHours: 24,
   geocodeCacheTtlHours: 7 * 24,
   attractionsCacheTtlHours: 24,
+  attractionRadiiMeters: [5000],
+  searchLogDays: 30,
 });
 
 export const BUDGETS = deepFreeze({

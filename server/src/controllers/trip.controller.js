@@ -25,6 +25,8 @@ export const pickCreateTripFields = (body) => {
       country: destination.country,
       latitude: destination.latitude,
       longitude: destination.longitude,
+      placeId: destination.placeId,
+      timezone: destination.timezone,
     },
     startDate,
     endDate,

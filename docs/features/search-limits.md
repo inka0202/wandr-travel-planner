@@ -1,6 +1,6 @@
 # Search limits
 
-**Status:** draft
+**Status:** in progress
 **Priority:** Protect (UC-1; the plan limits that make Free and Plus differ)
 **Risk level:** full (limits, personal data, every search goes through it)
 **Uses shared modules:** PLANS / quotaService
@@ -229,3 +229,12 @@ the user runs `npm run indexes` → dry run → `--apply`). No data migration: o
 ## 9. Progress log
 
 - 2026-12-14: Spec drafted. Order: after `feature/trip-draft`, before `feature/trip-editing`.
+- 2026-12-14: Server part done (PR 1): `searchCounter.countSearch` on `/attractions` (optionalAuth,
+  validator with the trip date rules and `allowPast`, `place`, `radius` from
+  `LIMITS.attractionRadiiMeters`), models `SearchKey` / `SearchLog` / `SearchDaily` (in the index
+  script), refund on `OPENTRIPMAP_BUDGET_EXHAUSTED`, `placeId` on geocoding results, `usage` in
+  `/me` and the response, `placeId` / `timezone` on new trips. Tests: `api.searchLimits.test.js`,
+  `allowPast` under every `TZ`. A test found that the geocoding cache stores missing optional
+  fields as `null` (older than this branch): skipped with `TODO(bug)`, listed in audit §8 Group 5.
+  **Left:** PR 2 (client) after the server is live on Render; decision 0004 → implemented then.
+

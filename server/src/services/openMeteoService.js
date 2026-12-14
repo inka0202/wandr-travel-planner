@@ -35,5 +35,7 @@ export const geocodeCity = async (query, count = 5) => {
     latitude: r.latitude,
     longitude: r.longitude,
     timezone: r.timezone, // critical — passed to forecast endpoint
+    // Left out, not undefined: the cache would store it as null.
+    ...(r.id != null && { placeId: String(r.id) }),
   }));
 };

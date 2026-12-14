@@ -93,3 +93,5 @@ export const consumePersonal = async ({ metric, subject, limit, code, plan }) =>
 // A request that failed because of the provider doesn't count.
 export const refundPersonal = ({ metric, subject }) =>
   usage.decrement(personalKey(metric, subject));
+
+export const personalUsed = ({ metric, subject }) => usage.getCount(personalKey(metric, subject));

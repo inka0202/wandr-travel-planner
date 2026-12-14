@@ -30,12 +30,13 @@ export const parseDateOnly = (value) => {
 const utcToday = (now) => Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 
 /** @returns an error message, or null if the start date is allowed. */
-export const checkStartDate = (startDate, now = new Date()) => {
+// `allowPast` for searches: trip editing searches for trips whose dates have passed.
+export const checkStartDate = (startDate, now = new Date(), { allowPast = false } = {}) => {
   const start = parseDateOnly(startDate);
   if (start === null) return 'startDate must be a valid date (YYYY-MM-DD)';
 
   const today = utcToday(now);
-  if (start < today - DAY_MS) return 'startDate cannot be in the past';
+  if (!allowPast && start < today - DAY_MS) return 'startDate cannot be in the past';
 
   const latest = Date.UTC(
     now.getUTCFullYear() + MAX_YEARS_AHEAD,

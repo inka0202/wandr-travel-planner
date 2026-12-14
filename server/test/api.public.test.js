@@ -32,6 +32,7 @@ const GEOCODE_OK = {
       country: 'Poland',
       country_code: 'PL',
       admin1: 'Masovia',
+      id: 756135,
       latitude: 52.23,
       longitude: 21.01,
       timezone: 'Europe/Warsaw',
@@ -64,6 +65,7 @@ describe('GET /api/geocode', () => {
     const second = await api.get('/api/geocode?q=warsaw');
     assert.equal(first.status, 200);
     assert.equal(first.body.results[0].timezone, 'Europe/Warsaw');
+    assert.equal(first.body.results[0].placeId, '756135');
     assert.deepEqual(second.body, first.body);
     assert.equal(fetchMock.mock.callCount(), 1);
   });
