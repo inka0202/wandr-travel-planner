@@ -4,6 +4,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { generateToken } from '../utils/generateToken.js';
 import { hashPassword, checkPassword } from '../utils/password.js';
 import { publicUser } from '../utils/publicUser.js';
+import * as accountService from '../services/accountService.js';
 
 const userGone = () => new ApiError(401, 'User no longer exists', 'USER_NOT_FOUND');
 
@@ -52,4 +53,15 @@ export const changePassword = asyncHandler(async (req, res) => {
   if (!updated) throw userGone();
 
   res.json({ token: generateToken(updated) });
+});
+
+// Architecture §9.5. The password is asked again, so a forgotten open session can't delete.
+export const deleteAccount = asyncHandler(async (req, res) => {
+  const stored = await User.findById(req.user._id).select('+passwordHash').lean();
+  // 400, never 401: a 401 would log the user out. Counted by the login limiter.
+  if (!(await checkPassword(req.body.password, stored?.passwordHash ?? null))) {
+    throw new ApiError(400, 'Password is wrong', 'WRONG_PASSWORD');
+  }
+  await accountService.deleteAccount(req.user._id);
+  res.json({});
 });

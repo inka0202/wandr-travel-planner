@@ -33,3 +33,13 @@ export const updateAccountValidator = [
     .custom((value) => value === true)
     .withMessage('termsAccepted must be true'),
 ];
+
+// Only checked against the stored hash, so no length rule: any wrong value is WRONG_PASSWORD.
+export const deleteAccountValidator = [
+  body('password')
+    .isString()
+    .withMessage('Password must be text')
+    .bail()
+    .notEmpty()
+    .withMessage('Password is required'),
+];
