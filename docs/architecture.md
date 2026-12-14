@@ -1127,7 +1127,7 @@ The format exists today (Group 1); this makes it the rule.
 - **429:** `RATE_LIMITED` (M3 on search, generic elsewhere); `DAILY_SEARCH_LIMIT` (M1, + M2 for unverified); `AI_DAILY_LIMIT` (M32a/M32b).
 - **502/504:** `ATTRACTIONS_UPSTREAM`, `GEOCODE_UPSTREAM`, `UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE` → M35 on attractions, M37 on geocoding.
 - **503:** `AI_BUDGET_EXHAUSTED` (M34), `AI_UNAVAILABLE` (M34a), `OPENTRIPMAP_BUDGET_EXHAUSTED` (M35a), `GEOCODE_BUDGET_EXHAUSTED` (M37a), `EMAIL_BUDGET_EXHAUSTED` (M41), `EMAIL_UNAVAILABLE` (Brevo refused), `PAYMENTS_UNAVAILABLE` (M42).
-- **500:** `INTERNAL` → M43.
+- **500:** `INTERNAL` → M43; `ACCOUNT_DELETION_INCOMPLETE` (account deletion stopped after `deletingAt` was set: the user stays locked out, the rest is finished by hand with `scripts/finish-deletions.js`) → the account settings spec's "closed, but not fully removed" text.
 
 A client test checks that every code the server can raise has a text in `messages.js`.
 

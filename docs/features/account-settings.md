@@ -1,6 +1,6 @@
 # Account settings
 
-**Status:** draft
+**Status:** in progress
 **Priority:** high
 **Risk level:** full
 **Uses shared modules:** tripService (owned-trip deletion), can() (indirectly, through the trip
@@ -99,6 +99,9 @@ users accept at registration.
 - [ ] If a step still fails after its retry → 500 `ACCOUNT_DELETION_INCOMPLETE`. The user stays
       locked out (`deletingAt` is set). The client logs out and shows the "closed, but not fully
       removed" message (§5). The rest is finished by hand with a script (§7).
+- [ ] Exception (decided 2026-12-14): if step 1 (setting `deletingAt`) still fails after its
+      retry, nothing was changed. The answer is a plain 500 (`INTERNAL`, M43), not
+      `ACCOUNT_DELETION_INCOMPLETE`, and the user isn't locked out.
 - [ ] While deleting, the dialog shows "Deleting…" and can't be closed or submitted again.
 - [ ] Later features add their steps from §9.5, and their warnings to the confirmation:
   - Stripe: cancel Plus at once (M31a); if Stripe fails, `deletingAt` is cleared and the user gets
@@ -137,6 +140,8 @@ users accept at registration.
   usual. Only the tab that deleted shows "Your account has been deleted."
 - Double-click on **Delete my account** → the button is disabled; a second request would get 401
   anyway.
+- A plain 500 (M43) on delete means nothing was deleted (step 1 failed, decided 2026-12-14):
+  the dialog stays open, the user stays logged in and can try again.
 - Network drops after the request was sent → the client can't know the result. It logs out and
   shows M43. Logging in then answers "Invalid email or password." if the deletion went through.
 - Deletion incomplete (a step failed twice):
@@ -215,26 +220,38 @@ users accept at registration.
     `displayName` a string, trimmed, ≤ 60, no control characters (`/[\u0000-\u001f\u007f]/`),
     empty → `null`; `termsAccepted` only the boolean `true`. Other fields ignored (explicit pick).
     `termsAcceptedAt` is set with `updateOne({ _id, termsAcceptedAt: null }, …)`, so it never
-    changes once set. Returns the safe `user` object.
+    changes once set. Both writes also need `deletingAt: null` (a user being deleted → 401
+    `USER_NOT_FOUND`). Returns `{ user }` from `utils/publicUser.js`, the safe fields shared with
+    register, login and `/me`.
   - `POST /account/password` (password reset spec).
   - `DELETE /account { password }`: `loginLimiter` **after** `verifyJWT` (the same instance as on
-    `/auth/login`, shared counter), then a bcrypt compare; wrong → 400 `WRONG_PASSWORD`.
-- **`tripService.removeAllOwned(userId)`** (new): deletes the user's owned trips one by one through
-  the same code as `remove`, so later cascades (chat, AI messages, folders) live in one place.
-  `remove({ ctx })` itself is unchanged.
-- **`services/accountService.js#deleteAccount(user)`:**
-  1. `updateOne({ _id }, { $set: { deletingAt: now } })` (kept if already set).
-  2. `tripService.removeAllOwned(user._id)`.
+    `/auth/login`, shared counter), validator (`password` a non-empty string, no length rule),
+    then `checkPassword`; wrong → 400 `WRONG_PASSWORD`. Success → `200 {}`.
+- **`tripService`:** one private delete path (`findOneAndDelete` by `_id` + `owner`, then release
+  the trip counter) shared by `remove({ ctx })` and the new **`removeAllOwned(userId)`**, so later
+  cascades (chat, AI messages, folders) live in one place. `removeAllOwned` reads the owned trips
+  again on each call and skips a trip already gone, so a retry finishes what is left.
+- **`tripService.create` guard:** the reservation filter has `deletingAt: null`, so a request
+  authenticated just before the deletion can't save a trip after the owned trips were swept. A
+  user being deleted (or already gone) → 401 `USER_NOT_FOUND`.
+- **`services/accountService.js#deleteAccount(userId)`:**
+  1. `updateOne({ _id, deletingAt: null }, { $set: { deletingAt: now } })`, so an earlier date
+     is kept.
+  2. `tripService.removeAllOwned(userId)`.
   3. `Trip.updateMany({ 'members.user': id, owner: { $ne: id } }, { $pull: { members: { user: id }
      } })`. This is a membership change, not an access decision, which architecture §13.3 allows
-     for `accountService`: add `services/accountService.js` to the Trip guard test's list.
-  4. `AuthToken.deleteMany({ user: id })`.
+     for `accountService` (it is in the Trip guard test's list).
+  4. `utils/authTokens.js#revokeAllForUser(id)` (auth tokens only through `authTokens.js`).
   5. `User.deleteOne({ _id: id })`.
   - Each step runs at most twice. A step that fails twice logs one line, `[account] deletion
     incomplete step=<name>` (no email or ID), and throws 500 `ACCOUNT_DELETION_INCOMPLETE`.
+  - Exception (decided 2026-12-14): step 1 failing twice has changed nothing, so its own error is
+    thrown (500 `INTERNAL`, M43) and nothing is logged by `accountService`.
 - **`scripts/finish-deletions.js`:** finds users with `deletingAt` set and reruns `deleteAccount`.
   Dry run by default (prints the count only), `--apply` to change data, like the migration script.
-  Run by hand.
+  Run by hand. Prints counts only (to finish, finished, still incomplete; exit code 1 while any is
+  incomplete). Prerequisite: `migrate-2026-12-model.js --apply` has run, because deletion finds
+  trips by `owner` and `members.user` only (decided 2026-12-13).
 - **New code** `ACCOUNT_DELETION_INCOMPLETE` (500; the error handler keeps our code on 5xx).
   `WRONG_PASSWORD` comes from the password reset spec.
 - `/me` already returns `needsTerms`.
@@ -293,3 +310,20 @@ users accept at registration.
 - Delete an account that owns a trip and is a member of another (two browsers): the other trip
   stays for its owner.
 - 320 px, keyboard only.
+
+## 9. Progress log
+
+- 2026-12-14: server part done on `feature/accounts`:
+  - `PATCH /account` (display name, terms once); `utils/publicUser.js` shared with the auth
+    controller.
+  - `DELETE /account` with the shared `login` limiter; `services/accountService.js#deleteAccount`
+    (five steps, each retried once, `ACCOUNT_DELETION_INCOMPLETE`); `tripService.removeAllOwned`
+    and one shared delete path; `tripService.create` refuses an account being deleted;
+    `authTokens.revokeAllForUser`.
+  - Step 1 failing twice answers a plain 500 (M43) and changes nothing (decided 2026-12-14).
+  - `scripts/finish-deletions.js` (dry run, `--apply`).
+  - Tests: `test/api.account.test.js`, `test/accountService.test.js`,
+    `test/api.deleteAccount.test.js`, `test/finishDeletions.test.js`.
+  - Left: the client part, after the email-verification and password-reset clients (decided
+    2026-12-13); its texts in part 1 §6.11 and `messages.js`; audit §8 Group 5 ("replace the
+    ProfilePage stub") stays open until then.
