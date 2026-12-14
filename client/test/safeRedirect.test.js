@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { safeNext } from '../src/lib/safeRedirect.js';
+import { safeNext, withNext } from '../src/lib/safeRedirect.js';
 
 const ORIGIN = 'https://wandr.example';
 const FALLBACK = '/trips';
@@ -52,5 +52,25 @@ describe('safeNext', () => {
   it('uses the given fallback, and falls back if origin is unusable', () => {
     assert.equal(safeNext('//evil.com', ORIGIN, '/'), '/');
     assert.equal(safeNext('/trips/1', 'not a url'), FALLBACK);
+  });
+});
+
+describe('withNext', () => {
+  it('copies next to the other page, encoded', () => {
+    const next = '/search?name=Lisbon&lat=38.72';
+    const search = `?next=${encodeURIComponent(next)}`;
+    assert.equal(withNext('/register', search), `/register?next=${encodeURIComponent(next)}`);
+  });
+
+  it('no next → the plain path', () => {
+    assert.equal(withNext('/login', ''), '/login');
+    assert.equal(withNext('/login', '?other=1'), '/login');
+  });
+
+  it('passes an unsafe next on unchanged; safeNext rejects it at submit', () => {
+    const link = withNext('/login', '?next=https://evil.example');
+    assert.equal(link, `/login?next=${encodeURIComponent('https://evil.example')}`);
+    const passed = new URLSearchParams(link.split('?')[1]).get('next');
+    assert.equal(safeNext(passed, ORIGIN), '/trips');
   });
 });

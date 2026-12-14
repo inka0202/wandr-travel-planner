@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from '@/api/axios';
 import { TOKEN_KEY } from '@/lib/constants';
+import { clearDraft } from '@/lib/tripDraft';
 
 const AuthContext = createContext(null);
 
@@ -114,6 +115,7 @@ export function AuthProvider({ children }) {
       // Even if the server call fails (token expired etc.), we still log out locally
     }
     localStorage.removeItem(TOKEN_KEY);
+    clearDraft();
     setEmailDelivery(null);
     setUser(null);
   }, []);

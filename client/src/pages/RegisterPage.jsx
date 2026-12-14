@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAuthSubmit } from '@/hooks/useAuthSubmit';
@@ -7,12 +7,13 @@ import { Button } from '@/components/ui/Button';
 import { TermsCheckbox } from '@/components/auth/TermsCheckbox';
 import { EMAIL_RE } from '@/lib/email';
 import { MESSAGES, errorMessage } from '@/lib/messages';
+import { withNext } from '@/lib/safeRedirect';
 
-const describeRegisterError = (err) =>
+const describeRegisterError = (err, loginLink) =>
   err.response?.data?.error?.code === 'EMAIL_EXISTS' ? (
     <>
       {MESSAGES.EMAIL_EXISTS}{' '}
-      <Link to="/login" className="font-medium underline">
+      <Link to={loginLink} className="font-medium underline">
         {MESSAGES.EMAIL_EXISTS_LINK}
       </Link>
     </>
@@ -22,9 +23,10 @@ const describeRegisterError = (err) =>
 
 export default function RegisterPage() {
   const { register: registerUser } = useAuth();
+  const loginLink = withNext('/login', useLocation().search);
   const { submitError, onSubmit } = useAuthSubmit(
     (data) => registerUser(data.email, data.password, data.displayName),
-    describeRegisterError,
+    (err) => describeRegisterError(err, loginLink),
   );
 
   const {
@@ -101,7 +103,7 @@ export default function RegisterPage() {
 
         <p className="mt-6 text-center text-sm text-navy-500">
           Already have an account?{' '}
-          <Link to="/login" className="font-medium text-orange-700 hover:text-orange-800">
+          <Link to={loginLink} className="font-medium text-orange-700 hover:text-orange-800">
             Log in
           </Link>
         </p>

@@ -1,5 +1,6 @@
 import { useLocation } from 'react-router-dom';
 import SearchBar from '@/components/search/SearchBar';
+import { DraftBanner } from '@/components/trips/DraftBanner';
 
 export default function HomePage() {
   // Set by the delete-account dialog.
@@ -17,6 +18,9 @@ export default function HomePage() {
           </p>
         </div>
       )}
+      <div className="container">
+        <DraftBanner className="mx-auto mt-6 max-w-4xl" />
+      </div>
       {/* Hero */}
       <section className="container py-16 sm:py-24">
         <div className="mx-auto mb-10 max-w-3xl text-center">
