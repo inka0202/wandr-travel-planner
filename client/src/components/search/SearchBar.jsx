@@ -47,6 +47,7 @@ export default function SearchBar({ variant = 'hero' }) {
         start: form.startDate,
         end: form.endDate,
       });
+      if (top.placeId) params.set('place', top.placeId);
       navigate(`/search?${params.toString()}`);
     } catch (err) {
       setSubmitError(errorMessage(err, { on: 'search', destination: form.destination.trim() }));

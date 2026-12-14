@@ -42,6 +42,7 @@ const query = {
   tz: 'Europe/Lisbon',
   start: '2027-05-01',
   end: '2027-05-05',
+  place: '2267057',
 };
 
 const tower = {
@@ -95,6 +96,14 @@ describe('readDraft / writeDraft / clearDraft', () => {
     });
   }
 
+  it('a draft stored before `place` existed is still valid', () => {
+    const storage = memoryStorage();
+    const oldQuery = { ...query };
+    delete oldQuery.place;
+    storage.setItem(TRIP_DRAFT_KEY, JSON.stringify({ v: 1, query: oldQuery, attractions: [] }));
+    assert.deepEqual(readDraft(storage).query, oldQuery);
+  });
+
   it('clearDraft deletes it', () => {
     const storage = memoryStorage();
     writeDraft({ query, attractions: [] }, storage);
@@ -125,6 +134,7 @@ describe('query helpers', () => {
       tz: '',
       start: '2027-05-01',
       end: '',
+      place: '',
     });
   });
 
@@ -146,7 +156,14 @@ describe('query helpers', () => {
 
   it('tripPayload builds the POST /trips body', () => {
     assert.deepEqual(tripPayload(query, [tower]), {
-      destination: { name: 'Lisbon', country: 'Portugal', latitude: 38.72, longitude: -9.14 },
+      destination: {
+        name: 'Lisbon',
+        country: 'Portugal',
+        latitude: 38.72,
+        longitude: -9.14,
+        placeId: '2267057',
+        timezone: 'Europe/Lisbon',
+      },
       startDate: '2027-05-01',
       endDate: '2027-05-05',
       notes: '',
@@ -155,6 +172,24 @@ describe('query helpers', () => {
       ],
     });
     assert.equal(tripPayload({ ...query, country: '' }, []).destination.country, undefined);
+  });
+
+  it('tripPayload leaves out a place or time zone the server would reject', () => {
+    for (const [place, tz] of [
+      ['', 'auto'],
+      ['paris', 'Not/AZone'],
+      [undefined, ''],
+    ]) {
+      const { destination } = tripPayload({ ...query, place, tz }, []);
+      assert.equal(destination.placeId, undefined);
+      assert.equal(destination.timezone, undefined);
+    }
+  });
+
+  it('draftSearch leaves out an empty place', () => {
+    const storage = memoryStorage();
+    writeDraft({ query: { ...query, place: '' }, attractions: [] }, storage);
+    assert.equal(new URLSearchParams(draftSearch(readDraft(storage))).has('place'), false);
   });
 });
 

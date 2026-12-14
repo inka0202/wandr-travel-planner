@@ -2,7 +2,9 @@ import { TRIP_DRAFT_KEY } from './constants.js';
 import { toDateOnly, todayISO } from './dates.js';
 
 const VERSION = 1;
-const QUERY_KEYS = ['name', 'country', 'lat', 'lng', 'tz', 'start', 'end'];
+const QUERY_KEYS = ['name', 'country', 'lat', 'lng', 'tz', 'start', 'end', 'place'];
+// Drafts stored before `place` existed are still valid.
+const OPTIONAL_KEYS = new Set(['place']);
 const MATCH_KEYS = ['name', 'lat', 'lng', 'start', 'end'];
 
 // Even reading `localStorage` can throw when storage is blocked.
@@ -21,7 +23,9 @@ export const queryFromParams = (params) =>
   Object.fromEntries(QUERY_KEYS.map((key) => [key, params.get(key) ?? '']));
 
 export const draftSearch = (draft) =>
-  new URLSearchParams(QUERY_KEYS.map((key) => [key, draft.query[key]])).toString();
+  new URLSearchParams(
+    QUERY_KEYS.filter((key) => draft.query[key]).map((key) => [key, draft.query[key]]),
+  ).toString();
 
 export const pickAttraction = ({ xid, name, kind, latitude, longitude }) => ({
   xid,
@@ -31,12 +35,24 @@ export const pickAttraction = ({ xid, name, kind, latitude, longitude }) => ({
   longitude,
 });
 
+const isTimeZone = (tz) => {
+  if (!tz || tz === 'auto') return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export const tripPayload = (query, attractions) => ({
   destination: {
     name: query.name,
     country: query.country || undefined,
     latitude: Number(query.lat),
     longitude: Number(query.lng),
+    placeId: /^\d{1,12}$/.test(query.place ?? '') ? query.place : undefined,
+    timezone: isTimeZone(query.tz) ? query.tz : undefined,
   },
   startDate: query.start,
   endDate: query.end,
@@ -60,7 +76,9 @@ const validDraft = (d) =>
   d.v === VERSION &&
   d.query !== null &&
   typeof d.query === 'object' &&
-  QUERY_KEYS.every((key) => isString(d.query[key])) &&
+  QUERY_KEYS.every(
+    (key) => isString(d.query[key]) || (OPTIONAL_KEYS.has(key) && d.query[key] === undefined),
+  ) &&
   Array.isArray(d.attractions) &&
   d.attractions.every(validAttraction);
 

@@ -1,6 +1,6 @@
 # Search limits
 
-**Status:** in progress
+**Status:** done
 **Priority:** Protect (UC-1; the plan limits that make Free and Plus differ)
 **Risk level:** full (limits, personal data, every search goes through it)
 **Uses shared modules:** PLANS / quotaService
@@ -237,5 +237,11 @@ the user runs `npm run indexes` → dry run → `--apply`). No data migration: o
   `allowPast` under every `TZ`. A test found that the geocoding cache stores missing optional
   fields as `null` (older than this branch); fixed here: `cacheStore.set`
   stores the value as JSON, for every provider (audit §8 Group 5 marked).
-  **Left:** PR 2 (client) after the server is live on Render; decision 0004 → implemented then.
+- 2026-12-14: Client part (PR 2): `SearchBar` adds `place`; `getAttractions` sends `start`, `end`,
+  `place` (`lib/attractionsQuery.js`, empty values left out, no radius) and returns
+  `{ attractions, usage }`; the search page keeps weather and map behind skeletons until
+  attractions answer, and shows `SearchLimitNotice` on `DAILY_SEARCH_LIMIT` / `RATE_LIMITED`
+  (Register for guests, Resend for unverified, nothing yet for Free until Stripe); new trips send
+  `placeId` and `timezone` (`tripPayload`, only values the server accepts); trip drafts keep
+  `place` (older drafts without it stay valid). Decision 0004 → implemented.
 

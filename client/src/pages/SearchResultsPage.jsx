@@ -12,6 +12,7 @@ import WeatherAttribution from '@/components/weather/WeatherAttribution';
 import AttractionList from '@/components/attractions/AttractionList';
 import TripMap from '@/components/map/TripMap';
 import { Button } from '@/components/ui/Button';
+import { buttonClasses } from '@/components/ui/buttonClasses';
 import { ResendVerification } from '@/components/auth/ResendVerification';
 import { fmtRange } from '@/lib/dates';
 import { MESSAGES, errorMessage } from '@/lib/messages';
@@ -26,6 +27,7 @@ import {
 } from '@/lib/tripDraft';
 
 const codeOf = (err) => err?.response?.data?.error?.code;
+const LIMIT_CODES = new Set(['DAILY_SEARCH_LIMIT', 'RATE_LIMITED']);
 const authLinkClass =
   'inline-flex min-h-11 items-center px-1 font-medium text-orange-700 hover:text-orange-800';
 
@@ -63,9 +65,15 @@ function SearchResults() {
   const [keepDraft, setKeepDraft] = useState(false);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
 
-  const attractionsState = useFetch(() => getAttractions({ lat, lng }), [lat, lng], {
-    skip: !hasValidParams || phase !== 'ready',
-  });
+  const attractionsState = useFetch(
+    () => getAttractions({ lat, lng, start: startDate, end: endDate, place: query.place }),
+    [lat, lng, startDate, endDate, query.place],
+    { skip: !hasValidParams || phase !== 'ready' },
+  );
+  const attractions = attractionsState.data?.attractions;
+  const searchLimit = LIMIT_CODES.has(codeOf(attractionsState.error));
+  // Weather and map wait for the attractions, so a search over the limit never flashes.
+  const waiting = phase !== 'ready' || attractionsState.isLoading;
 
   const [liked, setLiked] = useState(
     () => new Map(ownDraft ? draft.attractions.map((a) => [a.xid, a]) : []),
@@ -194,7 +202,7 @@ function SearchResults() {
             <Button
               variant="primary"
               onClick={handleSaveTrip}
-              disabled={isSaving || phase !== 'ready' || attractionsState.isLoading || datesPassed}
+              disabled={isSaving || waiting || searchLimit || datesPassed}
             >
               <Heart
                 size={16}
@@ -226,15 +234,17 @@ function SearchResults() {
         <p role="status" className="container py-16 text-center text-navy-700">
           {MESSAGES.DRAFT_SAVING}
         </p>
+      ) : searchLimit ? (
+        <SearchLimitNotice error={attractionsState.error} next={next} />
       ) : (
         <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
           {/* LEFT column — weather + attractions */}
           <div className="order-2 space-y-6 lg:order-1">
-            {weatherState.error && <p className="text-red-700">{MESSAGES.M36}</p>}
-            {weatherState.isLoading && (
+            {!waiting && weatherState.error && <p className="text-red-700">{MESSAGES.M36}</p>}
+            {(waiting || weatherState.isLoading) && (
               <div className="h-40 animate-pulse rounded-2xl bg-white p-6 shadow-card" />
             )}
-            {weatherState.data && (
+            {!waiting && weatherState.data && (
               <>
                 <WeatherCard data={weatherState.data} />
                 <ForecastStrip daily={weatherState.data.daily} />
@@ -245,10 +255,10 @@ function SearchResults() {
             <div>
               <h2 className="mb-3 font-serif text-2xl text-navy-900">Nearby attractions</h2>
               <AttractionList
-                attractions={attractionsState.data}
+                attractions={attractions}
                 favoritedIds={likedIds}
                 onToggleFavorite={toggleFavorite}
-                isLoading={attractionsState.isLoading || phase !== 'ready'}
+                isLoading={waiting}
                 error={attractionsState.error}
               />
             </div>
@@ -257,15 +267,36 @@ function SearchResults() {
           {/* RIGHT column — sticky map */}
           <div className="order-1 lg:order-2">
             <div className="h-[40vh] lg:sticky lg:top-44 lg:h-[calc(100vh-12rem)]">
-              <TripMap
-                center={[lat, lng]}
-                attractions={attractionsState.data}
-                favoritedIds={likedIds}
-              />
+              {waiting ? (
+                <div className="h-full animate-pulse rounded-2xl bg-white shadow-card" />
+              ) : (
+                <TripMap center={[lat, lng]} attractions={attractions} favoritedIds={likedIds} />
+              )}
             </div>
           </div>
         </div>
       )}
     </>
+  );
+}
+
+function SearchLimitNotice({ error, next }) {
+  const daily = codeOf(error) === 'DAILY_SEARCH_LIMIT';
+  const plan = error.response?.data?.error?.details?.plan;
+  return (
+    <div className="container py-16">
+      <div
+        role="alert"
+        className="mx-auto max-w-xl rounded-2xl bg-white p-6 text-center shadow-card"
+      >
+        <p className="mb-4 text-navy-800">{errorMessage(error, { on: 'search' })}</p>
+        {daily && plan === 'guest' && (
+          <Link to={`/register?next=${next}`} className={buttonClasses({ className: 'min-h-11' })}>
+            Register
+          </Link>
+        )}
+        {daily && plan === 'unverified' && <ResendVerification />}
+      </div>
+    </div>
   );
 }
