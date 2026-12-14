@@ -1,6 +1,6 @@
 # Trip draft through login and registration
 
-**Status:** in progress
+**Status:** done
 **Priority:** Protect (UC-1, the path from first search to first saved trip)
 **Risk level:** light (client only, no server or data-model change)
 **Uses shared modules:** none (saving still goes through `POST /trips`, so `tripService.create` and
