@@ -1,6 +1,6 @@
 # Password reset and change
 
-**Status:** in progress
+**Status:** done
 **Priority:** high
 **Risk level:** full
 **Uses shared modules:** emailService, rate-limit store (reuses `AuthToken` and `utils/authTokens.js`

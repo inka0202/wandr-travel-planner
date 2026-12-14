@@ -1,6 +1,6 @@
 # Email verification
 
-**Status:** in progress
+**Status:** done
 **Priority:** high. Foundation for every "verified only" rule; build first, because password reset
 reuses its token module.
 **Risk level:** full
@@ -340,3 +340,6 @@ The full text is drafted in this branch for review.
   The banner also updates on window `focus` and after a successful save (decided 2026-12-14, no
   polling).
   Texts in part 1 §6.11 and `messages.js`.
+- 2026-12-14: contract PR (PR 3): `termsAccepted` is required again (missing → 400
+  `VALIDATION_ERROR`, as §3 says) and new accounts always get `termsAcceptedAt`; the temporary path
+  and its test are removed.
