@@ -1,6 +1,6 @@
 # 0004. Searches counted at /api/attractions; geocoding stays on the server under quotaService
 
-- **Status:** accepted, not implemented yet
+- **Status:** accepted, implemented (`feature/search-limits`, December 2026)
 - **Date:** 2026-11-30
 - **Builds on:** [0003](0003-forecast-from-browser.md) (forecast from the browser), which stays as
   it is
