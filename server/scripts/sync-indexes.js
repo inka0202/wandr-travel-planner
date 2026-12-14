@@ -25,9 +25,22 @@ import Usage from '../src/models/Usage.js';
 import CacheEntry from '../src/models/CacheEntry.js';
 import RateLimit from '../src/models/RateLimit.js';
 import AuthToken from '../src/models/AuthToken.js';
+import SearchKey from '../src/models/SearchKey.js';
+import SearchLog from '../src/models/SearchLog.js';
+import SearchDaily from '../src/models/SearchDaily.js';
 
 const APPLY = process.argv.includes('--apply');
-const MODELS = [User, Trip, Usage, CacheEntry, RateLimit, AuthToken];
+const MODELS = [
+  User,
+  Trip,
+  Usage,
+  CacheEntry,
+  RateLimit,
+  AuthToken,
+  SearchKey,
+  SearchLog,
+  SearchDaily,
+];
 
 // Same workaround as src/config/db.js: Windows router DNS fails SRV lookups.
 dns.setServers(['8.8.8.8', '1.1.1.1']);

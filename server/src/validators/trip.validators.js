@@ -1,14 +1,9 @@
 import { body, param } from 'express-validator';
 import { checkStartDate, checkEndDate } from '../utils/tripDates.js';
+import { rule } from './rule.js';
+import { isValidTimeZone } from '../utils/timezone.js';
 
 export const MAX_ATTRACTIONS = 50;
-
-// Turns a pure check (returns message or null) into an express-validator custom rule
-const rule = (check) => (value, meta) => {
-  const message = check(value, meta);
-  if (message) throw new Error(message);
-  return true;
-};
 
 const startDateFormat = () =>
   body('startDate')
@@ -75,6 +70,11 @@ export const createTripValidator = [
     .isLength({ max: 80 })
     .withMessage('Country too long'),
   body('destination.latitude').isFloat({ min: -90, max: 90 }).withMessage('Invalid latitude'),
+  body('destination.placeId')
+    .optional()
+    .matches(/^\d{1,12}$/)
+    .withMessage('Invalid placeId'),
+  body('destination.timezone').optional().custom(isValidTimeZone).withMessage('Invalid timezone'),
   body('destination.longitude').isFloat({ min: -180, max: 180 }).withMessage('Invalid longitude'),
 
   startDateFormat()

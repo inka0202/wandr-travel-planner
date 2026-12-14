@@ -11,6 +11,8 @@ import { hashPassword, checkPassword } from '../utils/password.js';
 import { sendVerificationEmail, emailErrorCode } from '../services/verificationService.js';
 import { hasRoom } from '../services/emailService.js';
 import { startReset } from '../services/passwordResetService.js';
+import { searchesToday } from '../services/searchCounter.js';
+import { nextMidnight, WARSAW } from '../utils/days.js';
 
 const UI_LIMITS = Object.freeze({
   chatMessageMaxChars: LIMITS.chatMessageMaxChars,
@@ -77,6 +79,7 @@ export const me = asyncHandler(async (req, res) => {
   res.json({
     user: publicUser(user),
     plan: { key, limits: PLANS[key], fixed: UI_LIMITS },
+    usage: { searchesToday: await searchesToday(user), resetsAt: nextMidnight(WARSAW) },
     trips: { manual, ai, overFreeLimit: key === 'free' && (manual > free.manual || ai > free.ai) },
     billing: {
       status: stripe.status ?? null,

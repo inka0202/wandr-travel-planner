@@ -74,6 +74,19 @@ for (const [zone, januaryOffset] of Object.entries(ZONES)) {
       assert.equal(checkStartDate('2030-03-02', leapNow), 'startDate can be at most 2 years ahead');
     });
 
+    it('checkStartDate with allowPast: any past start, still at most 2 years ahead', () => {
+      process.env.TZ = zone;
+      const past = { allowPast: true };
+      for (const now of [JUST_AFTER_MIDNIGHT, JUST_BEFORE_MIDNIGHT]) {
+        assert.equal(checkStartDate('2026-11-16', now, past), null);
+        assert.equal(checkStartDate('2020-01-01', now, past), null);
+        assert.equal(
+          checkStartDate('2028-11-19', now, past),
+          'startDate can be at most 2 years ahead',
+        );
+      }
+    });
+
     it('checkStartDate rejects invalid dates', () => {
       process.env.TZ = zone;
       assert.equal(

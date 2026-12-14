@@ -470,3 +470,8 @@ on 8 Dec (`docs/requirements.md` D3).
   a render.yaml.
 - Not during this project: major upgrades (Express 5, React 19, Vite 8, Tailwind 4, ESLint 10).
   Exception: check engines "<23" against Render's Node version and change it only if it blocks the build.
+- Geocoding cache: an optional field Open-Meteo leaves out (`country`, `countryCode`, `admin1`)
+  comes back as `null` from the cache, while a fresh answer leaves it out. Harmless for the client
+  today (it checks truthiness). Found by `api.searchLimits.test.js`. _Fixed by
+  `feature/search-limits`: `cacheStore.set` stores the value as JSON (what the client receives),
+  for every provider._

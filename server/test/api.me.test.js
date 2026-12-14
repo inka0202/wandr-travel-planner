@@ -67,7 +67,9 @@ describe('GET /api/auth/me', () => {
   it('a verified user is Free', async () => {
     const { token } = await register();
     const body = await me(token);
-    assert.deepEqual(Object.keys(body).sort(), ['billing', 'plan', 'trips', 'user']);
+    assert.deepEqual(Object.keys(body).sort(), ['billing', 'plan', 'trips', 'usage', 'user']);
+    assert.equal(body.usage.searchesToday, 0);
+    assert.ok(new Date(body.usage.resetsAt) > new Date());
     assert.equal(body.user.emailVerified, true);
     assert.equal(body.user.accountType, 'user');
     assert.equal(body.user.isAdmin, false);
