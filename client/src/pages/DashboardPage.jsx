@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useFetch } from '@/hooks/useFetch';
 import { listTrips } from '@/api/trips';
 import TripCard from '@/components/trips/TripCard';
+import { DraftBanner } from '@/components/trips/DraftBanner';
 import { Button } from '@/components/ui/Button';
 import { MESSAGES } from '@/lib/messages';
 
@@ -29,6 +30,7 @@ export default function DashboardPage() {
           </Button>
         </Link>
       </div>
+      <DraftBanner className="mb-8" />
 
       {isLoading && (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

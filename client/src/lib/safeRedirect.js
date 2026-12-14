@@ -27,3 +27,9 @@ export const safeNext = (raw, origin, fallback = '/trips') => {
     return fallback;
   }
 };
+
+// Passes the raw `next` on; safeNext checks it when it is used.
+export const withNext = (path, search) => {
+  const next = new URLSearchParams(search).get('next');
+  return next ? `${path}?next=${encodeURIComponent(next)}` : path;
+};

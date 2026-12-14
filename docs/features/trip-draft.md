@@ -1,6 +1,6 @@
 # Trip draft through login and registration
 
-**Status:** draft
+**Status:** in progress
 **Priority:** Protect (UC-1, the path from first search to first saved trip)
 **Risk level:** light (client only, no server or data-model change)
 **Uses shared modules:** none (saving still goes through `POST /trips`, so `tripService.create` and
@@ -209,3 +209,8 @@ favourites.
 ## 9. Progress log
 
 - 2026-12-14: Split from the trip-editing spec.
+- 2026-12-14: Client implemented: `lib/tripDraft.js` (storage, matching, the draft decision as a
+  pure `draftAction`), `SearchResultsPage` (remount per search, likes by `xid`, automatic save,
+  login prompt), `withNext` on the Login ↔ Register links, logout deletes the draft,
+  `DraftBanner` on Home and My Trips, copy in architecture §6.1, requirements §6.2 row, audit
+  items marked. Tests: `tripDraft.test.js`, `withNext`, messages.

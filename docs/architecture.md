@@ -261,6 +261,10 @@ Rules for every message: say what happened and what the user can do, never show 
 | M6  | Free: saving a second AI trip (e.g. another tab)  | Free accounts can save 1 trip created with the AI assistant.                                              | **New** |
 | M7  | Plus: 100 trips                                   | You've reached 100 saved trips. Delete a trip to save a new one.                                          | **New** |
 | M8  | Over the Free limit after a downgrade, saving new | You have more trips than the Free plan allows. Upgrade to Wandr Plus, or delete trips to save a new one.  | **New** |
+| —   | Guest selects "Save trip" (with **Log in** / **Register**) | Log in to save your trip                                                                         | UC-1 1.1 |
+| —   | Home and My Trips while a trip draft exists       | You have an unsaved trip to [destination]. — **Continue** / **Discard**                                   | **New** |
+| —   | Draft saved automatically after login             | Saving your trip…                                                                                         | **New** |
+| —   | Draft's start date has passed                     | The dates of this trip have passed. Search again with new dates.                                          | **New** |
 
 ### 6.2 Email verification
 

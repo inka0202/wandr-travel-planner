@@ -5,6 +5,7 @@ import { useAuthSubmit } from '@/hooks/useAuthSubmit';
 import { FormField } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
 import { MESSAGES, errorMessage } from '@/lib/messages';
+import { withNext } from '@/lib/safeRedirect';
 
 // Generic message — never reveal whether email or password was wrong
 const describeLoginError = (err) => errorMessage(err, { on: 'login' });
@@ -81,7 +82,10 @@ export default function LoginPage() {
 
         <p className="mt-6 text-center text-sm text-navy-500">
           No account yet?{' '}
-          <Link to="/register" className="font-medium text-orange-700 hover:text-orange-800">
+          <Link
+            to={withNext('/register', location.search)}
+            className="font-medium text-orange-700 hover:text-orange-800"
+          >
             Create one
           </Link>
         </p>

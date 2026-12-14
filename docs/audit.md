@@ -162,7 +162,8 @@ All three server calls go through `utils/fetchWithTimeout.js` (8 s timeout since
 
 Not in memory: sessions (JWT is stateless) and a token blacklist (none exists, `logout` is a no-op).
 Client-side but similar: favourited attractions on the search page are only React state. If a logged-out user clicks
-"Save trip", they are sent to `/login`, and **their selections are lost**.
+"Save trip", they are sent to `/login`, and **their selections are lost**. _Fixed by `feature/trip-draft`: the
+one trip draft on the device (`lib/tripDraft.js`), kept through login, registration and verification._
 
 ## 6. Weak spots
 
@@ -258,7 +259,7 @@ Client-side but similar: favourited attractions on the search page are only Reac
 13. Move shared helpers to one place: `parseCoord` → `server/src/utils`, `fmtRange` and date helpers → `client/src/lib/dates.js`, a single `/health`. Delete the dead files listed in §6. _Done (`parseCoord`: fix/security; the rest: chore/cleanup); ProfilePage → Group 5._
 14. Responsive and a11y fixes: ForecastStrip on mobile, sticky header height and map offsets, no buttons inside links, 44 px touch targets. _→ Group 5._
 15. Add a router `errorElement`. Show weather and delete errors on TripPage. _`errorElement` done (chore/cleanup); TripPage errors → Group 5._
-16. Keep favourites through the login redirect (store them in `sessionStorage` or the `next` URL). _→ Group 5._
+16. Keep favourites through the login redirect (store them in `sessionStorage` or the `next` URL). _Fixed by `feature/trip-draft` (`localStorage`, so it survives verification days later)._
 17. README: say that `VITE_API_BASE_URL` must end with `/api`, and document the Render and Vercel settings (or add a `render.yaml`). _→ Group 5._
 
 **P2: later, as planned upgrades**
@@ -440,6 +441,8 @@ on 8 Dec (`docs/requirements.md` D3).
   Save trip during a new search's loading can save the previous destination's favourites
   ("Save trip" is disabled only while saving, `favoritedIds` isn't reset on a new search, and
   the old attractions stay in `data` while the new ones load).
+  _The last three (draft through login, `next` on both links, Save trip while loading): Fixed by
+  `feature/trip-draft`. The search page remounts on every new search and keeps likes by `xid`._
 - Abort stale requests (AbortController via `api/*` and `lib/openMeteo.js`). Worthwhile only with
   search-as-you-type or many in-flight requests. `useFetch` calls `fetchFn()` with no arguments,
   so adding `{ signal }` later is not a breaking change.

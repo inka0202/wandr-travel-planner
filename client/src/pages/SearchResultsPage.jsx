@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { Heart, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFetch } from '@/hooks/useFetch';
@@ -15,12 +15,32 @@ import { Button } from '@/components/ui/Button';
 import { ResendVerification } from '@/components/auth/ResendVerification';
 import { fmtRange } from '@/lib/dates';
 import { MESSAGES, errorMessage } from '@/lib/messages';
+import {
+  clearDraft,
+  draftAction,
+  draftMatches,
+  queryFromParams,
+  readDraft,
+  tripPayload,
+  writeDraft,
+} from '@/lib/tripDraft';
 
+const codeOf = (err) => err?.response?.data?.error?.code;
+const authLinkClass =
+  'inline-flex min-h-11 items-center px-1 font-medium text-orange-700 hover:text-orange-800';
+
+// A new search remounts the page, so likes and results never carry over to it.
 export default function SearchResultsPage() {
+  const { search } = useLocation();
+  return <SearchResults key={search} />;
+}
+
+function SearchResults() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, refreshUser } = useAuth();
+  const { user, isLoading: authLoading, refreshUser } = useAuth();
+  const query = useMemo(() => queryFromParams(params), [params]);
 
   const name = params.get('name');
   const country = params.get('country');
@@ -35,61 +55,111 @@ export default function SearchResultsPage() {
   const weatherState = useFetch(() => getWeather({ lat, lng, tz }), [lat, lng, tz], {
     skip: !hasValidParams,
   });
+  const [draft] = useState(readDraft);
+  const ownDraft = Boolean(draft && draftMatches(draft, query));
+  // 'checking' holds the attractions request until we know whether the draft saves itself.
+  const [phase, setPhase] = useState(ownDraft ? 'checking' : 'ready');
+  const [datesPassed, setDatesPassed] = useState(false);
+  const [keepDraft, setKeepDraft] = useState(false);
+  const [showLoginPrompt, setShowLoginPrompt] = useState(false);
+
   const attractionsState = useFetch(() => getAttractions({ lat, lng }), [lat, lng], {
-    skip: !hasValidParams,
+    skip: !hasValidParams || phase !== 'ready',
   });
 
-  const [favoritedIds, setFavoritedIds] = useState(new Set());
+  const [liked, setLiked] = useState(
+    () => new Map(ownDraft ? draft.attractions.map((a) => [a.xid, a]) : []),
+  );
+  const likedIds = useMemo(() => new Set(liked.keys()), [liked]);
   const toggleFavorite = (attraction) => {
-    setFavoritedIds((prev) => {
-      const next = new Set(prev);
-      next.has(attraction.xid) ? next.delete(attraction.xid) : next.add(attraction.xid);
+    setLiked((prev) => {
+      const next = new Map(prev);
+      next.has(attraction.xid) ? next.delete(attraction.xid) : next.set(attraction.xid, attraction);
       return next;
     });
   };
-
-  const favoritedAttractions = useMemo(
-    () => (attractionsState.data || []).filter((a) => favoritedIds.has(a.xid)),
-    [attractionsState.data, favoritedIds],
-  );
 
   const [saveError, setSaveError] = useState(null);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  const handleSaveTrip = async () => {
-    if (!user) {
-      const next = encodeURIComponent(location.pathname + location.search);
-      navigate(`/login?next=${next}`);
-      return;
-    }
+  const save = async (attractions) => {
     setSaveError(null);
     setNeedsVerification(false);
     setIsSaving(true);
     try {
-      const trip = await createTrip({
-        destination: { name, country, latitude: lat, longitude: lng },
-        startDate,
-        endDate,
-        notes: '',
-        savedAttractions: favoritedAttractions.map((a) => ({
-          xid: a.xid,
-          name: a.name,
-          kind: a.kind,
-          latitude: a.latitude,
-          longitude: a.longitude,
-        })),
-      });
+      const trip = await createTrip(tripPayload(query, attractions));
+      clearDraft();
       // The server let an unverified-looking user save: confirmed elsewhere, so drop the banner.
       if (!user.emailVerified) refreshUser();
       navigate(`/trips/${trip._id}`);
+      return true;
     } catch (err) {
+      const code = codeOf(err);
       setSaveError(errorMessage(err));
-      setNeedsVerification(err.response?.data?.error?.code === 'EMAIL_NOT_VERIFIED');
+      setNeedsVerification(code === 'EMAIL_NOT_VERIFIED');
+      if (code === 'EMAIL_NOT_VERIFIED') {
+        writeDraft({ query, attractions });
+        setKeepDraft(true);
+      }
+      if (code === 'PARTNER_NO_TRIPS') {
+        clearDraft();
+        setKeepDraft(false);
+      }
+      return false;
     } finally {
       setIsSaving(false);
     }
   };
+
+  // Once per page: StrictMode's second effect run must not save the draft again.
+  const draftHandled = useRef(false);
+  useEffect(() => {
+    if (authLoading || draftHandled.current) return;
+    draftHandled.current = true;
+    const action = draftAction({ draft, query, user });
+    if (action === 'none') return;
+    if (action === 'clear' || action === 'passed') {
+      clearDraft();
+      setDatesPassed(action === 'passed');
+      setPhase('ready');
+      return;
+    }
+    if (action === 'restore' || action === 'verify') {
+      setKeepDraft(true);
+      if (action === 'verify') {
+        setSaveError(MESSAGES.M9);
+        setNeedsVerification(true);
+      }
+      setPhase('ready');
+      return;
+    }
+    clearDraft();
+    setPhase('saving');
+    // Not 'ready' on success: navigate() is a transition, so the page would fetch before leaving.
+    save(draft.attractions).then((saved) => {
+      if (!saved) setPhase('ready');
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading]);
+
+  // Guests and unverified users keep their likes on the device until the trip is saved.
+  useEffect(() => {
+    if (keepDraft && !user?.emailVerified) writeDraft({ query, attractions: [...liked.values()] });
+  }, [keepDraft, liked, user, query]);
+
+  const handleSaveTrip = () => {
+    const attractions = [...liked.values()];
+    if (!user) {
+      writeDraft({ query, attractions });
+      setKeepDraft(true);
+      setShowLoginPrompt(true);
+      return;
+    }
+    save(attractions);
+  };
+
+  const next = encodeURIComponent(location.pathname + location.search);
 
   if (!hasValidParams) {
     return (
@@ -121,61 +191,81 @@ export default function SearchResultsPage() {
             <p className="text-sm text-navy-500">{fmtRange(startDate, endDate)}</p>
           </div>
           <div className="flex flex-col items-end gap-1">
-            <Button variant="primary" onClick={handleSaveTrip} disabled={isSaving}>
+            <Button
+              variant="primary"
+              onClick={handleSaveTrip}
+              disabled={isSaving || phase !== 'ready' || attractionsState.isLoading || datesPassed}
+            >
               <Heart
                 size={16}
                 className="mr-1 inline"
-                fill={favoritedIds.size ? 'currentColor' : 'none'}
+                fill={liked.size ? 'currentColor' : 'none'}
               />
-              {isSaving
-                ? 'Saving…'
-                : `Save trip${favoritedIds.size ? ` with ${favoritedIds.size}` : ''}`}
+              {isSaving ? 'Saving…' : `Save trip${liked.size ? ` with ${liked.size}` : ''}`}
             </Button>
+            {showLoginPrompt && !user && (
+              <p className="text-right text-sm text-navy-700">
+                {MESSAGES.LOGIN_TO_SAVE}{' '}
+                <Link to={`/login?next=${next}`} className={authLinkClass}>
+                  Log in
+                </Link>
+                {' · '}
+                <Link to={`/register?next=${next}`} className={authLinkClass}>
+                  Register
+                </Link>
+              </p>
+            )}
+            {datesPassed && <p className="text-xs text-red-700">{MESSAGES.DRAFT_DATES_PASSED}</p>}
             {saveError && <p className="text-xs text-red-700">{saveError}</p>}
             {needsVerification && <ResendVerification className="text-right" />}
           </div>
         </div>
       </div>
 
-      {/* Body */}
-      <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
-        {/* LEFT column — weather + attractions */}
-        <div className="order-2 space-y-6 lg:order-1">
-          {weatherState.error && <p className="text-red-700">{MESSAGES.M36}</p>}
-          {weatherState.isLoading && (
-            <div className="h-40 animate-pulse rounded-2xl bg-white p-6 shadow-card" />
-          )}
-          {weatherState.data && (
-            <>
-              <WeatherCard data={weatherState.data} />
-              <ForecastStrip daily={weatherState.data.daily} />
-              <WeatherAttribution />
-            </>
-          )}
+      {phase === 'saving' ? (
+        <p role="status" className="container py-16 text-center text-navy-700">
+          {MESSAGES.DRAFT_SAVING}
+        </p>
+      ) : (
+        <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
+          {/* LEFT column — weather + attractions */}
+          <div className="order-2 space-y-6 lg:order-1">
+            {weatherState.error && <p className="text-red-700">{MESSAGES.M36}</p>}
+            {weatherState.isLoading && (
+              <div className="h-40 animate-pulse rounded-2xl bg-white p-6 shadow-card" />
+            )}
+            {weatherState.data && (
+              <>
+                <WeatherCard data={weatherState.data} />
+                <ForecastStrip daily={weatherState.data.daily} />
+                <WeatherAttribution />
+              </>
+            )}
 
-          <div>
-            <h2 className="mb-3 font-serif text-2xl text-navy-900">Nearby attractions</h2>
-            <AttractionList
-              attractions={attractionsState.data}
-              favoritedIds={favoritedIds}
-              onToggleFavorite={toggleFavorite}
-              isLoading={attractionsState.isLoading}
-              error={attractionsState.error}
-            />
+            <div>
+              <h2 className="mb-3 font-serif text-2xl text-navy-900">Nearby attractions</h2>
+              <AttractionList
+                attractions={attractionsState.data}
+                favoritedIds={likedIds}
+                onToggleFavorite={toggleFavorite}
+                isLoading={attractionsState.isLoading || phase !== 'ready'}
+                error={attractionsState.error}
+              />
+            </div>
+          </div>
+
+          {/* RIGHT column — sticky map */}
+          <div className="order-1 lg:order-2">
+            <div className="h-[40vh] lg:sticky lg:top-44 lg:h-[calc(100vh-12rem)]">
+              <TripMap
+                center={[lat, lng]}
+                attractions={attractionsState.data}
+                favoritedIds={likedIds}
+              />
+            </div>
           </div>
         </div>
-
-        {/* RIGHT column — sticky map */}
-        <div className="order-1 lg:order-2">
-          <div className="h-[40vh] lg:sticky lg:top-44 lg:h-[calc(100vh-12rem)]">
-            <TripMap
-              center={[lat, lng]}
-              attractions={attractionsState.data}
-              favoritedIds={favoritedIds}
-            />
-          </div>
-        </div>
-      </div>
+      )}
     </>
   );
 }

@@ -28,6 +28,12 @@ export const MESSAGES = Object.freeze({
   M6: 'Free accounts can save 1 trip created with the AI assistant.',
   M7: "You've reached 100 saved trips. Delete a trip to save a new one.",
   M8: 'You have more trips than the Free plan allows. Upgrade to Wandr Plus, or delete trips to save a new one.',
+  LOGIN_TO_SAVE: 'Log in to save your trip',
+  DRAFT_BANNER: (destination) => `You have an unsaved trip to ${destination}.`,
+  DRAFT_CONTINUE: 'Continue',
+  DRAFT_DISCARD: 'Discard',
+  DRAFT_SAVING: 'Saving your trip…',
+  DRAFT_DATES_PASSED: 'The dates of this trip have passed. Search again with new dates.',
 
   // Email verification
   M9: 'Confirm your email to save trips',

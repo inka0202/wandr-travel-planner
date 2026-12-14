@@ -32,6 +32,7 @@ describe('messages match the architecture doc word for word', () => {
   it('every other text appears in the doc', () => {
     const named = Object.entries(M).filter(([key]) => !/^M\d+a?(_|$)/.test(key));
     const samples = {
+      DRAFT_BANNER: M.DRAFT_BANNER('[destination]'),
       CHAT_FORECAST_UPDATE: M.CHAT_FORECAST_UPDATE('rain', 'Sat 14 Dec'),
       CHAT_REMOVED: M.CHAT_REMOVED('[Name]'),
       CHAT_LEFT: M.CHAT_LEFT('[Name]'),
