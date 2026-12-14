@@ -1,6 +1,6 @@
 # Account settings
 
-**Status:** in progress
+**Status:** done
 **Priority:** high
 **Risk level:** full
 **Uses shared modules:** tripService (owned-trip deletion), can() (indirectly, through the trip

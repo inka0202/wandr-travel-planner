@@ -23,20 +23,14 @@ const UI_LIMITS = Object.freeze({
 });
 
 export const register = asyncHandler(async (req, res) => {
-  const { email, password, displayName, termsAccepted } = req.body;
+  const { email, password, displayName } = req.body;
 
   // Pre-check before expensive bcrypt hash; also gives a specific EMAIL_EXISTS code
   const exists = await User.findOne({ email });
   if (exists) throw new ApiError(409, 'Email already in use', 'EMAIL_EXISTS');
 
   const passwordHash = await hashPassword(password);
-  // TODO(contract): always now once termsAccepted is required again.
-  const user = await User.create({
-    email,
-    passwordHash,
-    displayName,
-    termsAcceptedAt: termsAccepted === true ? new Date() : null,
-  });
+  const user = await User.create({ email, passwordHash, displayName, termsAcceptedAt: new Date() });
 
   // Registration never fails because of email: the banner offers Resend.
   let sendResult;
