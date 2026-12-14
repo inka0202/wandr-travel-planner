@@ -16,6 +16,8 @@ const put = (key, fields, ttlMs) =>
     { upsert: true },
   );
 
-export const set = (key, value, ttlMs) => put(key, { value, notFound: false }, ttlMs);
+// Stored as the client receives it: MongoDB would turn undefined fields into null.
+export const set = (key, value, ttlMs) =>
+  put(key, { value: JSON.parse(JSON.stringify(value)), notFound: false }, ttlMs);
 
 export const setNotFound = (key, ttlMs) => put(key, { value: null, notFound: true }, ttlMs);

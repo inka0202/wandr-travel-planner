@@ -472,5 +472,6 @@ on 8 Dec (`docs/requirements.md` D3).
   Exception: check engines "<23" against Render's Node version and change it only if it blocks the build.
 - Geocoding cache: an optional field Open-Meteo leaves out (`country`, `countryCode`, `admin1`)
   comes back as `null` from the cache, while a fresh answer leaves it out. Harmless for the client
-  today (it checks truthiness). Found by `api.searchLimits.test.js` (skipped, `TODO(bug)`). Fix:
-  drop undefined fields in `openMeteoService` before the value is cached.
+  today (it checks truthiness). Found by `api.searchLimits.test.js`. _Fixed by
+  `feature/search-limits`: `cacheStore.set` stores the value as JSON (what the client receives),
+  for every provider._

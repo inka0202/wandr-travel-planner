@@ -235,6 +235,7 @@ the user runs `npm run indexes` → dry run → `--apply`). No data migration: o
   script), refund on `OPENTRIPMAP_BUDGET_EXHAUSTED`, `placeId` on geocoding results, `usage` in
   `/me` and the response, `placeId` / `timezone` on new trips. Tests: `api.searchLimits.test.js`,
   `allowPast` under every `TZ`. A test found that the geocoding cache stores missing optional
-  fields as `null` (older than this branch): skipped with `TODO(bug)`, listed in audit §8 Group 5.
+  fields as `null` (older than this branch); fixed here: `cacheStore.set`
+  stores the value as JSON, for every provider (audit §8 Group 5 marked).
   **Left:** PR 2 (client) after the server is live on Render; decision 0004 → implemented then.
 

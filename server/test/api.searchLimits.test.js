@@ -349,8 +349,7 @@ describe('geocoding', () => {
     assert.equal('placeId' in cached.body.results[0], false);
   });
 
-  // TODO(bug): the cache stores missing optional fields (country, admin1…) as null.
-  it.skip('a cached result is the same as the fresh one', async () => {
+  it('a cached result is the same as the fresh one, without null fields', async () => {
     mock.method(globalThis, 'fetch', async () =>
       json({ results: [{ name: 'Nowhere', latitude: 1, longitude: 2, timezone: 'UTC' }] }),
     );
@@ -358,5 +357,14 @@ describe('geocoding', () => {
     const first = await api.get('/api/geocode?q=Nowhere');
     const cached = await api.get('/api/geocode?q=nowhere');
     assert.deepEqual(cached.body, first.body);
+    assert.equal('country' in cached.body.results[0], false);
+  });
+
+  it('cached attractions are the same as fresh ones, without null fields', async () => {
+    stubOtm();
+    const first = await ctx.api(nextIp()).get(search());
+    const cached = await ctx.api(nextIp()).get(search());
+    assert.deepEqual(cached.body, first.body);
+    assert.equal('rate' in cached.body.attractions[0], false);
   });
 });
