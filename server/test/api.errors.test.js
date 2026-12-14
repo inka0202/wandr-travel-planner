@@ -3,6 +3,7 @@ import { describe, it, after, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import Trip from '../src/models/Trip.js';
 import { startTestApp, assertNoRealFetch, ipFactory } from './helpers/testApp.js';
+import { registerUser } from './helpers/users.js';
 
 const ctx = await startTestApp({ nodeEnv: 'production' });
 const nextIp = ipFactory(4);
@@ -29,9 +30,7 @@ describe('5xx in production', () => {
   it('an unexpected database error returns the generic message, no stack', async (t) => {
     t.mock.method(console, 'error', () => {}); // the handler logs 5xx; keep test output clean
     const api = ctx.api(nextIp());
-    const reg = await api
-      .post('/api/auth/register')
-      .send({ email: 'errors@example.com', password: 'correct-horse-battery' });
+    const reg = await registerUser(api, { email: 'errors@example.com' });
     assert.equal(reg.status, 201);
 
     mock.method(Trip, 'find', () => {

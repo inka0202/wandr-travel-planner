@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import User from '../src/models/User.js';
 import { PLANS } from '../src/config/plans.js';
 import { startTestApp, assertNoRealFetch, ipFactory } from './helpers/testApp.js';
+import { registerUser, PASSWORD } from './helpers/users.js';
 
 const ctx = await startTestApp();
 const nextIp = ipFactory(8);
@@ -10,7 +11,6 @@ const nextIp = ipFactory(8);
 after(() => ctx.stop());
 afterEach(() => assertNoRealFetch());
 
-const PASSWORD = 'correct-horse-battery';
 const USER_KEYS = [
   '_id',
   'accountType',
@@ -22,12 +22,9 @@ const USER_KEYS = [
 ];
 let emailNo = 0;
 
-const register = async () => {
+const register = async ({ verified = true } = {}) => {
   const email = `me${++emailNo}@example.com`;
-  const res = await ctx
-    .api(nextIp())
-    .post('/api/auth/register')
-    .send({ email, password: PASSWORD });
+  const res = await registerUser(ctx.api(nextIp()), { email, verified });
   assert.equal(res.status, 201);
   return { email, token: res.body.token, id: res.body.user._id, body: res.body };
 };
@@ -58,12 +55,20 @@ describe('user object in auth responses', () => {
 });
 
 describe('GET /api/auth/me', () => {
-  it('a new user is Free, verified for now, and still needs to accept the terms', async () => {
+  it('a new user is unverified and has accepted the terms', async () => {
+    const { token } = await register({ verified: false });
+    const body = await me(token);
+    assert.equal(body.user.emailVerified, false);
+    assert.equal(body.user.needsTerms, false);
+    assert.equal(body.plan.key, 'unverified');
+    assert.deepEqual(body.plan.limits, PLANS.unverified);
+  });
+
+  it('a verified user is Free', async () => {
     const { token } = await register();
     const body = await me(token);
     assert.deepEqual(Object.keys(body).sort(), ['billing', 'plan', 'trips', 'user']);
     assert.equal(body.user.emailVerified, true);
-    assert.equal(body.user.needsTerms, true);
     assert.equal(body.user.accountType, 'user');
     assert.equal(body.user.isAdmin, false);
     assert.equal(body.plan.key, 'free');
@@ -79,8 +84,10 @@ describe('GET /api/auth/me', () => {
     });
   });
 
-  it('needsTerms turns false once the terms are accepted', async () => {
+  it('needsTerms is true until an account without the terms accepts them', async () => {
     const { token, id } = await register();
+    await setUser(id, { termsAcceptedAt: null });
+    assert.equal((await me(token)).user.needsTerms, true);
     await setUser(id, { termsAcceptedAt: new Date() });
     assert.equal((await me(token)).user.needsTerms, false);
   });

@@ -5,6 +5,7 @@ import User from '../src/models/User.js';
 import Trip from '../src/models/Trip.js';
 import { migrateModel } from '../scripts/migrate-2026-12-model.js';
 import { startTestApp, assertNoRealFetch, ipFactory } from './helpers/testApp.js';
+import { registerUser } from './helpers/users.js';
 
 const ctx = await startTestApp();
 const nextIp = ipFactory(7);
@@ -13,13 +14,12 @@ after(() => ctx.stop());
 afterEach(() => assertNoRealFetch());
 
 let emailNo = 0;
-const PASSWORD = 'correct-horse-battery';
 
-const register = async () => {
-  const res = await ctx
-    .api(nextIp())
-    .post('/api/auth/register')
-    .send({ email: `model${++emailNo}@example.com`, password: PASSWORD });
+const register = async ({ verified = true } = {}) => {
+  const res = await registerUser(ctx.api(nextIp()), {
+    email: `model${++emailNo}@example.com`,
+    verified,
+  });
   assert.equal(res.status, 201);
   return { token: res.body.token, id: res.body.user._id };
 };
@@ -40,13 +40,13 @@ const tripBody = {
 const ownedTrips = async (id) => (await User.findById(id).lean()).ownedTrips;
 
 describe('User fields', () => {
-  it('registration marks the email as verified for now, and hides stripe and tokenVersion', async () => {
-    const { id } = await register();
+  it('registration leaves the email unverified, records the terms, hides stripe and tokenVersion', async () => {
+    const { id } = await register({ verified: false });
     const user = await User.findById(id);
-    assert.ok(user.emailVerifiedAt instanceof Date);
+    assert.equal(user.emailVerifiedAt, null);
+    assert.ok(user.termsAcceptedAt instanceof Date);
     assert.equal(user.accountType, 'user');
     assert.equal(user.isAdmin, false);
-    assert.equal(user.termsAcceptedAt, null);
     assert.deepEqual(user.toObject().ownedTrips, { manual: 0, ai: 0 });
 
     user.stripe = { customerId: 'cus_1', status: 'active' };

@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import User from '../src/models/User.js';
 import { startTestApp, assertNoRealFetch, ipFactory } from './helpers/testApp.js';
+import { registerUser } from './helpers/users.js';
 
 const ctx = await startTestApp();
 const nextIp = ipFactory(6);
@@ -115,10 +116,7 @@ describe('authenticate(token)', () => {
 
 describe('verifyJWT through the API', () => {
   it('401 INVALID_TOKEN for a revoked token, USER_NOT_FOUND while deleting', async () => {
-    const reg = await ctx
-      .api(nextIp())
-      .post('/api/auth/register')
-      .send({ email: `api${++emailNo}@example.com`, password: 'correct-horse-battery' });
+    const reg = await registerUser(ctx.api(nextIp()), { email: `api${++emailNo}@example.com` });
     assert.equal(reg.status, 201);
     assert.ok(!('tokenVersion' in reg.body.user));
     const id = new mongoose.Types.ObjectId(reg.body.user._id);

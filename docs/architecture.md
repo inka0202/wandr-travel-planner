@@ -807,6 +807,8 @@ Today's `MemoryStore` resets on every Render restart (audit §5). `middleware/ra
 | `register`           | IP        | 5 / h                                  | both register routes                      |
 | `resendVerification` | user + IP | 3 / h per user, 10 / h per IP          | resend verification                       |
 | `forgotPassword`     | IP        | 5 / h                                  | forgot password                           |
+| `forgotPasswordAccount` | user   | 3 / h, silent: the normal answer, no email | forgot password                       |
+| `authToken`          | IP        | 20 / 15 min                            | verify email, reset password              |
 | `geocode`            | IP        | 30 / 15 min                            | `/geocode`                                |
 | `search`             | IP        | 30 / 15 min (M3)                       | `/attractions`                            |
 | `trips`              | IP        | 200 / 15 min (today 100)               | `/trips`, `/folders`, `/ratings` writes, `/account` |
@@ -918,7 +920,7 @@ emailService.hasRoom(priority); // forgot password checks it before any lookup
 
 | Template            | Priority | Caller           | When the budget is used up                                                                                       |
 | ------------------- | -------- | ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `verifyEmail`       | 1        | Register, resend | Account still created; register returns `emailSent: false`, resend 503 `EMAIL_BUDGET_EXHAUSTED` → M41           |
+| `verifyEmail`       | 1        | Register, resend | Account still created; register returns `emailSent: false` with `emailError` (the resend code), resend 503 `EMAIL_BUDGET_EXHAUSTED` → M41 |
 | `resetPassword`     | 1        | Forgot password  | `hasRoom(1)` checked **before** the lookup: false → M41 for everyone (NFR-S6); else the same 200 for every address, send not awaited |
 | `tripShared`        | 2        | Invite (UC-2 9)  | Skipped; the "New" badge remains (UC-2 E5)                                                                       |
 | `placementReminder` | 2        | Maintenance job  | `reminderSentAt` stays null; retried each run until the placement ends (C23)                                     |
@@ -929,9 +931,9 @@ No other emails (part 1 §5). The share email says "[Owner name] shared …"; an
 ### 16.3 Verification and reset tokens (NFR-S2)
 
 - 32 random bytes, base64url; only the SHA-256 hash is stored (TTL 24 h verify, 30 min reset). Resending deletes older tokens of the same purpose.
-- **Opening a link never uses the token.** Links are `${APP_URL}/verify-email#token=…` and `/reset-password#token=…`: the fragment isn't sent to Vercel or any referrer. The page has a button that POSTs the token; it's consumed with `findOneAndDelete({ tokenHash, purpose, expiresAt: { $gt: now } })`, single-use even under parallel requests.
+- **Opening a link never uses the token.** Links are `${CLIENT_ORIGIN}/verify-email#token=…` and `/reset-password#token=…`: the fragment isn't sent to Vercel or any referrer. The page has a button that POSTs the token; it's consumed with `findOneAndDelete({ tokenHash, purpose, expiresAt: { $gt: now } })`, single-use even under parallel requests.
 - Reset saves the new hash, increments `tokenVersion` (logs out every session) and deletes other reset tokens. Changing the password also increments it.
-- Login for unknown emails gets a dummy bcrypt compare (audit §8 Group 5, with password reset).
+- Login for unknown emails and for accounts being deleted gets a dummy bcrypt compare (`utils/password.js#checkPassword`), so both answer like a wrong password (audit §8 Group 5).
 
 ---
 
@@ -939,7 +941,7 @@ No other emails (part 1 §5). The share email says "[Owner name] shared …"; an
 
 ### 17.1 Wandr Plus
 
-1. **`POST /billing/checkout { interval: 'month' | 'year' }`** (verified user, not already Plus → else 409 `ALREADY_PLUS`, so nobody pays twice). Create the customer if missing (`metadata.userId`), then a Checkout Session (`mode: 'subscription'`, price from env, `client_reference_id`, `success_url: ${APP_URL}/billing/success?session_id={CHECKOUT_SESSION_ID}`), return `{ url }`. Stripe down → 503 `PAYMENTS_UNAVAILABLE` (M42).
+1. **`POST /billing/checkout { interval: 'month' | 'year' }`** (verified user, not already Plus → else 409 `ALREADY_PLUS`, so nobody pays twice). Create the customer if missing (`metadata.userId`), then a Checkout Session (`mode: 'subscription'`, price from env, `client_reference_id`, `success_url: ${CLIENT_ORIGIN}/billing/success?session_id={CHECKOUT_SESSION_ID}`), return `{ url }`. Stripe down → 503 `PAYMENTS_UNAVAILABLE` (M42).
 2. **The success page calls `POST /billing/sync { sessionId }`.** The server retrieves the session, checks `session.customer` is the user's own, calls `syncCustomer()` and returns the plan. Until it's Plus, the page shows M31 and retries every 2 s for up to 30 s.
 3. **Billing page** (agreed 2026-12-02): "Plus until [date]" and M28/M29 from `/me`, plus `POST /billing/portal`, which returns a Stripe Customer Portal URL for card changes, invoices and cancel-at-period-end.
 
@@ -1117,15 +1119,15 @@ The format exists today (Group 1); this makes it the rule.
 
 **Codes** (status → message):
 
-- **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `NAME_REQUIRED` → the name prompt (part 1 §6.7).
+- **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `NAME_REQUIRED` → the name prompt (part 1 §6.7); `TOKEN_INVALID` (verify or reset link expired, used or unknown); `WRONG_PASSWORD` (current password wrong on change password or account deletion, counted by the `login` limiter, never 401).
 - **401:** `NO_TOKEN`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `USER_NOT_FOUND` → the client logs out.
 - **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12 or an upgrade prompt); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED` (M43; the UI hides these actions).
 - **404:** `TRIP_NOT_FOUND` (M20 opening, M21 while editing); `INVITEE_NOT_FOUND` (M13); `GEOCODE_NO_RESULTS` (M38).
-- **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`).
+- **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `ALREADY_VERIFIED`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`).
 - **429:** `RATE_LIMITED` (M3 on search, generic elsewhere); `DAILY_SEARCH_LIMIT` (M1, + M2 for unverified); `AI_DAILY_LIMIT` (M32a/M32b).
 - **502/504:** `ATTRACTIONS_UPSTREAM`, `GEOCODE_UPSTREAM`, `UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE` → M35 on attractions, M37 on geocoding.
-- **503:** `AI_BUDGET_EXHAUSTED` (M34), `AI_UNAVAILABLE` (M34a), `OPENTRIPMAP_BUDGET_EXHAUSTED` (M35a), `GEOCODE_BUDGET_EXHAUSTED` (M37a), `EMAIL_BUDGET_EXHAUSTED` (M41), `PAYMENTS_UNAVAILABLE` (M42).
-- **500:** `INTERNAL` → M43.
+- **503:** `AI_BUDGET_EXHAUSTED` (M34), `AI_UNAVAILABLE` (M34a), `OPENTRIPMAP_BUDGET_EXHAUSTED` (M35a), `GEOCODE_BUDGET_EXHAUSTED` (M37a), `EMAIL_BUDGET_EXHAUSTED` (M41), `EMAIL_UNAVAILABLE` (Brevo refused), `PAYMENTS_UNAVAILABLE` (M42).
+- **500:** `INTERNAL` → M43; `ACCOUNT_DELETION_INCOMPLETE` (account deletion stopped after `deletingAt` was set: the user stays locked out, the rest is finished by hand with `scripts/finish-deletions.js`) → the account settings spec's "closed, but not fully removed" text.
 
 A client test checks that every code the server can raise has a text in `messages.js`.
 
@@ -1140,8 +1142,8 @@ A client test checks that every code the server can raise has a text in `message
 | Variable                                         | Check    | Notes                                                                                     |
 | ------------------------------------------------ | -------- | ----------------------------------------------------------------------------------------- |
 | `NODE_ENV`, `PORT`, `JWT_EXPIRES_IN`             | optional | Unchanged                                                                                 |
-| `MONGODB_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`     | required | Unchanged; a separate database name in development                          |
-| `APP_URL`                                        | required | The client origin users see (email links, Stripe redirects); one of `CLIENT_ORIGIN`       |
+| `MONGODB_URI`, `JWT_SECRET`                      | required | Unchanged; a separate database name in development                          |
+| `CLIENT_ORIGIN`                                  | required | The one client address: CORS, and every link sent to users (email links, Stripe redirects) |
 | `SEARCH_IP_HASH_KEY`                             | required | ≥ 32 chars (D6); also keys the rate-limit IP hashes. Changing it resets that day's guest counts and open windows |
 | `OPENTRIPMAP_API_KEY`                            | lazy     | Unchanged                                                                                 |
 | `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME` | lazy     | Verified Brevo sender; name defaults to `Wandr`. No key → `NOT_CONFIGURED`                |
@@ -1149,7 +1151,7 @@ A client test checks that every code the server can raise has a text in `message
 | `STRIPE_WEBHOOK_SECRET`                          | lazy     | CLI secret in development, Dashboard endpoint secret on Render                            |
 | `STRIPE_PRICE_PLUS_MONTHLY`, `STRIPE_PRICE_PLUS_YEARLY`, `STRIPE_PRICE_PLACEMENT` | lazy | Test-mode price IDs                                          |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`                 | lazy     | The exact Gemini 3.5 Flash Lite model ID (C21)                                            |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | lazy | `VAPID_SUBJECT` = `APP_URL` (no published contact email, D5)                          |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | lazy | `VAPID_SUBJECT` = `CLIENT_ORIGIN` (no published contact email, D5)                          |
 | `JOBS_TOKEN`                                     | lazy     | ≥ 32 chars; unset → job routes 404                                                        |
 
 **Client** (Vercel): only `VITE_API_BASE_URL`, unchanged. The Socket.IO origin derives from it; the VAPID public key comes from `GET /api/push/key`; Stripe URLs come from the server.

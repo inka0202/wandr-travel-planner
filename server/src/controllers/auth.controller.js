@@ -1,12 +1,16 @@
-import bcrypt from 'bcryptjs';
+import { validationResult } from 'express-validator';
 import User from '../models/User.js';
 import { generateToken } from '../utils/generateToken.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { planKeyOf } from '../utils/plan.js';
+import { publicUser } from '../utils/publicUser.js';
 import { PLANS, LIMITS } from '../config/plans.js';
-
-const SALT_ROUNDS = 12;
+import { consume, revokeAll } from '../utils/authTokens.js';
+import { hashPassword, checkPassword } from '../utils/password.js';
+import { sendVerificationEmail, emailErrorCode } from '../services/verificationService.js';
+import { hasRoom } from '../services/emailService.js';
+import { startReset } from '../services/passwordResetService.js';
 
 const UI_LIMITS = Object.freeze({
   chatMessageMaxChars: LIMITS.chatMessageMaxChars,
@@ -18,30 +22,38 @@ const UI_LIMITS = Object.freeze({
   attractionsPerTrip: LIMITS.attractionsPerTrip,
 });
 
-// The only user fields sent to the client.
-const publicUser = (user) => ({
-  _id: user._id,
-  email: user.email,
-  displayName: user.displayName ?? null,
-  accountType: user.accountType,
-  emailVerified: Boolean(user.emailVerifiedAt),
-  isAdmin: user.isAdmin,
-  needsTerms: !user.termsAcceptedAt,
-});
-
 export const register = asyncHandler(async (req, res) => {
-  const { email, password, displayName } = req.body;
+  const { email, password, displayName, termsAccepted } = req.body;
 
   // Pre-check before expensive bcrypt hash; also gives a specific EMAIL_EXISTS code
   const exists = await User.findOne({ email });
   if (exists) throw new ApiError(409, 'Email already in use', 'EMAIL_EXISTS');
 
-  const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-  // TODO(verification): drop emailVerifiedAt here once email verification exists.
-  const user = await User.create({ email, passwordHash, displayName, emailVerifiedAt: new Date() });
+  const passwordHash = await hashPassword(password);
+  // TODO(contract): always now once termsAccepted is required again.
+  const user = await User.create({
+    email,
+    passwordHash,
+    displayName,
+    termsAcceptedAt: termsAccepted === true ? new Date() : null,
+  });
+
+  // Registration never fails because of email: the banner offers Resend.
+  let sendResult;
+  try {
+    sendResult = await sendVerificationEmail(user);
+  } catch {
+    console.error('[auth]', JSON.stringify({ step: 'registerVerificationEmail' }));
+    sendResult = { sent: false, reason: 'PROVIDER' };
+  }
 
   const token = generateToken(user);
-  res.status(201).json({ user: publicUser(user), token });
+  res.status(201).json({
+    user: publicUser(user),
+    token,
+    emailSent: sendResult.sent,
+    ...(!sendResult.sent && { emailError: emailErrorCode(sendResult.reason) }),
+  });
 });
 
 export const login = asyncHandler(async (req, res) => {
@@ -49,11 +61,9 @@ export const login = asyncHandler(async (req, res) => {
 
   // +passwordHash because the schema has select: false on it
   const user = await User.findOne({ email }).select('+passwordHash');
-  if (!user) {
-    throw new ApiError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
-  }
-
-  const matches = await bcrypt.compare(password, user.passwordHash);
+  // Unknown or being deleted: the dummy compare keeps the answer and its timing the same.
+  const active = user && !user.deletingAt;
+  const matches = await checkPassword(password, active ? user.passwordHash : null);
   if (!matches) {
     throw new ApiError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
   }
@@ -83,8 +93,66 @@ export const me = asyncHandler(async (req, res) => {
   });
 });
 
+const tokenInvalid = () => new ApiError(400, 'Token invalid or expired', 'TOKEN_INVALID');
+
+// Confirms the account the link belongs to, never the session's; logs nobody in.
+export const verifyEmail = asyncHandler(async (req, res) => {
+  const record = await consume(req.body?.token, 'verify');
+  if (!record) throw tokenInvalid();
+
+  const { matchedCount } = await User.updateOne(
+    { _id: record.user, deletingAt: null, emailVerifiedAt: null },
+    { $set: { emailVerifiedAt: new Date() } },
+  );
+  if (!matchedCount && !(await User.exists({ _id: record.user, deletingAt: null }))) {
+    throw tokenInvalid();
+  }
+  res.json({});
+});
+
+export const resendVerification = asyncHandler(async (req, res) => {
+  if (req.user.emailVerifiedAt) {
+    throw new ApiError(409, 'Email already verified', 'ALREADY_VERIFIED');
+  }
+  const result = await sendVerificationEmail(req.user);
+  if (!result.sent) {
+    throw new ApiError(503, 'Verification email not sent', emailErrorCode(result.reason));
+  }
+  res.json({});
+});
+
 export const logout = asyncHandler(async (req, res) => {
   // localStorage auth: logout is client-side (clear token). Server returns 200
   // so the client has a consistent flow and a hook for a future blacklist.
   res.json({ message: 'Logged out' });
+});
+
+// The same answer, in the same time, for every address (NFR-S6). The lookup and the email
+// happen after the response is sent.
+export const forgotPassword = asyncHandler(async (req, res) => {
+  // Checked before any lookup, so a used-up budget answers everyone the same (M41).
+  if (!(await hasRoom(1))) {
+    throw new ApiError(503, 'Email budget used up', 'EMAIL_BUDGET_EXHAUSTED');
+  }
+  const { email } = req.body ?? {};
+  const valid = validationResult(req).isEmpty() && typeof email === 'string';
+  res.json({});
+  startReset(valid ? email : null);
+});
+
+// Logs out every session, this device included (tokenVersion + 1). Doesn't confirm the email.
+export const resetPassword = asyncHandler(async (req, res) => {
+  const record = await consume(req.body?.token, 'reset');
+  if (!record) throw tokenInvalid();
+
+  const passwordHash = await hashPassword(req.body.password);
+  const { matchedCount } = await User.updateOne(
+    { _id: record.user, deletingAt: null },
+    { $set: { passwordHash }, $inc: { tokenVersion: 1 } },
+  );
+  if (!matchedCount) throw tokenInvalid();
+
+  // Other reset links die with the old password; verification links stay valid.
+  await revokeAll(record.user, 'reset');
+  res.json({});
 });

@@ -4,6 +4,7 @@ import Trip from '../src/models/Trip.js';
 import User from '../src/models/User.js';
 import { BURST } from '../src/config/plans.js';
 import { startTestApp, assertNoRealFetch, ipFactory } from './helpers/testApp.js';
+import { registerUser } from './helpers/users.js';
 
 const ctx = await startTestApp();
 const nextIp = ipFactory(10);
@@ -13,10 +14,7 @@ afterEach(() => assertNoRealFetch());
 
 let userNo = 0;
 const newUser = async (fields = {}) => {
-  const res = await ctx
-    .api(nextIp())
-    .post('/api/auth/register')
-    .send({ email: `public${++userNo}@example.com`, password: 'correct-horse-battery' });
+  const res = await registerUser(ctx.api(nextIp()), { email: `public${++userNo}@example.com` });
   assert.equal(res.status, 201);
   if (Object.keys(fields).length) {
     await User.updateOne({ _id: res.body.user._id }, { $set: fields });

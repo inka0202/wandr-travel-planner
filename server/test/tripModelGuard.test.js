@@ -7,7 +7,13 @@ import { fileURLToPath } from 'node:url';
 const src = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
 // Only these may import the Trip model, so every trip lookup goes through access/.
-const ALLOWED = ['access/', 'services/tripService.js', 'models/Trip.js'];
+// accountService only removes a deleted user from trips' members (architecture §13.3).
+const ALLOWED = [
+  'access/',
+  'services/tripService.js',
+  'services/accountService.js',
+  'models/Trip.js',
+];
 
 const sourceFiles = (dir) =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -17,7 +23,7 @@ const sourceFiles = (dir) =>
   });
 
 describe('Trip model guard', () => {
-  it('only access/ and tripService import or query the Trip model', () => {
+  it('only access/, tripService and accountService import or query the Trip model', () => {
     const offenders = [];
     for (const file of sourceFiles(src)) {
       const rel = path.relative(src, file).split(path.sep).join('/');
