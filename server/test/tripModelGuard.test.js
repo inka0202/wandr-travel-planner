@@ -11,6 +11,7 @@ const src = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src')
 const ALLOWED = [
   'access/',
   'services/tripService.js',
+  'services/sharingService.js',
   'services/accountService.js',
   'models/Trip.js',
 ];
@@ -23,7 +24,7 @@ const sourceFiles = (dir) =>
   });
 
 describe('Trip model guard', () => {
-  it('only access/, tripService and accountService import or query the Trip model', () => {
+  it('only access/, tripService, sharingService and accountService import or query the Trip model', () => {
     const offenders = [];
     for (const file of sourceFiles(src)) {
       const rel = path.relative(src, file).split(path.sep).join('/');

@@ -14,6 +14,7 @@ import { startReset } from '../services/passwordResetService.js';
 import { searchesToday } from '../services/searchCounter.js';
 import { dayKey, nextMidnight, WARSAW } from '../utils/days.js';
 import { intervalOf } from '../services/billingService.js';
+import { countSharedOwned } from '../services/tripService.js';
 
 const UI_LIMITS = Object.freeze({
   chatMessageMaxChars: LIMITS.chatMessageMaxChars,
@@ -84,7 +85,12 @@ export const me = asyncHandler(async (req, res) => {
     user: publicUser(user),
     plan: { key, limits: PLANS[key], fixed: UI_LIMITS },
     usage: { searchesToday: await searchesToday(user), resetsAt: nextMidnight(WARSAW) },
-    trips: { manual, ai, overFreeLimit: key === 'free' && (manual > free.manual || ai > free.ai) },
+    trips: {
+      manual,
+      ai,
+      overFreeLimit: key === 'free' && (manual > free.manual || ai > free.ai),
+      sharedOwned: await countSharedOwned(user._id),
+    },
     billing: {
       status: stripe.status ?? null,
       currentPeriodEnd: stripe.currentPeriodEnd ?? null,

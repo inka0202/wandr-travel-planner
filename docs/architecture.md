@@ -513,6 +513,33 @@ Agreed 2026-12-15 (Wandr Plus spec §5). [n] comes from PLANS through the server
 | —   | Billing page, back from the Customer Portal                          | Updating…                                                                                       | **New** |
 | —   | Account page, plan section                                           | **Plan** · Free · Wandr Plus                                                                    | **New** |
 
+### 6.14 Trip sharing
+
+Agreed 2026-12-15 (trip sharing spec §5). [email] is the account's own stored address; [owner name] falls back to "A Wandr user" (§6.7). Titles and buttons are in **bold** in the "When" column.
+
+| ID   | When                                                                                          | Message                                                                                         | Source  |
+| ---- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------- |
+| M56  | Person added, email sent (toast)                                                              | Added. They'll find the trip in their My Trips.                                                 | **New** |
+| M56a | Person added, email not sent (toast)                                                          | Added. We couldn't email them, but the trip is in their My Trips.                               | **New** |
+| M57  | Invalid email in the invite form                                                              | Enter a valid email address                                                                     | **New** |
+| M58  | Remove confirmation: **Remove this person?** — **Remove** / **Cancel**                        | They'll lose access to the trip and its chat.                                                   | **New** |
+| M59  | Revoke confirmation: **Revoke this link?** — **Revoke link** / **Cancel**                     | Anyone with it will lose access. A new link will have a different address.                      | **New** |
+| M60  | Public link revoked, unknown or deleted (one page for every reason)                           | This link doesn't work anymore. Ask the person who shared it for a new one.                     | **New** |
+| M61  | A member presses "Save a copy" on the link page — **Go to my trips**                          | You're already in this trip, so you don't need a copy.                                          | **New** |
+| —    | Under M20, logged in — **Go to my trips**                                                     | You're logged in as [email].                                                                    | **New** |
+| —    | Sharing panel title; count; owner row                                                         | **Share trip** · [n] of 8 people · [Owner name] (you) · Owner                                   | **New** |
+| —    | Sharing panel, no collaborators                                                               | Add people to plan this trip together.                                                          | **New** |
+| —    | Invite form (label, placeholder, roles, button with Adding… while waiting)                    | Email · name@example.com · **Editor** · **Viewer** · **Add**                                    | **New** |
+| —    | Invite form, role hint                                                                        | Editors can change the trip. Viewers can only look and chat.                                    | **New** |
+| —    | Public link hint                                                                              | Anyone with the link can see the title, dates, attractions and forecast. They can't see notes, people or the chat. | **New** |
+| —    | Public link buttons                                                                           | **Create link** · **Copy link** · **Revoke link**                                               | **New** |
+| —    | Clipboard failed                                                                              | Couldn't copy. Select the link and copy it.                                                     | **New** |
+| —    | Toasts                                                                                        | Role updated · Link copied · You left the trip. · Copy saved to My Trips — **Open**              | **New** |
+| —    | Trip page and My Trips card, shared trip                                                      | Shared by [owner name] · Editor · Viewer · **Leave trip**                                       | **New** |
+| —    | Link page label; guest prompt (**Log in** / **Register**); guest footer (**Register**)        | Shared trip · Log in to save a copy · Plan your own trips with Wandr.                           | **New** |
+| —    | Sharing email subject                                                                         | [Owner name] shared "[Trip title]" with you                                                     | UC-2 step 9 |
+| —    | Sharing email body — **Open trip**                                                            | [Owner name] added you to "[Trip title]" on Wandr as an editor. (or "as a viewer.") · [start date] – [end date] · You can leave this trip at any time from the trip page. | **New** |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)
@@ -601,7 +628,7 @@ Prerequisites (built before everything else):
 - **Auth:** `POST /auth/register` (changed: needs `termsAccepted`, sends verification), `POST /auth/register-partner`, `POST /auth/login`, `GET /auth/me` (changed, §10.3), `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`.
 - **Account:** `PATCH /account { displayName?, termsAccepted? }`, `POST /account/password`, `DELETE /account` (§9.5).
 - **Search:** `GET /geocode?q` (quotaService, returns `placeId`), `GET /attractions?lat&lng&start&end&place&radius` (optionalAuth, counting, ratings, placements; dates follow the trip rules with a past start allowed; a logged-in user's response adds `usage: { searchesToday }`).
-- **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete }` from `can()`); members: `POST /trips/:id/members`, `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link`; `GET /trips/:id/messages`, `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
+- **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`, `isNew`, `memberCount` and, when shared with them, `ownerName`; no member list or link), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete, canShare, shareDeniedCode, canLeave }` from `can()` and clears the caller's `seenAt`; the trip carries `members: [{ userId, name, role, addedAt, email? }]` and `ownerName`, with emails and `link` only for the owner, never the raw `members`, `formerMembers` or `shareLink`); members: `POST /trips/:id/members { email, role }` (→ `{ member, emailSent }`), `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link` (POST returns the existing link if there is one); `GET /trips/:id/messages`, `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
 - **Public:** `GET /public/trips/:token`, `POST /public/trips/:token/copy` (login required).
 - **Folders:** `GET/POST /folders`, `PATCH/DELETE /folders/:id`. **Ratings:** `GET /ratings?xid`, `POST /ratings` (create or update own), `DELETE /ratings/:xid`.
 - **Billing:** `POST /billing/checkout`, `/sync`, `/portal` (`trips` limiter → `verifyJWT` → `billing` limiter per user), `/webhook` (in `app.js`). `GET /plans` (public, `public` limiter): `{ free, plus, prices: { month, year } | null, testMode }` from PLANS and the cached Stripe prices, for `/plus` and the plan picker.
@@ -832,7 +859,7 @@ Prices live in Stripe; price IDs come from env (§22).
   "user": { "_id": "…", "email": "…", "displayName": null, "accountType": "user", "emailVerified": true, "isAdmin": false, "needsTerms": false },
   "plan": { "key": "free", "limits": { "…": "PLANS.free" }, "fixed": { "…": "the LIMITS the UI needs" } },
   "usage": { "searchesToday": 12, "aiMessagesToday": 1, "resetsAt": "2026-12-02T23:00:00.000Z" },
-  "trips": { "manual": 1, "ai": 0, "overFreeLimit": false },
+  "trips": { "manual": 1, "ai": 0, "overFreeLimit": false, "sharedOwned": 0 },
   "billing": { "status": "active", "currentPeriodEnd": "…", "cancelAtPeriodEnd": false, "paymentFailed": false, "interval": "year", "currentPeriodEndDay": "2027-01-15", "endedAt": null }
 }
 ```
@@ -945,6 +972,7 @@ Today's `MemoryStore` resets on every Render restart (audit §5). `middleware/ra
 | `search`             | IP        | 30 / 15 min (M3)                       | `/attractions`                            |
 | `trips`              | IP        | 200 / 15 min (today 100)               | `/trips`, `/folders`, `/ratings` writes, `/account` |
 | `public`             | IP        | 60 / 15 min                            | `/public/*`, placement clicks             |
+| `invites`            | user      | 20 / 15 min                            | `POST /trips/:id/members`                 |
 | `ai`                 | user      | 10 / 5 min                             | `POST /trips/:id/ai/messages`             |
 | `billing`            | user      | 10 / 15 min                            | checkout, sync, portal                    |
 | `socketConnect`      | IP        | 20 / min                               | Socket.IO handshake                       |
@@ -989,7 +1017,7 @@ Ratings, placements, reports and admin are checked by account type in small guar
 ### 13.3 Rules
 
 - **REST:** `requireTripAccess(action)` loads the context, calls `assertCan`, sets `req.tripCtx`. **Socket.IO** calls the same `loadTripAccess` + `can()` on every event (§18).
-- **One access module:** only `access/`, `tripService`, `accountService` and the job services import `Trip`. A test fails if `Trip.find|update|delete|count|aggregate` appears elsewhere.
+- **One access module:** only `access/`, `tripService`, `sharingService` (members and the public link), `accountService` and the job services import `Trip`. A test fails if `Trip.find|update|delete|count|aggregate` appears elsewhere.
 - **Membership changes are atomic conditional updates.** An invite is `updateOne({ _id, 'members.user': { $ne: invitee }, 'members.7': { $exists: false } }, { $push: { members: entry } })`, so the 8-member limit (M15) holds under parallel invites.
 - **Denials are 403 or 404, never 401** (the client logs out on 401).
 

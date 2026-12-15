@@ -85,6 +85,7 @@ export const LIMITS = deepFreeze({
   tripMaxDays: 30,
   tripMaxYearsAhead: 2,
   attractionsPerTrip: 50,
+  formerMembersPerTrip: 50,
   verifyTokenHours: 24,
   resetTokenMinutes: 30,
   placement: {
@@ -128,6 +129,8 @@ export const BURST = deepFreeze({
   geocode: { limit: 30, windowMs: 15 * MINUTE },
   search: { limit: 30, windowMs: 15 * MINUTE },
   trips: { limit: 200, windowMs: 15 * MINUTE },
+  // Per owner account, on top of `trips` per IP.
+  invites: { limit: 20, windowMs: 15 * MINUTE },
   public: { limit: 60, windowMs: 15 * MINUTE },
   ai: { limit: 10, windowMs: 5 * MINUTE },
   billing: { limit: 10, windowMs: 15 * MINUTE },

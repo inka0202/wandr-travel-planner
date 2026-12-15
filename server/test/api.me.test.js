@@ -77,7 +77,7 @@ describe('GET /api/auth/me', () => {
     assert.deepEqual(body.plan.limits, PLANS.free);
     assert.equal(body.plan.fixed.aiMessageMaxChars, 2000);
     assert.equal(body.plan.fixed.tripTitleMaxChars, 100);
-    assert.deepEqual(body.trips, { manual: 0, ai: 0, overFreeLimit: false });
+    assert.deepEqual(body.trips, { manual: 0, ai: 0, overFreeLimit: false, sharedOwned: 0 });
     assert.deepEqual(body.billing, {
       status: null,
       currentPeriodEnd: null,
@@ -137,7 +137,12 @@ describe('GET /api/auth/me', () => {
   it('overFreeLimit only for a Free user above a Free trip limit', async () => {
     const { token, id } = await register();
     await setUser(id, { ownedTrips: { manual: 2, ai: 1 } });
-    assert.deepEqual((await me(token)).trips, { manual: 2, ai: 1, overFreeLimit: false });
+    assert.deepEqual((await me(token)).trips, {
+      manual: 2,
+      ai: 1,
+      overFreeLimit: false,
+      sharedOwned: 0,
+    });
 
     await setUser(id, { ownedTrips: { manual: 3, ai: 0 } });
     assert.equal((await me(token)).trips.overFreeLimit, true);

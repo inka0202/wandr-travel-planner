@@ -6,6 +6,7 @@ import { planKeyOf } from '../utils/plan.js';
 import { checkStartDate } from '../utils/tripDates.js';
 import { loadTripAccess } from '../access/tripAccess.js';
 import { can } from '../access/can.js';
+import { tripSummaries } from './tripView.js';
 
 const bucketOf = (origin) => (origin === 'ai' ? 'ai' : 'manual');
 const counter = (bucket) => `ownedTrips.${bucket}`;
@@ -84,11 +85,17 @@ export const create = async ({ user, fields, origin = 'manual', copiedFrom = nul
 
 export const listForUser = async (user) => {
   const trips = await Trip.find({ 'members.user': user._id }).sort({ createdAt: -1 }).lean();
-  return trips.map((trip) => ({
-    ...trip,
-    role: trip.members.find((m) => String(m.user) === String(user._id))?.role,
-  }));
+  return tripSummaries(trips, user._id);
 };
+
+export const markSeen = (tripId, userId) =>
+  Trip.updateOne(
+    { _id: tripId, members: { $elemMatch: { user: userId, seenAt: null } } },
+    { $set: { 'members.$.seenAt': new Date() } },
+  );
+
+export const countSharedOwned = (userId) =>
+  Trip.countDocuments({ owner: userId, 'members.1': { $exists: true } });
 
 const dateOnly = (d) => new Date(d).toISOString().slice(0, 10);
 

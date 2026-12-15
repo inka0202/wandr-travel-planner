@@ -75,6 +75,15 @@ export const MESSAGES = Object.freeze({
   M53: "Checkout cancelled. You haven't been charged.",
   M54: (date) => `Your plan won't renew. You can resume it before ${date} in Manage billing.`,
   M55: "You already started a payment. We'll take you back to it.",
+
+  // Trip sharing
+  M56: "Added. They'll find the trip in their My Trips.",
+  M56a: "Added. We couldn't email them, but the trip is in their My Trips.",
+  M57: 'Enter a valid email address',
+  M58: "They'll lose access to the trip and its chat.",
+  M59: 'Anyone with it will lose access. A new link will have a different address.',
+  M60: "This link doesn't work anymore. Ask the person who shared it for a new one.",
+  M61: "You're already in this trip, so you don't need a copy.",
   UPGRADE: 'Upgrade to Wandr Plus',
 
   // Wandr Plus
