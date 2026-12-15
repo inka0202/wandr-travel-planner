@@ -84,6 +84,11 @@ export const MESSAGES = Object.freeze({
   M59: 'Anyone with it will lose access. A new link will have a different address.',
   M60: "This link doesn't work anymore. Ask the person who shared it for a new one.",
   M61: "You're already in this trip, so you don't need a copy.",
+
+  // Group chat
+  M62: "You're sending messages too fast. Wait a moment and try again.",
+  M63: "Couldn't load messages.",
+  M64: 'This chat is open in too many places. Reload to use it here.',
   LOGGED_IN_AS: (email) => `You're logged in as ${email}.`,
   GO_TO_MY_TRIPS: 'Go to my trips',
   SHARE: 'Share',
@@ -213,6 +218,7 @@ export const MESSAGES = Object.freeze({
   M45b: "The start date can't be in the past",
   M45c: (years) => `The start date can be up to ${years} years ahead`,
   M46: (n) => `A trip can have up to ${n} attractions. Remove one to add another.`,
+  M47: 'Someone else just saved changes to this trip. Reload to see them before you save.',
   M48: "Your changes to this trip won't be saved.",
   M48a: "Your changes to this trip won't be saved.",
   M49: "Couldn't delete this trip. Try again in a moment.",
@@ -377,6 +383,7 @@ const BY_CODE = {
   TRIP_OVER_FREE_LIMIT: () => M.M27,
   SHARING_FROZEN: () => M.M24,
   CHAT_READ_ONLY: () => M.M25,
+  CHAT_RATE_LIMITED: () => M.M62,
   AI_FREE_SCOPE: () => M.M32,
   AI_EDITORS_WITH_PLUS_ONLY: () => M.M33,
   TRIP_NOT_FOUND: (_, { on }) => NOT_FOUND_BY_PLACE[on] ?? M.M20,

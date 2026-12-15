@@ -82,7 +82,7 @@ Already settled and **not** reopened here: Stripe test mode only; the webhook (a
 - [ ] The success page shows M31 ("Finishing your upgrade…") and calls `POST /billing/sync { sessionId }`, retrying every 5 s for up to 30 s (§17.1, P12).
 - [ ] When the plan is Plus, it shows M51 with **"Continue"**, which goes back to the starting page (P2); with no starting page, My Trips.
 - [ ] From then on, without logging out, the new limits work: trips over the Free limit (M27) are editable again, saving new trips works again (M8), search allowance 150 (P7). **[once Sharing]** sharing unfreezes; **[once Folders]** folders come back (trips outside folders in "Unsorted"); **[once AI]** AI allowance becomes 25.
-- [ ] **[once Socket.IO]** Collaborators' open chats of the user's trips unfreeze on the next message (`chat:state`, §18).
+- [ ] **[once Socket.IO]** Collaborators' open chats of the user's trips unfreeze at once (`chat:state`, §18).
 - [ ] After 30 s without Plus, the page shows M52 with **"Check again"** and **"Go to my trips"**. The webhook still upgrades the account when it arrives; the next `/me` shows Plus.
 - [ ] A success page opened without a `session_id`, or with a session that isn't the user's own, goes to `/billing` and changes nothing.
 
@@ -149,7 +149,7 @@ Already settled and **not** reopened here: Stripe test mode only; the webhook (a
 | **Downgrade while editing** | The next save is refused by `can()`: M27 (as in the trip editing spec). **[once Socket.IO / AI]** M26 / M25 / M32 while chatting or messaging the AI. |
 | **Downgrade with more than 3 owned trips** | C4 editable set; M8 on saving new; M27 on the rest. |
 | **Upgrade while M27 or M8 shows** (**[once Sharing]** M12, M24) | After M51 and "Continue", the action works without logging out. |
-| **[once Socket.IO]** Owner's Plus ends while collaborators chat | Their chat turns read-only on the next message (M25). |
+| **[once Socket.IO]** Owner's Plus ends while collaborators chat | Their chat turns read-only at once (M25, `chat:state`). |
 | **Account deletion with Plus or `past_due`** | M31a; cancelled at once, no refund (§9.5). Stripe down → M42, nothing deleted. |
 | **Global daily budgets** (Gemini, OpenTripMap, geocoding, email) | Not affected by billing. Upgrading doesn't bypass a used-up global budget: a Plus user still sees M34 / M35a / M37a. The picker's benefit list doesn't promise otherwise. |
 | **Mobile screen** (320–375 px) | Picker as a bottom sheet; both options and the button visible without scrolling at 375 px; touch targets ≥ 44 px. Checkout and the portal are Stripe's mobile pages. |
