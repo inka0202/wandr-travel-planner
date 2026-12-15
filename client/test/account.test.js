@@ -74,7 +74,8 @@ describe('deleteOutcome', () => {
 
 describe('deleteTexts', () => {
   const user = { accountType: 'user' };
-  it('Plus (also past due): M31a with 0 shared trips, then the usual text', () => {
+  it('Plus (also past due): M31a with the shared trips, then the usual text', () => {
+    assert.deepEqual(deleteTexts(user, 'plus', 2), [M.M31a(2), M.DELETE_TEXT_USER]);
     assert.deepEqual(deleteTexts(user, 'plus'), [M.M31a(0), M.DELETE_TEXT_USER]);
     assert.match(M.M31a(0), /including 0 shared trips/);
   });

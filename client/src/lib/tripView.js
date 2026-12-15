@@ -1,4 +1,5 @@
 import { addDaysISO, toDateOnly, todayISO } from './dates.js';
+import { memberCount } from './sharing.js';
 
 // The browser's forecast covers today and the next 6 days.
 const FORECAST_DAYS = 7;
@@ -11,4 +12,4 @@ export const forecastState = (trip, now = new Date()) => {
   return 'forecast';
 };
 
-export const collaboratorCount = (trip) => Math.max((trip.members?.length ?? 1) - 1, 0);
+export const collaboratorCount = (trip) => Math.max(memberCount(trip) - 1, 0);

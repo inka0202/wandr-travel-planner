@@ -1,49 +1,64 @@
 import { useCallback, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Calendar, MapPin, Pencil, Trash2 } from 'lucide-react';
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { ArrowLeft, Calendar, LogOut, MapPin, Pencil, Share2, Trash2 } from 'lucide-react';
 import { useFetch } from '@/hooks/useFetch';
+import { useTripForecast } from '@/hooks/useTripForecast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getTrip } from '@/api/trips';
-import { getWeather } from '@/api/weather';
-import WeatherCard from '@/components/weather/WeatherCard';
-import ForecastStrip from '@/components/weather/ForecastStrip';
-import WeatherAttribution from '@/components/weather/WeatherAttribution';
+import { leaveTrip } from '@/api/sharing';
 import TripMap from '@/components/map/TripMap';
 import DeleteTripDialog from '@/components/trips/DeleteTripDialog';
 import TripEditor from '@/components/trips/TripEditor';
+import { ForecastArea } from '@/components/trips/ForecastArea';
+import { AttractionList } from '@/components/trips/AttractionList';
+import { MemberList } from '@/components/sharing/MemberList';
+import { SharePanel } from '@/components/sharing/SharePanel';
 import { UpgradeButton } from '@/components/billing/UpgradeButton';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Toast } from '@/components/ui/Toast';
 import { Button } from '@/components/ui/Button';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { fmtRange } from '@/lib/dates';
 import { MESSAGES, codeMessage, errorMessage } from '@/lib/messages';
-import { forecastState } from '@/lib/tripView';
+import { roleLabel } from '@/lib/sharing';
+
+const codeOf = (err) => err?.response?.data?.error?.code;
 
 export default function TripDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { plan } = useAuth();
+  const { user, plan } = useAuth();
   const { data, isLoading, error, refetch } = useFetch(() => getTrip(id), [id]);
   const trip = data?.trip;
   const access = data?.access;
-
-  const forecast = trip ? forecastState(trip) : null;
-  const weatherState = useFetch(
-    () =>
-      getWeather({
-        lat: trip.destination.latitude,
-        lng: trip.destination.longitude,
-        tz: 'auto',
-      }),
-    [trip?.destination.latitude, trip?.destination.longitude],
-    { skip: forecast !== 'forecast' },
-  );
+  const forecast = useTripForecast(trip);
 
   const [deleting, setDeleting] = useState(false);
   const handleDeleted = useCallback(
     () => navigate('/trips', { replace: true, state: { toast: MESSAGES.TRIP_DELETED } }),
     [navigate],
   );
+
+  // In the URL, so returning from Checkout opens the panel again.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sharing = access?.role === 'owner' && searchParams.get('share') === '1';
+  const setSharing = (on) =>
+    setSearchParams(on ? { share: '1' } : {}, { replace: true, preventScrollReset: true });
+
+  const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState(null);
+  const leave = async () => {
+    setLeaving(false);
+    try {
+      await leaveTrip(id);
+    } catch (err) {
+      if (codeOf(err) !== 'TRIP_NOT_FOUND') {
+        setLeaveError(errorMessage(err));
+        return;
+      }
+    }
+    navigate('/trips', { replace: true, state: { toast: MESSAGES.LEFT_TRIP } });
+  };
 
   const [editing, setEditing] = useState(false);
   const [toast, setToast] = useState(null);
@@ -65,16 +80,23 @@ export default function TripDetailPage() {
     );
   }
   if (error) {
+    const noAccess = codeOf(error) === 'TRIP_NOT_FOUND';
     return (
       <div className="container py-10">
-        <p className="mb-4 text-red-700">{errorMessage(error)}</p>
-        <Link to="/trips" className={buttonClasses({ variant: 'primary' })}>
-          Back to trips
+        <p className="mb-2 text-red-700">{errorMessage(error)}</p>
+        {noAccess && user && (
+          <p className="mb-4 text-navy-700">{MESSAGES.LOGGED_IN_AS(user.email)}</p>
+        )}
+        <Link to="/trips" className={buttonClasses({ variant: 'primary', className: 'mt-2' })}>
+          {noAccess ? MESSAGES.GO_TO_MY_TRIPS : 'Back to trips'}
         </Link>
       </div>
     );
   }
   if (!trip) return null;
+
+  const isOwner = access?.role === 'owner';
+  const shared = trip.members.length > 1;
 
   return (
     <>
@@ -88,9 +110,15 @@ export default function TripDetailPage() {
           </Link>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              <h1 className="truncate font-serif text-2xl text-navy-900 sm:text-3xl">
+              <h1 className="break-words font-serif text-2xl text-navy-900 sm:text-3xl">
                 {trip.title || trip.destination.name}
               </h1>
+              {!isOwner && access && (
+                <p className="text-sm font-medium text-navy-700">
+                  {MESSAGES.SHARED_BY(trip.ownerName || MESSAGES.OWNER_NO_NAME)} ·{' '}
+                  {roleLabel(access.role)}
+                </p>
+              )}
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-navy-500">
                 <span className="flex items-center gap-1">
                   <MapPin size={14} />
@@ -109,14 +137,29 @@ export default function TripDetailPage() {
                     <Pencil size={16} /> {MESSAGES.EDIT}
                   </Button>
                 )}
+                {isOwner && (
+                  <Button variant="secondary" className="min-h-11" onClick={() => setSharing(true)}>
+                    <Share2 size={16} /> {MESSAGES.SHARE}
+                  </Button>
+                )}
                 {access?.canDelete && (
                   <Button variant="ghost" className="min-h-11" onClick={() => setDeleting(true)}>
                     <Trash2 size={16} /> {MESSAGES.DELETE_TRIP}
                   </Button>
                 )}
+                {access?.canLeave && (
+                  <Button variant="ghost" className="min-h-11" onClick={() => setLeaving(true)}>
+                    <LogOut size={16} /> {MESSAGES.LEAVE_TRIP}
+                  </Button>
+                )}
               </div>
             )}
           </div>
+          {leaveError && (
+            <p role="alert" className="mt-3 text-sm text-red-700">
+              {leaveError}
+            </p>
+          )}
           {access && !access.canEdit && access.editDeniedCode && (
             <p
               role="status"
@@ -145,7 +188,7 @@ export default function TripDetailPage() {
       ) : (
         <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
           <div className="order-2 space-y-6 lg:order-1">
-            <ForecastArea state={forecast} weather={weatherState} />
+            <ForecastArea state={forecast.state} weather={forecast.weather} />
 
             {trip.notes && (
               <section className="rounded-2xl bg-white p-6 shadow-card">
@@ -154,31 +197,17 @@ export default function TripDetailPage() {
               </section>
             )}
 
-            <section>
-              <h2 className="mb-3 font-serif text-2xl text-navy-900">
-                Attractions ({trip.savedAttractions.length})
-              </h2>
-              {trip.savedAttractions.length === 0 ? (
-                <p className="text-navy-500">{MESSAGES.NO_ATTRACTIONS_YET}</p>
-              ) : (
-                <ol className="space-y-3">
-                  {trip.savedAttractions.map((a, i) => (
-                    <li key={a.xid} className="flex gap-3 rounded-xl bg-white p-4 shadow-soft">
-                      <span
-                        aria-hidden="true"
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-500 text-sm font-semibold text-navy-900"
-                      >
-                        {i + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="font-serif text-lg text-navy-900">{a.name}</h3>
-                        {a.kind && <p className="text-sm capitalize text-navy-500">{a.kind}</p>}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </section>
+            {shared && (
+              <section className="rounded-2xl bg-white px-6 py-4 shadow-card">
+                <h2 className="font-serif text-lg text-navy-900">{MESSAGES.PEOPLE}</h2>
+                <MemberList
+                  members={trip.members.map((m) => ({ ...m, email: undefined }))}
+                  currentUserId={user?._id}
+                />
+              </section>
+            )}
+
+            <AttractionList attractions={trip.savedAttractions} />
           </div>
 
           <div className="order-1 lg:order-2">
@@ -202,34 +231,26 @@ export default function TripDetailPage() {
           onDeleted={handleDeleted}
         />
       )}
-    </>
-  );
-}
-
-function ForecastArea({ state, weather }) {
-  if (state !== 'forecast') {
-    return (
-      <div className="rounded-2xl bg-white p-6 shadow-card">
-        <p className="text-navy-500">{state === 'passed' ? MESSAGES.M40a : MESSAGES.M40}</p>
-      </div>
-    );
-  }
-  if (weather.error) {
-    return (
-      <div className="rounded-2xl bg-white p-6 shadow-card">
-        <p className="text-red-700">{MESSAGES.M36}</p>
-      </div>
-    );
-  }
-  // No data and no error yet: the request starts one render after the trip arrives.
-  if (weather.isLoading || !weather.data) {
-    return <div className="h-40 animate-pulse rounded-2xl bg-white p-6 shadow-card" />;
-  }
-  return (
-    <>
-      <WeatherCard data={weather.data} />
-      <ForecastStrip daily={weather.data.daily} />
-      <WeatherAttribution />
+      {isOwner && (
+        <SharePanel
+          trip={trip}
+          access={access}
+          open={sharing}
+          onClose={() => setSharing(false)}
+          onChanged={refetch}
+        />
+      )}
+      {access?.canLeave && (
+        <ConfirmDialog
+          open={leaving}
+          title={MESSAGES.LEAVE_TRIP}
+          text={MESSAGES.M19}
+          confirmLabel={MESSAGES.LEAVE}
+          cancelLabel={MESSAGES.CANCEL}
+          onConfirm={leave}
+          onCancel={() => setLeaving(false)}
+        />
+      )}
     </>
   );
 }
