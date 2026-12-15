@@ -249,7 +249,7 @@ Burst limits (too many requests in 15 minutes, login and registration attempts, 
 
 ## 6. Standard user-facing messages
 
-Rules for every message: say what happened and what the user can do, never show a raw error, never echo user input (NFR-S5). Where a limit resets, say when: "at midnight (Warsaw time)". Every upgrade button says **"Upgrade to Wandr Plus"** and opens Stripe Checkout.
+Rules for every message: say what happened and what the user can do, never show a raw error, never echo user input (NFR-S5). Where a limit resets, say when: "at midnight (Warsaw time)". Every upgrade button says **"Upgrade to Wandr Plus"** and opens the plan picker, then Stripe Checkout.
 
 **Source:** UC / Brief = existing copy, use as is. **New** = drafted here.
 
@@ -313,6 +313,11 @@ All three show a **"Resend verification email"** button.
 | M31  | Back from Checkout, webhook not in yet            | Finishing your upgrade…                                                                                                                              | UC-1 E2             |
 | M31a | Delete account, Plus active or owned shared trips | Deleting your account cancels Wandr Plus at once, with no refund. Trips you own are deleted, including [n] shared trips; their members will lose them. | **New**             |
 | M31b | Partner deletes account with placements           | Deleting your account ends your featured placements at once, with no refund, including any waiting for approval.                                     | C19, **New**        |
+| M51  | Back from Checkout, Plus confirmed — **Continue** | You're on Wandr Plus. Your new limits work right away. | **New** |
+| M52  | Back from Checkout, no confirmation after 30 s — **Check again** / **Go to my trips** | We haven't received confirmation of your payment yet. This usually takes a few minutes. | **New** |
+| M53  | Back from a cancelled Checkout (toast)            | Checkout cancelled. You haven't been charged. | **New** |
+| M54  | Billing page, cancelled (under M28)               | Your plan won't renew. You can resume it before [date] in Manage billing. | **New** |
+| M55  | Plan picker, a Checkout is already open           | You already started a payment. We'll take you back to it. | **New** |
 
 ### 6.5 AI assistant
 
@@ -1038,7 +1043,7 @@ No other emails (part 1 §5). The share email says "[Owner name] shared …"; an
 ### 17.1 Wandr Plus
 
 1. **`POST /billing/checkout { interval: 'month' | 'year' }`** (verified user, not already Plus → else 409 `ALREADY_PLUS`, so nobody pays twice). Create the customer if missing (`metadata.userId`), then a Checkout Session (`mode: 'subscription'`, price from env, `client_reference_id`, `success_url: ${CLIENT_ORIGIN}/billing/success?session_id={CHECKOUT_SESSION_ID}`), return `{ url }`. Stripe down → 503 `PAYMENTS_UNAVAILABLE` (M42).
-2. **The success page calls `POST /billing/sync { sessionId }`.** The server retrieves the session, checks `session.customer` is the user's own, calls `syncCustomer()` and returns the plan. Until it's Plus, the page shows M31 and retries every 2 s for up to 30 s.
+2. **The success page calls `POST /billing/sync { sessionId }`.** The server retrieves the session, checks `session.customer` is the user's own, calls `syncCustomer()` and returns the plan. Until it's Plus, the page shows M31 and retries every 5 s for up to 30 s (7 calls, within the `billing` limiter).
 3. **Billing page** (agreed 2026-12-02): "Plus until [date]" and M28/M29 from `/me`, plus `POST /billing/portal`, which returns a Stripe Customer Portal URL for card changes, invoices and cancel-at-period-end.
 
 ### 17.2 The webhook: the only source of plan changes
@@ -1217,7 +1222,7 @@ The format exists today (Group 1); this makes it the rule.
 
 - **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `NAME_REQUIRED` → the name prompt (part 1 §6.7); `TOKEN_INVALID` (verify or reset link expired, used or unknown); `WRONG_PASSWORD` (current password wrong on change password or account deletion, counted by the `login` limiter, never 401).
 - **401:** `NO_TOKEN`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `USER_NOT_FOUND` → the client logs out.
-- **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12 or an upgrade prompt); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED` (M43; the UI hides these actions).
+- **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12 or an upgrade prompt); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED`, `PARTNER_CANNOT_BUY_PLUS` (M43; the UI hides these actions).
 - **404:** `TRIP_NOT_FOUND` (M20 opening, M21 while editing); `INVITEE_NOT_FOUND` (M13); `GEOCODE_NO_RESULTS` (M38).
 - **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `ALREADY_VERIFIED`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`).
 - **429:** `RATE_LIMITED` (M3 on search, generic elsewhere); `DAILY_SEARCH_LIMIT` (M1, + M2 for unverified); `AI_DAILY_LIMIT` (M32a/M32b).
