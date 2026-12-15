@@ -101,6 +101,16 @@ export const MESSAGES = Object.freeze({
   M42: 'Payments are unavailable right now. Try again in a moment.',
   M43: 'Something went wrong. Try again in a moment.',
 
+  // Trip editing
+  M49: "Couldn't delete this trip. Try again in a moment.",
+  M50: "This can't be undone.",
+  M50a: (n) =>
+    `It will also be removed for the ${n} people you shared it with, together with its chat. This can't be undone.`,
+  DELETE_TRIP_TITLE: 'Delete this trip?',
+  DELETE_TRIP: 'Delete trip',
+  TRIP_DELETED: 'Trip deleted',
+  NO_ATTRACTIONS_YET: 'No attractions yet.',
+
   // Chat
   CHAT_TOO_LONG: 'Messages can be up to 1,000 characters',
   CHAT_NOT_SENT: 'Not sent',
@@ -281,6 +291,12 @@ const BY_CODE = {
  * @param {boolean} [context.loggedIn]  TOKEN_INVALID: logged-out visitors are told to log in
  * @returns {string}
  */
+// For a code that arrives outside an error, e.g. `access.editDeniedCode`.
+export const codeMessage = (code, context = {}) => {
+  const pick = BY_CODE[code];
+  return pick ? pick(undefined, context) : M.M43;
+};
+
 export const errorMessage = (err, context = {}) => {
   if (!err?.response) return M.CONNECTION_ERROR;
   const { code, details } = err.response.data?.error ?? {};

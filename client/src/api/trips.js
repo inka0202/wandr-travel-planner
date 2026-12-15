@@ -7,16 +7,11 @@ export const listTrips = async () => {
 
 export const getTrip = async (id) => {
   const { data } = await api.get(`/trips/${id}`);
-  return data.trip;
+  return { trip: data.trip, access: data.access };
 };
 
 export const createTrip = async (payload) => {
   const { data } = await api.post('/trips', payload);
-  return data.trip;
-};
-
-export const updateTripNotes = async (id, notes) => {
-  const { data } = await api.patch(`/trips/${id}`, { notes });
   return data.trip;
 };
 

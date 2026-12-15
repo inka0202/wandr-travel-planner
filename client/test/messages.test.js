@@ -17,6 +17,7 @@ const filled = {
   M31a: M.M31a('[n]'),
   M34: M.M34('[time]'),
   M38: M.M38('[destination]'),
+  M50a: M.M50a('[n]'),
 };
 
 describe('messages match the architecture doc word for word', () => {

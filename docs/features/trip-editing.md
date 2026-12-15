@@ -397,4 +397,14 @@ delete flow, 2. edit mode; each commit passes lint, format and tests on its own)
   Free limit and after a deletion; role in the list; every validation case; past trip saved with
   only notes changed; order kept; `/me` limits; no provider call on open). **Left:** the website
   PR (two commits) after the server is live.
+- 2026-12-15: Website commit 1 (read-only page and delete): `DeleteTripDialog` (M50 / M50a, M49; an
+  already deleted trip counts as deleted) used by the trip page and the card (owner only, by
+  `role`); `ui/Toast` and "Trip deleted" on My Trips (router state, shown once); trip page with the
+  title, the M23 / M26 / M27 note from `access` (`messages.js#codeMessage`), forecast states
+  (`lib/tripView.js#forecastState`: M40a, M40, loading, M36), notes, numbered list and markers,
+  "No attractions yet."; map icons built once; one-finger drag off on touch screens; ForecastStrip
+  scrolls sideways; 44 px delete and heart buttons; `<Link><Button/>` fixed on the trip error state
+  and My Trips; header no longer sticky. Copy M49, M50, M50a, toast and empty list in architecture
+  §6.12. `updateTripNotes` removed (unused). Tests: `tripView.test.js` (3 time zones), messages.
+  Audit items marked. **Left:** commit 2 (edit mode); the "⋯" menu on mobile comes with Edit.
 

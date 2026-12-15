@@ -447,6 +447,18 @@ From the email verification, password reset and account settings specs (section 
 | Deletion incomplete (home page)                         | Your account has been closed, but we couldn't remove all of its data yet. It will be removed soon.        | **New** |
 | Terms modal                                             | §6.9                                                                                                       | §6.9    |
 
+### 6.12 Trip editing
+
+Agreed 2026-12-14 (trip editing spec §5). Titles and buttons are in **bold** in the "When" column.
+
+| ID   | When                                                                                              | Message                                                                                                  | Source  |
+| ---- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------- |
+| M49  | Deleting a trip failed                                                                            | Couldn't delete this trip. Try again in a moment.                                                        | **New** |
+| M50  | Delete, trip not shared: **Delete this trip?** — **Delete trip** / **Cancel**                     | This can't be undone.                                                                                    | **New** |
+| M50a | Delete, trip shared ([n] = collaborators): **Delete this trip?** — **Delete trip** / **Cancel**   | It will also be removed for the [n] people you shared it with, together with its chat. This can't be undone. | **New** |
+| —    | Toast after deleting                                                                              | Trip deleted                                                                                             | **New** |
+| —    | Trip with no attractions                                                                          | No attractions yet.                                                                                      | **New** |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)
