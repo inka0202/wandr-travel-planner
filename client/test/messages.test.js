@@ -18,6 +18,11 @@ const filled = {
   M34: M.M34('[time]'),
   M38: M.M38('[destination]'),
   M50a: M.M50a('[n]'),
+  M44a: M.M44a('[n]'),
+  M44b: M.M44b('[n]'),
+  M45a: M.M45a('[n]'),
+  M45c: M.M45c('[years]'),
+  M46: M.M46('[n]'),
 };
 
 describe('messages match the architecture doc word for word', () => {
@@ -34,6 +39,10 @@ describe('messages match the architecture doc word for word', () => {
     const named = Object.entries(M).filter(([key]) => !/^M\d+a?(_|$)/.test(key));
     const samples = {
       DRAFT_BANNER: M.DRAFT_BANNER('[destination]'),
+      ADD_ATTRACTIONS_NEAR: M.ADD_ATTRACTIONS_NEAR('[destination]'),
+      SEARCH_HINT: M.SEARCH_HINT('[used]', '[limit]'),
+      M44b: M.M44b('[n]'),
+      M45c: M.M45c('[years]'),
       CHAT_FORECAST_UPDATE: M.CHAT_FORECAST_UPDATE('rain', 'Sat 14 Dec'),
       CHAT_REMOVED: M.CHAT_REMOVED('[Name]'),
       CHAT_LEFT: M.CHAT_LEFT('[Name]'),

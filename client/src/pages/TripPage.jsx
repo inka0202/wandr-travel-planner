@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Calendar, MapPin, Trash2 } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, Pencil, Trash2 } from 'lucide-react';
 import { useFetch } from '@/hooks/useFetch';
+import { useAuth } from '@/contexts/AuthContext';
 import { getTrip } from '@/api/trips';
 import { getWeather } from '@/api/weather';
 import WeatherCard from '@/components/weather/WeatherCard';
@@ -9,6 +10,8 @@ import ForecastStrip from '@/components/weather/ForecastStrip';
 import WeatherAttribution from '@/components/weather/WeatherAttribution';
 import TripMap from '@/components/map/TripMap';
 import DeleteTripDialog from '@/components/trips/DeleteTripDialog';
+import TripEditor from '@/components/trips/TripEditor';
+import { Toast } from '@/components/ui/Toast';
 import { Button } from '@/components/ui/Button';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { fmtRange } from '@/lib/dates';
@@ -18,7 +21,8 @@ import { forecastState } from '@/lib/tripView';
 export default function TripDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { data, isLoading, error } = useFetch(() => getTrip(id), [id]);
+  const { plan } = useAuth();
+  const { data, isLoading, error, refetch } = useFetch(() => getTrip(id), [id]);
   const trip = data?.trip;
   const access = data?.access;
 
@@ -40,7 +44,19 @@ export default function TripDetailPage() {
     [navigate],
   );
 
-  if (isLoading) {
+  const [editing, setEditing] = useState(false);
+  const [toast, setToast] = useState(null);
+  const hideToast = useCallback(() => setToast(null), []);
+  // Leaving edit mode reloads the trip: after a save, a conflict, or a lost permission.
+  const closeEditor = (message = null) => {
+    setEditing(false);
+    setToast(message);
+    refetch();
+  };
+  const limits = plan?.fixed;
+
+  // Keep the page while a refetch runs; only the first load shows the skeleton.
+  if (isLoading && !data) {
     return (
       <div className="container py-10">
         <div className="h-96 animate-pulse rounded-2xl bg-white" />
@@ -85,14 +101,19 @@ export default function TripDetailPage() {
                 </span>
               </p>
             </div>
-            {access?.canDelete && (
-              <Button
-                variant="ghost"
-                className="min-h-11 self-start"
-                onClick={() => setDeleting(true)}
-              >
-                <Trash2 size={16} /> {MESSAGES.DELETE_TRIP}
-              </Button>
+            {!editing && (
+              <div className="flex flex-wrap gap-2 self-start">
+                {access?.canEdit && limits && (
+                  <Button className="min-h-11" onClick={() => setEditing(true)}>
+                    <Pencil size={16} /> {MESSAGES.EDIT}
+                  </Button>
+                )}
+                {access?.canDelete && (
+                  <Button variant="ghost" className="min-h-11" onClick={() => setDeleting(true)}>
+                    <Trash2 size={16} /> {MESSAGES.DELETE_TRIP}
+                  </Button>
+                )}
+              </div>
             )}
           </div>
           {access && !access.canEdit && access.editDeniedCode && (
@@ -106,55 +127,69 @@ export default function TripDetailPage() {
         </div>
       </header>
 
-      <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
-        <div className="order-2 space-y-6 lg:order-1">
-          <ForecastArea state={forecast} weather={weatherState} />
+      {editing ? (
+        <TripEditor
+          key={trip.version}
+          trip={trip}
+          limits={limits}
+          onSaved={() => closeEditor(MESSAGES.CHANGES_SAVED)}
+          onCancel={() => setEditing(false)}
+          onReload={() => closeEditor()}
+          onDenied={() => closeEditor()}
+          onGone={() => navigate('/trips', { replace: true, state: { toast: MESSAGES.M21 } })}
+        />
+      ) : (
+        <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
+          <div className="order-2 space-y-6 lg:order-1">
+            <ForecastArea state={forecast} weather={weatherState} />
 
-          {trip.notes && (
-            <section className="rounded-2xl bg-white p-6 shadow-card">
-              <h2 className="mb-2 font-serif text-lg text-navy-900">Notes</h2>
-              <p className="whitespace-pre-wrap text-navy-700">{trip.notes}</p>
-            </section>
-          )}
-
-          <section>
-            <h2 className="mb-3 font-serif text-2xl text-navy-900">
-              Attractions ({trip.savedAttractions.length})
-            </h2>
-            {trip.savedAttractions.length === 0 ? (
-              <p className="text-navy-500">{MESSAGES.NO_ATTRACTIONS_YET}</p>
-            ) : (
-              <ol className="space-y-3">
-                {trip.savedAttractions.map((a, i) => (
-                  <li key={a.xid} className="flex gap-3 rounded-xl bg-white p-4 shadow-soft">
-                    <span
-                      aria-hidden="true"
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-500 text-sm font-semibold text-navy-900"
-                    >
-                      {i + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="font-serif text-lg text-navy-900">{a.name}</h3>
-                      {a.kind && <p className="text-sm capitalize text-navy-500">{a.kind}</p>}
-                    </div>
-                  </li>
-                ))}
-              </ol>
+            {trip.notes && (
+              <section className="rounded-2xl bg-white p-6 shadow-card">
+                <h2 className="mb-2 font-serif text-lg text-navy-900">Notes</h2>
+                <p className="whitespace-pre-wrap text-navy-700">{trip.notes}</p>
+              </section>
             )}
-          </section>
-        </div>
 
-        <div className="order-1 lg:order-2">
-          <div className="h-[40vh] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]">
-            <TripMap
-              center={[trip.destination.latitude, trip.destination.longitude]}
-              attractions={trip.savedAttractions}
-              numbered
-            />
+            <section>
+              <h2 className="mb-3 font-serif text-2xl text-navy-900">
+                Attractions ({trip.savedAttractions.length})
+              </h2>
+              {trip.savedAttractions.length === 0 ? (
+                <p className="text-navy-500">{MESSAGES.NO_ATTRACTIONS_YET}</p>
+              ) : (
+                <ol className="space-y-3">
+                  {trip.savedAttractions.map((a, i) => (
+                    <li key={a.xid} className="flex gap-3 rounded-xl bg-white p-4 shadow-soft">
+                      <span
+                        aria-hidden="true"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-500 text-sm font-semibold text-navy-900"
+                      >
+                        {i + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="font-serif text-lg text-navy-900">{a.name}</h3>
+                        {a.kind && <p className="text-sm capitalize text-navy-500">{a.kind}</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          </div>
+
+          <div className="order-1 lg:order-2">
+            <div className="h-[40vh] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]">
+              <TripMap
+                center={[trip.destination.latitude, trip.destination.longitude]}
+                attractions={trip.savedAttractions}
+                numbered
+              />
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
+      <Toast message={toast} onDone={hideToast} />
       {access?.canDelete && (
         <DeleteTripDialog
           trip={trip}

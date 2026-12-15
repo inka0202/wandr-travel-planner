@@ -15,6 +15,11 @@ export const createTrip = async (payload) => {
   return data.trip;
 };
 
+export const updateTrip = async (id, payload) => {
+  const { data } = await api.patch(`/trips/${id}`, payload);
+  return data.trip;
+};
+
 export const deleteTrip = async (id) => {
   await api.delete(`/trips/${id}`);
 };

@@ -1,6 +1,6 @@
 # Trip editing
 
-**Status:** draft
+**Status:** done
 **Priority:** Protect (UC-4, core path UC-1 → UC-4)
 **Risk level:** full
 **Uses shared modules:** PLANS / quotaService / can()
@@ -407,4 +407,17 @@ delete flow, 2. edit mode; each commit passes lint, format and tests on its own)
   and My Trips; header no longer sticky. Copy M49, M50, M50a, toast and empty list in architecture
   §6.12. `updateTripNotes` removed (unused). Tests: `tripView.test.js` (3 time zones), messages.
   Audit items marked. **Left:** commit 2 (edit mode); the "⋯" menu on mobile comes with Edit.
+- 2026-12-15: Website commit 2 (edit mode): `lib/tripEdit.js` (state from the trip, reducer for
+  set / add / remove / move, `isDirty`, `validateEdit` with M44–M46 and limits from `/me`, the
+  past-start rule only on a changed start, `updatePayload`); `AuthContext` keeps `plan` and `usage`
+  from `/me` (also refreshed after login and registration) and `setSearchesToday`;
+  `components/trips/TripEditor` (fields, locked destination, notes counter from 90%, sticky action
+  bar on mobile, save with 409 / 404 / 403 / offline / no response handling, `useBlocker` + M48a,
+  `beforeunload`, M48 on Cancel and Reload), `AttractionEditList` (Move up / Move down / Remove,
+  44 px, native drag only with a mouse), `AddAttractionsPanel` (dates taken when it opens, so
+  changing them doesn't fire searches; hint "[used]/[limit]"; Add / Added; M46; M1 / M3 / M35 /
+  M35a), `ui/ConfirmDialog`; `api/trips.js#updateTrip`; copy M44–M48a, M49a and the edit-mode
+  buttons in architecture §6.12. Tests: `tripEdit.test.js` (reducer, dirty, every validation
+  message, M45b under 3 time zones, payload), messages. **Deviation:** no "⋯" menu on mobile; Edit
+  and Delete sit side by side and wrap (decide on review).
 
