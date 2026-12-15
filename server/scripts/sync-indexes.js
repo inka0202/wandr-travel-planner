@@ -28,6 +28,7 @@ import AuthToken from '../src/models/AuthToken.js';
 import SearchKey from '../src/models/SearchKey.js';
 import SearchLog from '../src/models/SearchLog.js';
 import SearchDaily from '../src/models/SearchDaily.js';
+import StripeEvent from '../src/models/StripeEvent.js';
 
 const APPLY = process.argv.includes('--apply');
 const MODELS = [
@@ -40,6 +41,7 @@ const MODELS = [
   SearchKey,
   SearchLog,
   SearchDaily,
+  StripeEvent,
 ];
 
 // Same workaround as src/config/db.js: Windows router DNS fails SRV lookups.

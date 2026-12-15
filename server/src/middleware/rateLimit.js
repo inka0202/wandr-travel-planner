@@ -86,3 +86,11 @@ export const resendVerificationUserLimiter = rateLimit({
   message: resendMessage,
   ...common('resendVerificationUser'),
 });
+
+// After verifyJWT: keyed by user.
+export const billingLimiter = rateLimit({
+  ...BURST.billing,
+  keyGenerator: (req) => `u:${req.user._id}`,
+  message: limited('Too many requests. Try again in 15 minutes.'),
+  ...common('billing'),
+});

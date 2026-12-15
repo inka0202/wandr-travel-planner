@@ -542,7 +542,7 @@ Each module is the **only** place that does its job. Features call it and never 
 | Access           | `access/tripAccess.js`, `access/can.js`                                   | Every trip lookup for an access decision, every permission check (§13)  |
 | Trips            | `services/tripService.js`                                                 | Save within plan limits, update with 409, delete cascade (§14, §15)     |
 | Email            | `services/emailService.js`, `emails/*.js`                                 | Every email (§16)                                                       |
-| Billing          | `services/billingService.js`                                              | Stripe. `syncCustomer()` is the only writer of `user.stripe` (§17)      |
+| Billing          | `services/billingService.js`, `services/stripeClient.js`                  | Stripe. `syncCustomer()` is the only writer of the plan fields of `user.stripe` (§17) |
 | Placement status | `utils/placementStatus.js`                                                | The status a placement really has right now (§17.4)                     |
 | Realtime         | `realtime/socket.js`, `realtime/chat.handlers.js`                         | Socket.IO (§18)                                                         |
 | AI               | `services/aiService.js`, `services/geminiProvider.js`                     | The assistant; the provider sits behind one module (brief 3.6)          |
@@ -573,7 +573,7 @@ Prerequisites (built before everything else):
 - **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete }` from `can()`); members: `POST /trips/:id/members`, `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link`; `GET /trips/:id/messages`, `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
 - **Public:** `GET /public/trips/:token`, `POST /public/trips/:token/copy` (login required).
 - **Folders:** `GET/POST /folders`, `PATCH/DELETE /folders/:id`. **Ratings:** `GET /ratings?xid`, `POST /ratings` (create or update own), `DELETE /ratings/:xid`.
-- **Billing:** `POST /billing/checkout`, `/sync`, `/portal`, `/webhook`.
+- **Billing:** `POST /billing/checkout`, `/sync`, `/portal` (`trips` limiter → `verifyJWT` → `billing` limiter per user), `/webhook` (in `app.js`). `GET /plans` (public, `public` limiter): `{ free, plus, prices: { month, year } | null, testMode }` from PLANS and the cached Stripe prices, for `/plus` and the plan picker.
 - **Partner:** `GET /placements/availability?place`, `POST /placements/checkout`, `GET /placements`, `POST /placements/:id/click`, `GET /reports?place&name&from&to&format`.
 - **Admin:** `GET /admin/usage`, `GET /admin/placements?status`, `POST /admin/placements/:id/approve|reject|end`.
 - **Push:** `GET /push/key`, `POST/DELETE /push/subscriptions`. **Jobs:** `GET /jobs/alerts/locations`, `POST /jobs/alerts/forecasts`, `POST /jobs/maintenance`.
@@ -629,7 +629,7 @@ isAdmin            Boolean. Set by hand in the database (C3)
 tokenVersion       Number. JWT claim `tv`; +1 on password reset or change
 termsAcceptedAt    Date | null. 18+ / Privacy Policy checkbox (NFR-G4); null for MVP users until they accept
 ownedTrips         { manual, ai }. Saved owned trips by bucket; copies count as manual (§15)
-stripe             { customerId, subscriptionId, status, priceId, currentPeriodEnd, cancelAtPeriodEnd, syncedAt }
+stripe             { customerId, subscriptionId, status, priceId, currentPeriodEnd, cancelAtPeriodEnd, endedAt, syncedAt }
                    Written only by billingService.syncCustomer (§17)
 pushSubscriptions  [{ endpoint, p256dh, auth, createdAt }], at most 5
 deletingAt         Date | null (§9.5)
@@ -802,11 +802,11 @@ Prices live in Stripe; price IDs come from env (§22).
   "plan": { "key": "free", "limits": { "…": "PLANS.free" }, "fixed": { "…": "the LIMITS the UI needs" } },
   "usage": { "searchesToday": 12, "aiMessagesToday": 1, "resetsAt": "2026-12-02T23:00:00.000Z" },
   "trips": { "manual": 1, "ai": 0, "overFreeLimit": false },
-  "billing": { "status": "active", "currentPeriodEnd": "…", "cancelAtPeriodEnd": false, "paymentFailed": false }
+  "billing": { "status": "active", "currentPeriodEnd": "…", "cancelAtPeriodEnd": false, "paymentFailed": false, "interval": "year", "currentPeriodEndDay": "2027-01-15", "endedAt": null }
 }
 ```
 
-No Stripe IDs are sent. The client never hard-codes a limit: `maxLength`, trip counts and the AI allowance come from `plan`. Guests have no `/me`; limit errors carry `details.plan` (§21) so the client picks the right follow-up button.
+`interval` comes from `priceId` against the env price IDs, `currentPeriodEndDay` is the Warsaw day of `currentPeriodEnd`, and `endedAt` is set once a subscription has ended (the key for the M27a banner). No Stripe IDs are sent. The client never hard-codes a limit: `maxLength`, trip counts and the AI allowance come from `plan`. Guests have no `/me`; limit errors carry `details.plan` (§21) so the client picks the right follow-up button.
 
 ---
 
@@ -1042,9 +1042,9 @@ No other emails (part 1 §5). The share email says "[Owner name] shared …"; an
 
 ### 17.1 Wandr Plus
 
-1. **`POST /billing/checkout { interval: 'month' | 'year' }`** (verified user, not already Plus → else 409 `ALREADY_PLUS`, so nobody pays twice). Create the customer if missing (`metadata.userId`), then a Checkout Session (`mode: 'subscription'`, price from env, `client_reference_id`, `success_url: ${CLIENT_ORIGIN}/billing/success?session_id={CHECKOUT_SESSION_ID}`), return `{ url }`. Stripe down → 503 `PAYMENTS_UNAVAILABLE` (M42).
-2. **The success page calls `POST /billing/sync { sessionId }`.** The server retrieves the session, checks `session.customer` is the user's own, calls `syncCustomer()` and returns the plan. Until it's Plus, the page shows M31 and retries every 5 s for up to 30 s (7 calls, within the `billing` limiter).
-3. **Billing page** (agreed 2026-12-02): "Plus until [date]" and M28/M29 from `/me`, plus `POST /billing/portal`, which returns a Stripe Customer Portal URL for card changes, invoices and cancel-at-period-end.
+1. **`POST /billing/checkout { interval: 'month' | 'year', next? }`** (verified user, not already Plus → else 409 `ALREADY_PLUS`, so nobody pays twice; Partner → 403 `PARTNER_CANNOT_BUY_PLUS`). `ensureCustomer()` creates the customer if missing (only `metadata.userId`; Checkout asks for the email) with the idempotency key `customer-<userId>` and saves `stripe.customerId` once, the one write to `user.stripe` outside `syncCustomer()` (it isn't plan state). A Checkout Session of this customer that is still **open** is returned again (`{ url, reused: true }`), so one account pays once. Otherwise a new Session: `mode: 'subscription'`, price from env, `customer`, `client_reference_id`, `expires_at` 30–60 minutes ahead, `success_url: ${CLIENT_ORIGIN}/billing/success?session_id={CHECKOUT_SESSION_ID}&next=<path>`, `cancel_url: ${CLIENT_ORIGIN}/billing/cancelled?next=<path>` (`next` through `utils/safePath.js`, else `/trips`), and an idempotency key from user, interval, path and the 30-minute window, so two requests at once get the same Session. Returns `{ url, reused }`. Stripe down → 503 `PAYMENTS_UNAVAILABLE` (M42). Stripe's "limit customers to one subscription" Checkout setting is on as well (§24 risk 5).
+2. **The success page calls `POST /billing/sync { sessionId }`.** The server retrieves the session, checks `session.customer` is the user's own (else 404 `CHECKOUT_SESSION_NOT_FOUND`), calls `syncCustomer()` and returns the plan. Until it's Plus, the page shows M31 and retries every 5 s for up to 30 s (7 calls, within the `billing` limiter).
+3. **Billing page** (agreed 2026-12-02): "Plus until [date]" and M28/M29 from `/me`, plus `POST /billing/portal`, which returns a Stripe Customer Portal URL for card changes, invoices and cancel-at-period-end, returning to `/billing?from=portal`. No customer → 409 `NO_BILLING_ACCOUNT`.
 
 ### 17.2 The webhook: the only source of plan changes
 
@@ -1053,7 +1053,7 @@ No other emails (part 1 §5). The share email says "[Owner name] shared …"; an
 app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: '512kb' }), stripeWebhook);
 ```
 
-1. **Verify** with `stripe.webhooks.constructEvent(rawBody, signature, STRIPE_WEBHOOK_SECRET)`; bad signature → 400, no details.
+1. **Verify** with `stripe.webhooks.constructEvent(rawBody, signature, STRIPE_WEBHOOK_SECRET)`; bad signature → 400 `INVALID_SIGNATURE`, no details.
 2. **Skip duplicates:** `event.id` already in `StripeEvent` → 200.
 3. **Handle.** The payload only says *which* customer, session or placement; the state is always **re-fetched from Stripe**:
    - `checkout.session.completed` (subscription), `customer.subscription.created|updated|deleted`, `invoice.paid`, `invoice.payment_failed` → `syncCustomer(customer)`.
@@ -1062,13 +1062,13 @@ app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: 
    - Anything else → 200, ignored.
 4. **Record** `StripeEvent` only after the handler succeeds (unique `_id`, TTL 30 days). If it throws → 500 and Stripe retries for up to 3 days.
 
-**`syncCustomer(customerId)`** lists the customer's subscriptions (`status: 'all'`), picks the active one (`active`, `trialing`, `past_due`) or else the newest, and writes `user.stripe`. It is idempotent, so duplicate or out-of-order events can't leave a wrong plan; the event log only saves work. It is the only writer of `user.stripe`, and the success-page sync calls it too, so nothing can grant Plus that Stripe hasn't confirmed. When the plan key changes, `chat:state` goes to the user's shared trip rooms (§18).
+**`syncCustomer(customerId)`** lists the customer's subscriptions (`status: 'all'`), picks the **oldest** live one (`active`, `trialing`, `past_due`), so two live subscriptions always give the same answer, or else the newest, and writes the plan fields of `user.stripe` (`currentPeriodEnd` from the subscription item). It is idempotent, so duplicate or out-of-order events can't leave a wrong plan; the event log only saves work. It is the only writer of those fields, and the success-page sync calls it too, so nothing can grant Plus that Stripe hasn't confirmed. When the plan key changes, `chat:state` goes to the user's shared trip rooms (§18).
 
 **Stripe Dashboard setting (required so Plus ends after failed payments):** Billing → Subscriptions and emails → Manage failed payments → *If all retries for a payment fail* → **Cancel the subscription**. The default ("mark as unpaid") keeps the subscription alive, so `customer.subscription.deleted` never arrives and the user keeps a non-Plus `unpaid` status forever. `planKeyOf` already treats `unpaid` as Free (§10.2), but the setting is what makes Stripe close the subscription. Set it in test mode now and check it again in any new Stripe account.
 
-**Secrets:** locally, `stripe listen --forward-to localhost:5000/api/billing/webhook` prints a CLI secret for `server/.env`; on Render, `STRIPE_WEBHOOK_SECRET` is the Dashboard endpoint's secret. Same variable, different values. The server refuses to start with an `sk_live_` key (requirements §7).
+**Secrets:** locally, `stripe listen --forward-to localhost:5000/api/billing/webhook` prints a CLI secret for `server/.env`; on Render, `STRIPE_WEBHOOK_SECRET` is the Dashboard endpoint's secret. Same variable, different values. The server refuses to start with an `sk_live_` or `rk_live_` key (requirements §7).
 
-**Tests:** signed payloads from `stripe.webhooks.generateTestHeaderString`; the SDK uses `Stripe.createFetchHttpClient()`, so every Stripe call hits the fetch guard and is stubbed per test. Cases: success, failure, cancellation, duplicate event, out-of-order events, and the webhook through the real `app.js` (catches a wrong middleware order).
+**Tests:** signed payloads from `stripe.webhooks.generateTestHeaderString`; the SDK uses `Stripe.createFetchHttpClient()` with a wrapper that looks up `globalThis.fetch` on every call, so every Stripe call hits the fetch guard and is stubbed per test (`test/helpers/stripeStub.js`). Only `billingService` and `stripeClient` import the SDK (`test/stripeGuard.test.js`). Cases: success, failure, cancellation, duplicate event, out-of-order events, and the webhook through the real `app.js` (catches a wrong middleware order).
 
 ### 17.3 Featured placements: lifecycle
 
@@ -1220,11 +1220,11 @@ The format exists today (Group 1); this makes it the rule.
 
 **Codes** (status → message):
 
-- **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `NAME_REQUIRED` → the name prompt (part 1 §6.7); `TOKEN_INVALID` (verify or reset link expired, used or unknown); `WRONG_PASSWORD` (current password wrong on change password or account deletion, counted by the `login` limiter, never 401).
+- **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `INVALID_SIGNATURE` (Stripe webhook only); `NAME_REQUIRED` → the name prompt (part 1 §6.7); `TOKEN_INVALID` (verify or reset link expired, used or unknown); `WRONG_PASSWORD` (current password wrong on change password or account deletion, counted by the `login` limiter, never 401).
 - **401:** `NO_TOKEN`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `USER_NOT_FOUND` → the client logs out.
 - **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12 or an upgrade prompt); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED`, `PARTNER_CANNOT_BUY_PLUS` (M43; the UI hides these actions).
-- **404:** `TRIP_NOT_FOUND` (M20 opening, M21 while editing); `INVITEE_NOT_FOUND` (M13); `GEOCODE_NO_RESULTS` (M38).
-- **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `ALREADY_VERIFIED`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`).
+- **404:** `TRIP_NOT_FOUND` (M20 opening, M21 while editing); `CHECKOUT_SESSION_NOT_FOUND` (the success page goes to `/billing`, no message); `INVITEE_NOT_FOUND` (M13); `GEOCODE_NO_RESULTS` (M38).
+- **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `NO_BILLING_ACCOUNT` (M43; the UI hides the action); `ALREADY_VERIFIED`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`).
 - **429:** `RATE_LIMITED` (M3 on search, generic elsewhere); `DAILY_SEARCH_LIMIT` (M1, + M2 for unverified); `AI_DAILY_LIMIT` (M32a/M32b).
 - **502/504:** `ATTRACTIONS_UPSTREAM`, `GEOCODE_UPSTREAM`, `UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE` → M35 on attractions, M37 on geocoding.
 - **503:** `AI_BUDGET_EXHAUSTED` (M34), `AI_UNAVAILABLE` (M34a), `OPENTRIPMAP_BUDGET_EXHAUSTED` (M35a), `GEOCODE_BUDGET_EXHAUSTED` (M37a), `EMAIL_BUDGET_EXHAUSTED` (M41), `EMAIL_UNAVAILABLE` (Brevo refused), `PAYMENTS_UNAVAILABLE` (M42).
@@ -1248,7 +1248,7 @@ A client test checks that every code the server can raise has a text in `message
 | `SEARCH_IP_HASH_KEY`                             | required | ≥ 32 chars (D6); also keys the rate-limit IP hashes. Changing it resets that day's guest counts and open windows |
 | `OPENTRIPMAP_API_KEY`                            | lazy     | Unchanged                                                                                 |
 | `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME` | lazy     | Verified Brevo sender; name defaults to `Wandr`. No key → `NOT_CONFIGURED`                |
-| `STRIPE_SECRET_KEY`                              | lazy     | Must start with `sk_test_`; `sk_live_` refused at startup                                 |
+| `STRIPE_SECRET_KEY`                              | lazy     | Must start with `sk_test_`; `sk_live_` / `rk_live_` refused at startup. `env.STRIPE_TEST_MODE` (the key starts with `sk_test_`) shows the test-card notice |
 | `STRIPE_WEBHOOK_SECRET`                          | lazy     | CLI secret in development, Dashboard endpoint secret on Render                            |
 | `STRIPE_PRICE_PLUS_MONTHLY`, `STRIPE_PRICE_PLUS_YEARLY`, `STRIPE_PRICE_PLACEMENT` | lazy | Test-mode price IDs                                          |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`                 | lazy     | The exact Gemini 3.5 Flash Lite model ID (C21)                                            |
@@ -1283,7 +1283,7 @@ A client test checks that every code the server can raise has a text in `message
 2. **Atlas M0:** 512 MB, shared CPU, a connection cap. One instance with Mongoose's default pool is fine; TTL deletion lags, so reads filter on `expiresAt`.
 3. **Shared outbound IPs.** Geocoding from Render and the runner's forecasts (Azure IPs) can hit Open-Meteo's per-IP limit because others share those IPs. The cache softens geocoding; alerts skip a failed day.
 4. **Webhook middleware order.** If `express.json()` ever runs before the webhook, every signature check fails. A test sends a signed event through the real app.
-5. **Stripe "unpaid" setting** (§17.2) lives in the Dashboard, not in code. Forget it in a new account and Plus silently never ends after failed payments: put it on the deployment checklist.
+5. **Stripe Dashboard settings** live in the Dashboard, not in code; check them in every new Stripe account (deployment checklist): failed payments → *Cancel the subscription* (§17.2; forget it and Plus silently never ends after failed payments); the Customer Portal (card update, invoices, cancel at period end only, resume, no plan switching) with its login link on; Checkout's "limit customers to one subscription" (needs that login link); the webhook endpoint on Render with its secret in `STRIPE_WEBHOOK_SECRET`.
 6. **Counter drift** (`ownedTrips`): a crash between reservation and insert leaves a counter one too high. The migration script recounts.
 7. **Socket.IO on Render free:** every deploy or restart drops all connections; the client reconnects and fetches missed messages.
 8. **Invite enumeration (UC-2 E2, M13):** a Plus owner can learn whether an email has an account. Accepted by the use case; the `trips` limiter caps it.

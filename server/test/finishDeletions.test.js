@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import Trip from '../src/models/Trip.js';
 import User from '../src/models/User.js';
 import { startTestApp } from './helpers/testApp.js';
+import { createStripeStub } from './helpers/stripeStub.js';
 
 const ctx = await startTestApp();
 const { finishDeletions } = await import('../scripts/finish-deletions.js');
@@ -98,5 +99,34 @@ describe('finish-deletions', () => {
     const left = await User.find({ deletingAt: { $ne: null } }).lean();
     assert.equal(left.length, 1);
     assert.ok([String(first.user._id), String(second.user._id)].includes(String(left[0]._id)));
+  });
+});
+
+describe('finish-deletions and Stripe', () => {
+  it('cancels the subscription; if Stripe fails the user stays locked and is counted as failed', async () => {
+    const stub = createStripeStub();
+    const customer = stub.addCustomer({});
+    const sub = stub.addSubscription({ customer: customer.id });
+    const { user } = await stoppedDeletion();
+    await User.updateOne({ _id: user._id }, { $set: { 'stripe.customerId': customer.id } });
+    stub.install();
+    stub.fail(/^DELETE /);
+    mock.method(console, 'error', () => {});
+
+    assert.deepEqual(await finishDeletions({ apply: true }), {
+      pending: 1,
+      finished: 0,
+      failed: 1,
+    });
+    assert.ok((await User.findById(user._id).lean()).deletingAt instanceof Date);
+
+    stub.heal();
+    assert.deepEqual(await finishDeletions({ apply: true }), {
+      pending: 1,
+      finished: 1,
+      failed: 0,
+    });
+    assert.equal(sub.status, 'canceled');
+    assert.equal(await User.exists({ _id: user._id }), null);
   });
 });

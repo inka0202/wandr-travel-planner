@@ -6,6 +6,7 @@ import AuthToken from '../src/models/AuthToken.js';
 import { BURST } from '../src/config/plans.js';
 import { startTestApp, assertNoRealFetch, ipFactory } from './helpers/testApp.js';
 import { registerUser, PASSWORD, brevoAccepted } from './helpers/users.js';
+import { createStripeStub } from './helpers/stripeStub.js';
 
 const ctx = await startTestApp();
 const nextIp = ipFactory(17);
@@ -225,5 +226,63 @@ describe('DELETE /api/account: incomplete deletion', () => {
     assert.ok(await exists(Trip, trip._id));
     assert.equal((await me(auth)).status, 200);
     assert.equal((await login(email, PASSWORD)).status, 200);
+  });
+});
+
+describe('DELETE /api/account: Wandr Plus', () => {
+  const plusUser = async (status = 'active') => {
+    const user = await newUser();
+    const stub = createStripeStub();
+    const customer = stub.addCustomer({ userId: user.id });
+    const live = stub.addSubscription({ customer: customer.id, status });
+    const ended = stub.addSubscription({ customer: customer.id, status: 'canceled', created: 1 });
+    await User.updateOne(
+      { _id: user.id },
+      { $set: { 'stripe.customerId': customer.id, 'stripe.status': status } },
+    );
+    stub.install();
+    return { ...user, stub, live, ended };
+  };
+
+  it('Plus or past_due: every live subscription is cancelled at once, then the account goes', async () => {
+    for (const status of ['active', 'past_due']) {
+      const { id, auth, stub, live } = await plusUser(status);
+      const res = await del(auth, { password: PASSWORD });
+      assert.equal(res.status, 200, status);
+      assert.equal(live.status, 'canceled');
+      // Only the live one: an ended subscription is never cancelled again.
+      assert.deepEqual(
+        stub.callsTo(/^DELETE \/v1\/subscriptions\//).map((c) => c.path),
+        [`/v1/subscriptions/${live.id}`],
+      );
+      assert.equal(await exists(User, id), false);
+      mock.restoreAll();
+    }
+  });
+
+  it('Stripe down: 503 PAYMENTS_UNAVAILABLE, the lock is lifted and nothing is deleted', async () => {
+    const { email, id, auth, stub } = await plusUser();
+    const trip = await newTrip(id);
+    stub.fail(/^DELETE \/v1\/subscriptions\//);
+    mock.method(console, 'error', () => {});
+
+    const res = await del(auth, { password: PASSWORD });
+    assert.deepEqual([res.status, res.body.error.code], [503, 'PAYMENTS_UNAVAILABLE']);
+    // Tried twice within the request.
+    assert.equal(stub.callsTo(/^DELETE /).length, 2);
+    assert.equal((await User.findById(id).lean()).deletingAt, null);
+    assert.ok(await exists(Trip, trip._id));
+    assert.equal((await me(auth)).status, 200);
+    stub.heal();
+    assert.equal((await login(email, PASSWORD)).status, 200);
+  });
+
+  it('a Free user without a Stripe customer never calls Stripe', async () => {
+    const { id, auth } = await newUser();
+    const stub = createStripeStub();
+    stub.install();
+    assert.equal((await del(auth, { password: PASSWORD })).status, 200);
+    assert.equal(stub.calls.length, 0);
+    assert.equal(await exists(User, id), false);
   });
 });

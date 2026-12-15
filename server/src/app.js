@@ -5,6 +5,7 @@ import morgan from 'morgan';
 
 import { env } from './config/env.js';
 import routes from './routes/index.js';
+import { webhook as stripeWebhook } from './controllers/billing.controller.js';
 import { notFound } from './middleware/notFound.js';
 import { createErrorHandler } from './middleware/errorHandler.js';
 
@@ -18,6 +19,12 @@ app.use(
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   }),
+);
+// Before express.json(): the signature check needs the raw body.
+app.post(
+  '/api/billing/webhook',
+  express.raw({ type: 'application/json', limit: '512kb' }),
+  stripeWebhook,
 );
 app.use(express.json({ limit: '100kb' }));
 app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));

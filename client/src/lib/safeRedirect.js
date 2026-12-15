@@ -1,4 +1,5 @@
 // No `@/` imports and no JSX: `node --test` loads this file directly.
+// safeNext is a copy of server/src/utils/safePath.js: safeRedirect.parity.test.js.
 
 // C0 control characters and DEL. Browsers strip tabs/newlines from URLs,
 // so '/\t/evil.com' would otherwise become '//evil.com'.

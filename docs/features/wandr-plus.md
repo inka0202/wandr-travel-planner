@@ -349,4 +349,5 @@ New, unnumbered (to architecture §6 with the implementation, like §6.12 for tr
 ## 9. Progress log ← what's done, what's left
 
 - 2026-12-15: spec drafted from brief 3.9 and architecture §2, §10, §17.
-- **Next:** commit the spec; then the server branch work.
+- 2026-12-15 server: `stripe` 23.3.0 (API `2026-11-18.endive`); `stripeClient` + `billingService` (`syncCustomer`, `ensureCustomer`, `createCheckout` with open-session reuse and idempotency, `syncCheckout`, `createPortal`, cached `prices`, `cancelAll`, `handleWebhook`); routes `/billing/checkout|sync|portal`, webhook before `express.json()`, public `GET /plans`; `billingLimiter` per user; `StripeEvent` model (TTL, in `sync-indexes`); `/me` billing `interval`, `currentPeriodEndDay`, `endedAt`; account deletion cancels subscriptions (Stripe down → 503, lock lifted); `utils/safePath.js` + client parity test; a live key stops the server. Tests: checkout by role, P8 reuse, sync, portal, `/plans`, P12 limit, webhook (signature, sync, duplicates, out of order, retries), deletion, P7 carry-over. Architecture §8.1, §8.3, §9.2, §10.3, §17, §21, §22, §24 updated.
+- **Next:** client (after the server is live on Render).

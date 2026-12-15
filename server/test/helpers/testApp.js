@@ -27,6 +27,12 @@ export const ALLOWED_ORIGIN = 'http://localhost:5173';
 export const TEST_OTM_KEY = 'test-opentripmap-key';
 export const TEST_BREVO_KEY = 'test-brevo-key';
 export const TEST_EMAIL_FROM = 'noreply@wandr.test';
+export const TEST_STRIPE = Object.freeze({
+  secretKey: 'sk_test_wandr_fake_key',
+  webhookSecret: 'whsec_wandr_test_secret',
+  priceMonthly: 'price_test_monthly',
+  priceYearly: 'price_test_yearly',
+});
 
 /** URLs the app tried to fetch without a stub. Checked by assertNoRealFetch(). */
 const unexpectedFetches = [];
@@ -67,6 +73,10 @@ export const startTestApp = async ({ nodeEnv = 'test', env = {} } = {}) => {
     OPENTRIPMAP_API_KEY: TEST_OTM_KEY,
     BREVO_API_KEY: TEST_BREVO_KEY,
     EMAIL_FROM: TEST_EMAIL_FROM,
+    STRIPE_SECRET_KEY: TEST_STRIPE.secretKey,
+    STRIPE_WEBHOOK_SECRET: TEST_STRIPE.webhookSecret,
+    STRIPE_PRICE_PLUS_MONTHLY: TEST_STRIPE.priceMonthly,
+    STRIPE_PRICE_PLUS_YEARLY: TEST_STRIPE.priceYearly,
     ...env,
   });
 

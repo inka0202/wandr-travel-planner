@@ -7,6 +7,7 @@
  * Every deletion step can be repeated without harm, so running it twice is safe. Prints counts
  * only, never emails or IDs. Uses MONGODB_URI from the environment, falling back to
  * server/.env. Run by hand (decided 2026-12-11: no automatic job).
+ * Subscriptions are cancelled with STRIPE_SECRET_KEY: for production, use production's key.
  */
 import dns from 'node:dns';
 import { pathToFileURL } from 'node:url';

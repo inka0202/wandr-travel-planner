@@ -36,6 +36,7 @@ const userSchema = new mongoose.Schema(
       priceId: String,
       currentPeriodEnd: Date,
       cancelAtPeriodEnd: Boolean,
+      endedAt: Date,
       syncedAt: Date,
     },
   },
