@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { TRIP_DRAFT_KEY } from '../src/lib/constants.js';
 import {
+  blocksSaving,
   clearDraft,
   draftAction,
   draftMatches,
@@ -225,5 +226,23 @@ describe('draftAction', () => {
     assert.equal(draftAction({ draft, query, user: null, now: NOW }), 'restore');
     assert.equal(draftAction({ draft, query, user: unverified, now: NOW }), 'verify');
     assert.equal(draftAction({ draft, query, user: verified, now: NOW }), 'save');
+  });
+});
+
+describe('blocksSaving', () => {
+  it('limits, Partner and unverified block Save trip; failures that can be retried do not', () => {
+    for (const code of [
+      'TRIP_LIMIT_MANUAL',
+      'TRIP_LIMIT_AI',
+      'TRIP_LIMIT_PLUS',
+      'TRIP_LIMIT_OVER_FREE',
+      'PARTNER_NO_TRIPS',
+      'EMAIL_NOT_VERIFIED',
+    ]) {
+      assert.equal(blocksSaving(code), true, code);
+    }
+    for (const code of ['RATE_LIMITED', 'INTERNAL', 'VALIDATION_ERROR', undefined]) {
+      assert.equal(blocksSaving(code), false, String(code));
+    }
   });
 });

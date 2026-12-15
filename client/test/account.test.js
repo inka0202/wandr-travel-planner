@@ -5,6 +5,7 @@ import {
   normalizeDisplayName,
   displayNameChanged,
   deleteOutcome,
+  deleteTexts,
 } from '../src/lib/account.js';
 import { MESSAGES as M } from '../src/lib/messages.js';
 
@@ -68,5 +69,19 @@ describe('deleteOutcome', () => {
     for (const [code, message] of cases) {
       assert.deepEqual(deleteOutcome(failed(code)), { logout: false, message }, code);
     }
+  });
+});
+
+describe('deleteTexts', () => {
+  const user = { accountType: 'user' };
+  it('Plus (also past due): M31a with 0 shared trips, then the usual text', () => {
+    assert.deepEqual(deleteTexts(user, 'plus'), [M.M31a(0), M.DELETE_TEXT_USER]);
+    assert.match(M.M31a(0), /including 0 shared trips/);
+  });
+
+  it('Free and unverified: the usual text; Partner: the Partner text', () => {
+    assert.deepEqual(deleteTexts(user, 'free'), [M.DELETE_TEXT_USER]);
+    assert.deepEqual(deleteTexts(user, 'unverified'), [M.DELETE_TEXT_USER]);
+    assert.deepEqual(deleteTexts({ accountType: 'partner' }, 'partner'), [M.DELETE_TEXT_PARTNER]);
   });
 });

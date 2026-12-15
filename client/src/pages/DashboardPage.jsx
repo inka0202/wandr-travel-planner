@@ -5,6 +5,7 @@ import { useFetch } from '@/hooks/useFetch';
 import { listTrips } from '@/api/trips';
 import TripCard from '@/components/trips/TripCard';
 import { DraftBanner } from '@/components/trips/DraftBanner';
+import { DowngradeBanner } from '@/components/billing/DowngradeBanner';
 import { Button } from '@/components/ui/Button';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { Toast } from '@/components/ui/Toast';
@@ -41,6 +42,7 @@ export default function DashboardPage() {
           <Plus size={16} /> New trip
         </Link>
       </div>
+      <DowngradeBanner className="mb-8" />
       <DraftBanner className="mb-8" />
 
       {isLoading && (

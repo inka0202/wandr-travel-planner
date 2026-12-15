@@ -11,6 +11,7 @@ import WeatherAttribution from '@/components/weather/WeatherAttribution';
 import TripMap from '@/components/map/TripMap';
 import DeleteTripDialog from '@/components/trips/DeleteTripDialog';
 import TripEditor from '@/components/trips/TripEditor';
+import { UpgradeButton } from '@/components/billing/UpgradeButton';
 import { Toast } from '@/components/ui/Toast';
 import { Button } from '@/components/ui/Button';
 import { buttonClasses } from '@/components/ui/buttonClasses';
@@ -123,6 +124,9 @@ export default function TripDetailPage() {
             >
               {codeMessage(access.editDeniedCode)}
             </p>
+          )}
+          {access?.editDeniedCode === 'TRIP_OVER_FREE_LIMIT' && (
+            <UpgradeButton size="sm" className="mt-3" />
           )}
         </div>
       </header>

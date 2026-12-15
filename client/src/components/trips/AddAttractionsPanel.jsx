@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getAttractions } from '@/api/attractions';
 import { Button } from '@/components/ui/Button';
 import { MESSAGES, errorMessage } from '@/lib/messages';
+import { UpgradeButton } from '@/components/billing/UpgradeButton';
 
 const LIMIT_CODES = new Set(['DAILY_SEARCH_LIMIT', 'RATE_LIMITED']);
 const codeOf = (err) => err?.response?.data?.error?.code;
@@ -98,6 +99,9 @@ export default function AddAttractionsPanel({
         <p role="alert" className="text-sm text-red-700">
           {errorMessage(error, { on: LIMIT_CODES.has(codeOf(error)) ? 'search' : 'attractions' })}
         </p>
+      )}
+      {!results.isLoading && codeOf(error) === 'DAILY_SEARCH_LIMIT' && (
+        <UpgradeButton size="sm" className="mt-2" />
       )}
       {!results.isLoading && !error && results.data?.attractions.length === 0 && (
         <p className="text-sm text-navy-500">No attractions found nearby.</p>

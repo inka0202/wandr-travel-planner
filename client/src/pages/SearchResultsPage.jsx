@@ -14,9 +14,11 @@ import TripMap from '@/components/map/TripMap';
 import { Button } from '@/components/ui/Button';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { ResendVerification } from '@/components/auth/ResendVerification';
+import { UpgradeButton } from '@/components/billing/UpgradeButton';
 import { fmtRange } from '@/lib/dates';
 import { MESSAGES, errorMessage } from '@/lib/messages';
 import {
+  blocksSaving,
   clearDraft,
   draftAction,
   draftMatches,
@@ -28,6 +30,7 @@ import {
 
 const codeOf = (err) => err?.response?.data?.error?.code;
 const LIMIT_CODES = new Set(['DAILY_SEARCH_LIMIT', 'RATE_LIMITED']);
+const UPGRADE_SAVE_CODES = new Set(['TRIP_LIMIT_MANUAL', 'TRIP_LIMIT_OVER_FREE']);
 const authLinkClass =
   'inline-flex min-h-11 items-center px-1 font-medium text-orange-700 hover:text-orange-800';
 
@@ -41,7 +44,7 @@ function SearchResults() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isLoading: authLoading, refreshUser } = useAuth();
+  const { user, plan, isLoading: authLoading, refreshUser } = useAuth();
   const query = useMemo(() => queryFromParams(params), [params]);
 
   const name = params.get('name');
@@ -89,11 +92,17 @@ function SearchResults() {
 
   const [saveError, setSaveError] = useState(null);
   const [needsVerification, setNeedsVerification] = useState(false);
+  const [canUpgrade, setCanUpgrade] = useState(false);
+  // The plan the save was refused on: Save trip stays grey until it changes (upgrade, verified).
+  const [blockedOn, setBlockedOn] = useState(null);
+  const saveBlocked = blockedOn !== null && blockedOn.plan === plan?.key;
   const [isSaving, setIsSaving] = useState(false);
 
   const save = async (attractions) => {
     setSaveError(null);
     setNeedsVerification(false);
+    setCanUpgrade(false);
+    setBlockedOn(null);
     setIsSaving(true);
     try {
       const trip = await createTrip(tripPayload(query, attractions));
@@ -106,6 +115,8 @@ function SearchResults() {
       const code = codeOf(err);
       setSaveError(errorMessage(err));
       setNeedsVerification(code === 'EMAIL_NOT_VERIFIED');
+      setCanUpgrade(UPGRADE_SAVE_CODES.has(code));
+      if (blocksSaving(code)) setBlockedOn({ plan: plan?.key });
       if (code === 'EMAIL_NOT_VERIFIED') {
         writeDraft({ query, attractions });
         setKeepDraft(true);
@@ -202,7 +213,7 @@ function SearchResults() {
             <Button
               variant="primary"
               onClick={handleSaveTrip}
-              disabled={isSaving || waiting || searchLimit || datesPassed}
+              disabled={isSaving || waiting || searchLimit || datesPassed || saveBlocked}
             >
               <Heart
                 size={16}
@@ -226,6 +237,7 @@ function SearchResults() {
             {datesPassed && <p className="text-xs text-red-700">{MESSAGES.DRAFT_DATES_PASSED}</p>}
             {saveError && <p className="text-xs text-red-700">{saveError}</p>}
             {needsVerification && <ResendVerification className="text-right" />}
+            {canUpgrade && <UpgradeButton size="sm" />}
           </div>
         </div>
       </div>
@@ -296,6 +308,7 @@ function SearchLimitNotice({ error, next }) {
           </Link>
         )}
         {daily && plan === 'unverified' && <ResendVerification />}
+        {daily && plan === 'free' && <UpgradeButton />}
       </div>
     </div>
   );
