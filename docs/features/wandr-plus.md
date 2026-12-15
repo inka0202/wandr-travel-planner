@@ -1,6 +1,6 @@
 # Wandr Plus (Stripe billing)
 
-**Status:** draft.
+**Status:** done.
 **Priority:** Protect (Stripe and Wandr Plus, Plan Stage 2 cut list)
 **Risk level:** full
 **Uses shared modules:** PLANS / can() / Stripe webhook
@@ -350,4 +350,4 @@ New, unnumbered (to architecture §6 with the implementation, like §6.12 for tr
 
 - 2026-12-15: spec drafted from brief 3.9 and architecture §2, §10, §17.
 - 2026-12-15 server: `stripe` 23.3.0 (API `2026-11-18.endive`); `stripeClient` + `billingService` (`syncCustomer`, `ensureCustomer`, `createCheckout` with open-session reuse and idempotency, `syncCheckout`, `createPortal`, cached `prices`, `cancelAll`, `handleWebhook`); routes `/billing/checkout|sync|portal`, webhook before `express.json()`, public `GET /plans`; `billingLimiter` per user; `StripeEvent` model (TTL, in `sync-indexes`); `/me` billing `interval`, `currentPeriodEndDay`, `endedAt`; account deletion cancels subscriptions (Stripe down → 503, lock lifted); `utils/safePath.js` + client parity test; a live key stops the server. Tests: checkout by role, P8 reuse, sync, portal, `/plans`, P12 limit, webhook (signature, sync, duplicates, out of order, retries), deletion, P7 carry-over. Architecture §8.1, §8.3, §9.2, §10.3, §17, §21, §22, §24 updated.
-- **Next:** client (after the server is live on Render).
+- 2026-12-15 client: plan picker (one `UpgradeProvider` in the layout, `UpgradeButton` everywhere: M1 for Free, M4/M5/M8 on saving, M27, M27a, Add attractions, `/plus`, `/billing`, Account page "Plan"), `/plus`, `/billing` (every §5.3 state, "Updating…" after the portal), `/billing/success` (`useCheckoutSync`: every 5 s, 7 calls, "Check again"), `/billing/cancelled` (M53 toast on the starting page), M29 banner (sessionStorage), M27a banner (localStorage, by `endedAt`), `/me` re-read on focus (at most once per 30 s) and after plan-related 403s (`plan:changed`). Copy in architecture §6.13 and `messages.js`; pure logic in `lib/billing.js` with tests. Navbar: "Wandr Plus" for guests and Free (from `sm` up when logged in), `<Link><Button/>` fixed.

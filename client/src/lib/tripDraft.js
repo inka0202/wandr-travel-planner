@@ -137,3 +137,14 @@ export const draftAction = ({ draft, query, user, now = new Date() }) => {
   if (!user) return 'restore';
   return user.emailVerified ? 'save' : 'verify';
 };
+
+// A save refused for one of these can't work until the plan changes; anything else can be retried.
+const BLOCKING_CODES = new Set([
+  'TRIP_LIMIT_MANUAL',
+  'TRIP_LIMIT_AI',
+  'TRIP_LIMIT_PLUS',
+  'TRIP_LIMIT_OVER_FREE',
+  'PARTNER_NO_TRIPS',
+  'EMAIL_NOT_VERIFIED',
+]);
+export const blocksSaving = (code) => BLOCKING_CODES.has(code);

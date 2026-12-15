@@ -4,6 +4,7 @@ import { TOKEN_KEY } from '@/lib/constants';
 import { clearDraft } from '@/lib/tripDraft';
 
 const AuthContext = createContext(null);
+const FOCUS_GAP_MS = 30_000;
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -14,7 +15,7 @@ export function AuthProvider({ children }) {
   const [account, setAccount] = useState(null);
   const fromMe = useCallback((data) => {
     setUser(data.user);
-    setAccount({ plan: data.plan, usage: data.usage });
+    setAccount({ plan: data.plan, usage: data.usage, billing: data.billing });
   }, []);
 
   // On mount: only call /auth/me if a token is actually present
@@ -69,25 +70,32 @@ export function AuthProvider({ children }) {
     }
   }, [fromMe]);
 
-  // A confirmation on another device shows up when the tab or the window gets focus again.
+  // A confirmation or plan change elsewhere shows up on focus or after a plan-related 403.
+  const loggedIn = Boolean(user);
   const unverified = Boolean(user && !user.emailVerified);
   useEffect(() => {
-    if (!unverified) return;
+    if (!loggedIn) return;
     // Switching back can fire both events at once: one /me is enough.
     let checking = false;
-    const check = async () => {
+    let lastAt = 0;
+    const check = async ({ type }) => {
       if (checking || document.visibilityState !== 'visible') return;
+      // Verified users: at most one /me per FOCUS_GAP_MS on focus.
+      if (type !== 'plan:changed' && !unverified && Date.now() - lastAt < FOCUS_GAP_MS) return;
       checking = true;
+      lastAt = Date.now();
       await refreshUser();
       checking = false;
     };
     document.addEventListener('visibilitychange', check);
     window.addEventListener('focus', check);
+    window.addEventListener('plan:changed', check);
     return () => {
       document.removeEventListener('visibilitychange', check);
       window.removeEventListener('focus', check);
+      window.removeEventListener('plan:changed', check);
     };
-  }, [unverified, refreshUser]);
+  }, [loggedIn, unverified, refreshUser]);
 
   const login = useCallback(
     async (email, password) => {
@@ -153,6 +161,7 @@ export function AuthProvider({ children }) {
         emailDelivery,
         plan: account?.plan ?? null,
         usage: account?.usage ?? null,
+        billing: account?.billing ?? null,
         setSearchesToday,
         login,
         register,

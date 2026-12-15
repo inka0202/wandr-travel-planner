@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
 import { updateAccount, changePassword } from '@/api/account';
@@ -6,6 +7,8 @@ import { FormField } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
 import { ResendVerification } from '@/components/auth/ResendVerification';
 import DeleteAccountDialog from '@/components/account/DeleteAccountDialog';
+import { UpgradeButton } from '@/components/billing/UpgradeButton';
+import { buttonClasses } from '@/components/ui/buttonClasses';
 import { displayNameChanged, normalizeDisplayName } from '@/lib/account';
 import { MESSAGES, errorMessage } from '@/lib/messages';
 
@@ -154,6 +157,30 @@ function PasswordSection() {
   );
 }
 
+// Partners have no plan to buy; unverified users get M11 from the upgrade button.
+function PlanSection() {
+  const { user, plan } = useAuth();
+  if (user.accountType === 'partner' || !plan) return null;
+  const onPlus = plan.key === 'plus';
+
+  return (
+    <Section title={MESSAGES.PLAN_TITLE}>
+      <p className="mb-4 text-navy-900">{onPlus ? MESSAGES.PLUS_TITLE : MESSAGES.PLAN_FREE}</p>
+      <div className="flex flex-wrap items-start gap-3">
+        <UpgradeButton />
+        {user.emailVerified && (
+          <Link
+            to="/billing"
+            className={buttonClasses({ variant: 'secondary', className: 'min-h-11' })}
+          >
+            {MESSAGES.BILLING_TITLE}
+          </Link>
+        )}
+      </div>
+    </Section>
+  );
+}
+
 function DeleteSection() {
   const [open, setOpen] = useState(false);
 
@@ -173,6 +200,7 @@ export default function AccountPage() {
     <div className="container max-w-2xl space-y-6 py-12">
       <h1 className="font-serif text-4xl text-navy-900">{MESSAGES.ACCOUNT_TITLE}</h1>
       <ProfileSection />
+      <PlanSection />
       <PasswordSection />
       <DeleteSection />
     </div>

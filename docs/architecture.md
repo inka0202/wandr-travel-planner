@@ -482,6 +482,37 @@ Agreed 2026-12-14 (trip editing spec §5). Titles and buttons are in **bold** in
 | —    | Toast after deleting                                                                              | Trip deleted                                                                                             | **New** |
 | —    | Trip with no attractions                                                                          | No attractions yet.                                                                                      | **New** |
 
+
+### 6.13 Wandr Plus
+
+Agreed 2026-12-15 (Wandr Plus spec §5). [n] comes from PLANS through the server, [price] from Stripe, [date] is the Warsaw day. Titles and buttons are in **bold** in the "When" column.
+
+| ID  | When                                                                 | Message                                                                                         | Source  |
+| --- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------- |
+| —   | Plan picker title (dialog; bottom sheet on mobile)                   | **Upgrade to Wandr Plus**                                                                       | **New** |
+| —   | Plan picker options ([n] from the two prices, rounded down)          | **Monthly** · **Yearly** · Save [n]% · [price] / month · [price] / year · incl. VAT              | **New** |
+| —   | Plan picker options, accessible group name                           | Billing period                                                                                  | **New** |
+| —   | Plan picker benefits                                                 | [n] searches a day · Up to [n] saved trips · Share trips with up to [n] people and chat together · [n] AI messages a day, in all your trips · Folders, destination comparison and forecast alerts | **New** |
+| —   | Plan picker and plans page small print                               | Cancel anytime. You keep Plus until the end of the period you've paid for.                      | **New** |
+| —   | Plan picker, Stripe test key                                         | Test mode: no real payment is taken. Use the card 4242 4242 4242 4242 with any future date and any CVC. | **New** |
+| —   | Plan picker buttons (**Continue to payment** shows Opening checkout… while waiting) | **Continue to payment** · **Cancel**                                             | **New** |
+| —   | Upgrade and billing buttons while offline                            | You're offline.                                                                                 | **New** |
+| —   | Success page buttons: M51 — **Continue**; M52 — **Check again** / **Go to my trips** | **Continue** · **Check again**                                                  | **New** |
+| —   | Plans page (`/plus`) title and subtitle; navbar link                 | **Wandr Plus** · Plan more trips, share them with friends and let AI help.                      | **New** |
+| —   | Plans page prices                                                    | [price] / month or [price] / year (save [n]%)                                                   | **New** |
+| —   | Plans page, guest                                                    | **Log in** · **Register**                                                                       | **New** |
+| —   | Plans page and billing page, Plus — **Manage billing**               | You're on Wandr Plus.                                                                           | **New** |
+| —   | Plans page and billing page, Partner                                 | Partner accounts can't buy Wandr Plus. To plan trips, register a separate user account.         | **New** |
+| —   | Comparison table (Free and Plus columns), row names                  | Searches a day · Saved trips · Sharing and group chat · AI assistant · Folders · Destination comparison · Forecast alerts | **New** |
+| —   | Comparison table cells                                               | Up to [n] people · [n] messages a day, in your AI trip · [n] messages a day, in all your trips · Included · Not included | **New** |
+| —   | Billing page title; account page link                                | **Billing**                                                                                     | **New** |
+| —   | Billing page, Free                                                   | You're on the Free plan.                                                                        | **New** |
+| —   | Billing page, renewing                                               | Wandr Plus · Monthly · Wandr Plus · Yearly · Renews on [date]                                   | **New** |
+| —   | Billing page, **Manage billing** hint                                | Change your card, see invoices or cancel.                                                       | **New** |
+| —   | Billing page and M29 banner button                                   | **Update card**                                                                                 | **New** |
+| —   | Billing page, back from the Customer Portal                          | Updating…                                                                                       | **New** |
+| —   | Account page, plan section                                           | **Plan** · Free · Wandr Plus                                                                    | **New** |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)

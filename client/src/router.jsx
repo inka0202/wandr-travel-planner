@@ -13,6 +13,9 @@ import PrivacyPage from '@/pages/PrivacyPage';
 import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import NotFoundPage from '@/pages/NotFoundPage';
+import PlusPage from '@/pages/PlusPage';
+import BillingPage from '@/pages/BillingPage';
+import BillingSuccessPage, { BillingCancelled } from '@/pages/BillingSuccessPage';
 import ErrorPage from '@/pages/ErrorPage';
 
 export const router = createBrowserRouter([
@@ -33,12 +36,16 @@ export const router = createBrowserRouter([
           { path: 'privacy', element: <PrivacyPage /> },
           { path: 'forgot-password', element: <ForgotPasswordPage /> },
           { path: 'reset-password', element: <ResetPasswordPage /> },
+          { path: 'plus', element: <PlusPage /> },
+          { path: 'billing/cancelled', element: <BillingCancelled /> },
           {
             element: <ProtectedRoute />,
             children: [
               { path: 'trips', element: <DashboardPage /> },
               { path: 'trips/:id', element: <TripPage /> },
               { path: 'account', element: <AccountPage /> },
+              { path: 'billing', element: <BillingPage /> },
+              { path: 'billing/success', element: <BillingSuccessPage /> },
               { path: 'profile', element: <Navigate to="/account" replace /> },
             ],
           },

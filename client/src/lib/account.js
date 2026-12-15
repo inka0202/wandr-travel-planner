@@ -9,6 +9,16 @@ export const normalizeDisplayName = (value) => (value ?? '').trim() || null;
 
 export const displayNameChanged = (saved, typed) => normalizeDisplayName(typed) !== (saved ?? null);
 
+// Shared trips don't exist yet, so M31a says 0 until sharing counts them.
+const SHARED_TRIPS = 0;
+
+// M31a first while Wandr Plus would be cancelled.
+export const deleteTexts = (user, planKey) => {
+  if (user.accountType === 'partner') return [MESSAGES.DELETE_TEXT_PARTNER];
+  const text = [MESSAGES.DELETE_TEXT_USER];
+  return planKey === 'plus' ? [MESSAGES.M31a(SHARED_TRIPS), ...text] : text;
+};
+
 /**
  * What the delete dialog does after DELETE /account.
  * @param {unknown} err  null on success

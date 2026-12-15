@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { TOKEN_KEY } from '@/lib/constants';
+import { isPlanChange } from '@/lib/billing';
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
@@ -19,6 +20,7 @@ api.interceptors.response.use(
       localStorage.removeItem(TOKEN_KEY);
       window.dispatchEvent(new CustomEvent('auth:expired'));
     }
+    if (isPlanChange(err)) window.dispatchEvent(new CustomEvent('plan:changed'));
     return Promise.reject(err);
   },
 );

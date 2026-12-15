@@ -6,11 +6,11 @@ import { deleteAccount } from '@/api/account';
 import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
-import { deleteOutcome } from '@/lib/account';
+import { deleteOutcome, deleteTexts } from '@/lib/account';
 import { MESSAGES } from '@/lib/messages';
 
 export default function DeleteAccountDialog({ open, onClose }) {
-  const { user, logout } = useAuth();
+  const { user, plan, logout } = useAuth();
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState(null);
@@ -42,8 +42,7 @@ export default function DeleteAccountDialog({ open, onClose }) {
     onClose();
   };
 
-  const text =
-    user.accountType === 'partner' ? MESSAGES.DELETE_TEXT_PARTNER : MESSAGES.DELETE_TEXT_USER;
+  const texts = deleteTexts(user, plan?.key);
 
   return (
     <Dialog open={open} onEscape={close} labelledBy="delete-title">
@@ -57,7 +56,11 @@ export default function DeleteAccountDialog({ open, onClose }) {
         <h2 id="delete-title" className="mb-3 font-serif text-2xl text-navy-900">
           {MESSAGES.DELETE_TITLE}
         </h2>
-        <p className="mb-4 text-navy-700">{text}</p>
+        {texts.map((text) => (
+          <p key={text} className="mb-4 text-navy-700">
+            {text}
+          </p>
+        ))}
         <FormField
           label="Password"
           name="delete-password"
