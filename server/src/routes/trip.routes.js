@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { verifyJWT } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { tripLimiter } from '../middleware/rateLimit.js';
+import { tripLimiter, inviteLimiter } from '../middleware/rateLimit.js';
 import { requireTripAccess } from '../middleware/requireTripAccess.js';
 import {
   createTrip,
@@ -15,6 +15,19 @@ import {
   tripIdValidator,
   updateTripValidator,
 } from '../validators/trip.validators.js';
+import {
+  inviteValidator,
+  memberValidator,
+  roleValidator,
+} from '../validators/sharing.validators.js';
+import {
+  inviteMember,
+  changeRole,
+  removeMember,
+  leaveTrip,
+  createLink,
+  revokeLink,
+} from '../controllers/sharing.controller.js';
 
 const router = Router();
 
@@ -27,5 +40,31 @@ router.post('/', createTripValidator, validate, createTrip);
 router.get('/:id', tripIdValidator, validate, requireTripAccess('view'), getTrip);
 router.patch('/:id', updateTripValidator, validate, requireTripAccess('edit'), updateTrip);
 router.delete('/:id', tripIdValidator, validate, requireTripAccess('delete'), deleteTrip);
+
+router.post(
+  '/:id/members',
+  inviteValidator,
+  validate,
+  inviteLimiter,
+  requireTripAccess('share'),
+  inviteMember,
+);
+router.patch(
+  '/:id/members/:userId',
+  roleValidator,
+  validate,
+  requireTripAccess('share'),
+  changeRole,
+);
+router.delete(
+  '/:id/members/:userId',
+  memberValidator,
+  validate,
+  requireTripAccess('removeMember'),
+  removeMember,
+);
+router.post('/:id/leave', tripIdValidator, validate, requireTripAccess('leave'), leaveTrip);
+router.post('/:id/link', tripIdValidator, validate, requireTripAccess('share'), createLink);
+router.delete('/:id/link', tripIdValidator, validate, requireTripAccess('revokeLink'), revokeLink);
 
 export default router;

@@ -628,7 +628,7 @@ Prerequisites (built before everything else):
 - **Auth:** `POST /auth/register` (changed: needs `termsAccepted`, sends verification), `POST /auth/register-partner`, `POST /auth/login`, `GET /auth/me` (changed, §10.3), `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`.
 - **Account:** `PATCH /account { displayName?, termsAccepted? }`, `POST /account/password`, `DELETE /account` (§9.5).
 - **Search:** `GET /geocode?q` (quotaService, returns `placeId`), `GET /attractions?lat&lng&start&end&place&radius` (optionalAuth, counting, ratings, placements; dates follow the trip rules with a past start allowed; a logged-in user's response adds `usage: { searchesToday }`).
-- **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete }` from `can()`); members: `POST /trips/:id/members`, `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link`; `GET /trips/:id/messages`, `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
+- **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`, `isNew`, `memberCount` and, when shared with them, `ownerName`; no member list or link), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete, canShare, shareDeniedCode, canLeave }` from `can()` and clears the caller's `seenAt`; the trip carries `members: [{ userId, name, role, addedAt, email? }]` and `ownerName`, with emails and `link` only for the owner, never the raw `members`, `formerMembers` or `shareLink`); members: `POST /trips/:id/members { email, role }` (→ `{ member, emailSent }`), `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link` (POST returns the existing link if there is one); `GET /trips/:id/messages`, `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
 - **Public:** `GET /public/trips/:token`, `POST /public/trips/:token/copy` (login required).
 - **Folders:** `GET/POST /folders`, `PATCH/DELETE /folders/:id`. **Ratings:** `GET /ratings?xid`, `POST /ratings` (create or update own), `DELETE /ratings/:xid`.
 - **Billing:** `POST /billing/checkout`, `/sync`, `/portal` (`trips` limiter → `verifyJWT` → `billing` limiter per user), `/webhook` (in `app.js`). `GET /plans` (public, `public` limiter): `{ free, plus, prices: { month, year } | null, testMode }` from PLANS and the cached Stripe prices, for `/plus` and the plan picker.
@@ -859,7 +859,7 @@ Prices live in Stripe; price IDs come from env (§22).
   "user": { "_id": "…", "email": "…", "displayName": null, "accountType": "user", "emailVerified": true, "isAdmin": false, "needsTerms": false },
   "plan": { "key": "free", "limits": { "…": "PLANS.free" }, "fixed": { "…": "the LIMITS the UI needs" } },
   "usage": { "searchesToday": 12, "aiMessagesToday": 1, "resetsAt": "2026-12-02T23:00:00.000Z" },
-  "trips": { "manual": 1, "ai": 0, "overFreeLimit": false },
+  "trips": { "manual": 1, "ai": 0, "overFreeLimit": false, "sharedOwned": 0 },
   "billing": { "status": "active", "currentPeriodEnd": "…", "cancelAtPeriodEnd": false, "paymentFailed": false, "interval": "year", "currentPeriodEndDay": "2027-01-15", "endedAt": null }
 }
 ```
@@ -972,6 +972,7 @@ Today's `MemoryStore` resets on every Render restart (audit §5). `middleware/ra
 | `search`             | IP        | 30 / 15 min (M3)                       | `/attractions`                            |
 | `trips`              | IP        | 200 / 15 min (today 100)               | `/trips`, `/folders`, `/ratings` writes, `/account` |
 | `public`             | IP        | 60 / 15 min                            | `/public/*`, placement clicks             |
+| `invites`            | user      | 20 / 15 min                            | `POST /trips/:id/members`                 |
 | `ai`                 | user      | 10 / 5 min                             | `POST /trips/:id/ai/messages`             |
 | `billing`            | user      | 10 / 15 min                            | checkout, sync, portal                    |
 | `socketConnect`      | IP        | 20 / min                               | Socket.IO handshake                       |
@@ -1016,7 +1017,7 @@ Ratings, placements, reports and admin are checked by account type in small guar
 ### 13.3 Rules
 
 - **REST:** `requireTripAccess(action)` loads the context, calls `assertCan`, sets `req.tripCtx`. **Socket.IO** calls the same `loadTripAccess` + `can()` on every event (§18).
-- **One access module:** only `access/`, `tripService`, `accountService` and the job services import `Trip`. A test fails if `Trip.find|update|delete|count|aggregate` appears elsewhere.
+- **One access module:** only `access/`, `tripService`, `sharingService` (members and the public link), `accountService` and the job services import `Trip`. A test fails if `Trip.find|update|delete|count|aggregate` appears elsewhere.
 - **Membership changes are atomic conditional updates.** An invite is `updateOne({ _id, 'members.user': { $ne: invitee }, 'members.7': { $exists: false } }, { $push: { members: entry } })`, so the 8-member limit (M15) holds under parallel invites.
 - **Denials are 403 or 404, never 401** (the client logs out on 401).
 

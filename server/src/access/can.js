@@ -89,12 +89,18 @@ export const can = async (ctx, action) => {
 
 // What the trip page may offer this user; the server still checks every action.
 export const accessSummary = async (ctx) => {
-  const [edit, del] = await Promise.all([can(ctx, 'edit'), can(ctx, 'delete')]);
+  const [edit, del, share, leave] = await Promise.all(
+    ['edit', 'delete', 'share', 'leave'].map((action) => can(ctx, action)),
+  );
   return {
     role: ctx.role,
     canEdit: edit.ok,
     editDeniedCode: edit.ok ? null : edit.code,
     canDelete: del.ok,
+    canShare: share.ok,
+    // Non-owners are never offered Share, so only the owner gets a code.
+    shareDeniedCode: share.ok || ctx.role !== 'owner' ? null : share.code,
+    canLeave: leave.ok,
   };
 };
 

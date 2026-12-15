@@ -120,6 +120,19 @@ describe('POST /api/public/trips/:token/copy', () => {
     assert.deepEqual((await User.findById(visitor.id).lean()).ownedTrips, { manual: 1, ai: 0 });
   });
 
+  it('keeps past dates as they are', async () => {
+    const visitor = await newUser();
+    const { token, trip } = await sharedTrip(await newUser());
+    const startDate = new Date('2020-05-01');
+    const endDate = new Date('2020-05-04');
+    await Trip.updateOne({ _id: trip._id }, { $set: { startDate, endDate } });
+
+    const res = await copy(token, visitor.auth);
+    assert.equal(res.status, 201);
+    const saved = await Trip.findById(res.body.trip._id).lean();
+    assert.deepEqual([saved.startDate, saved.endDate], [startDate, endDate]);
+  });
+
   it('needs a login', async () => {
     const { token } = await sharedTrip(await newUser());
     const res = await copy(token);

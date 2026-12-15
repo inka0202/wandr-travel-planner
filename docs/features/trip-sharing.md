@@ -50,7 +50,7 @@ Already settled and **not** reopened here: collaborators are added at once, no a
 | S18 | **`formerMembers` is written now**, before chat exists: removing or leaving records the person's name and reason (`removed` / `left`, architecture §9.2), and re-adding clears their entry (S4). The chat labels then work as soon as chat is built. |
 | S19 | **Email normalization stays as it is** (registration, login, forgot password); invites reuse it (S8). Changing it would be its own branch with a migration. |
 | S20 | **The frozen panel is only for trips that are shared.** An owner without Plus whose trip has no collaborators and no link gets M12 (as any Free owner); with collaborators or a link, the frozen panel with M24. |
-| S21 | **Invites have their own limit per owner account** (number in `BURST` in `config/plans.js`, proposed 20 per 15 minutes), on top of the `trips` limiter per IP. Over it: "Too many requests. Try again in 15 minutes." |
+| S21 | **Invites have their own limit per owner account** (`BURST.invites` in `config/plans.js`: 20 per 15 minutes), on top of the `trips` limiter per IP. Over it: "Too many requests. Try again in 15 minutes." |
 
 ## 3. Acceptance criteria
 
@@ -285,15 +285,15 @@ Validators: `email` with the same chain as login (`isEmail().normalizeEmail()`, 
 - **Link:** token = 32 random bytes, base64url (architecture §13.5), set only where `shareLink` is null, so two tabs get the same link. Revoking clears it; the next link has a new token (C5).
 - **[once Socket.IO]** remove, leave: `socketsLeave` + `chat:removed` here, the one place membership shrinks.
 
-**Rate limit.** `inviteLimiter` in `middleware/rateLimit.js`, after `verifyJWT`, keyed `u:<id>` like `billingLimiter`, numbers in `BURST.invites` (proposed `{ limit: 20, windowMs: 15 min }`, S21), message "Too many requests. Try again in 15 minutes.".
+**Rate limit.** `inviteLimiter` in `middleware/rateLimit.js`, after `verifyJWT`, keyed `u:<id>` like `billingLimiter`, numbers in `BURST.invites` (`{ limit: 20, windowMs: 15 min }`, S21), message "Too many requests. Try again in 15 minutes.".
 
 **Email (`emails/tripShared.js`).** `({ ownerName, title, startDate, endDate, role, link }) → { subject, text, html }` with the §5.5 texts; names and titles escaped with `escapeHtml`, owner without a name → "A Wandr user", no address anywhere. `link` = `<CLIENT_ORIGIN first entry>/trips/<id>`, as the verification link is built. Registered in `emails/index.js`.
 
 **Trip responses (S11).** Today `GET /trips/:id`, `PATCH /trips/:id` and `GET /trips` send the raw document, so every member gets the other members' IDs and the link token. Replace that with one view in `tripService`:
 
 - `GET /trips/:id`: the trip without `user`, `members`, `formerMembers`, `shareLink`, plus `members: [{ userId, name, role, addedAt, email? }]` (owner first, then by `addedAt`; `email` only when the caller is the owner), `ownerName`, `link` (owner only), and `access` gains `canShare`, `shareDeniedCode` (M12 / M24 / null) and `canLeave`. Opening it clears the caller's `seenAt` with a conditional update ("New" goes, S4).
-- `GET /trips`: each trip with `role`, `isNew` (`seenAt` null), `ownerName` for shared ones; no members or link.
-- Names come from one `User.find({ _id: { $in } }).select('displayName email')`.
+- `GET /trips`: each trip with `role`, `isNew` (`seenAt` null), `memberCount` (for M50a), `ownerName` for shared ones; no members or link. The deployed client reads `members.length` for M50a; until the client PR switches to `memberCount` it counts 0 collaborators, which is harmless because nobody can be invited before the client ships.
+- Names come from one `User.find({ _id: { $in } }).select('displayName email')` in `services/tripView.js`.
 
 **`/me`.** `trips.sharedOwned` = owned trips with more than one member, for M31a (`client/src/lib/account.js`).
 
@@ -315,7 +315,7 @@ Validators: `email` with the same chain as login (`isEmail().normalizeEmail()`, 
 
 ### 7.4 Tests
 
-- **Server:** `test/api.sharing.test.js` (every row of §8 "Automated" for invite, role, remove, leave, link; parallel invites for the 8th place; email budget used up and Brevo stubbed refusing → `emailSent: false`; the invite limit with its real numbers), `test/api.publicTrips.test.js` extended (copy cases, S10 past dates, member → `COPY_NOT_ALLOWED`), `test/api.trips.test.js` extended (no emails, link or member IDs for editors and viewers; `seenAt` cleared on open), `test/emails.tripShared.test.js` (escaping, no address, "A Wandr user"). `test/can.table.test.js` unchanged.
+- **Server:** `test/api.sharing.test.js` (every row of §8 "Automated" for invite, role, remove, leave, link; parallel invites for the 8th place; email budget used up and Brevo stubbed refusing → `emailSent: false`; the invite limit with its real numbers), `test/api.publicTrips.test.js` extended (copy cases, S10 past dates, member → `COPY_NOT_ALLOWED`), S11 and "New" cleared on open in `test/api.sharing.test.js`; `api.me` and `api.tripEditing` updated for `sharedOwned` and the new `access` fields, `test/tripSharedEmail.test.js` (escaping, "A Wandr user", viewer text). `test/can.table.test.js` unchanged.
 - **Client:** `test/sharing.test.js` (`lib/sharing.js`), `test/messages.test.js` picks up §6.14 by itself.
 
 ## 8. How to test
@@ -347,4 +347,5 @@ Validators: `email` with the same chain as login (`isEmail().normalizeEmail()`, 
 ## 9. Progress log ← what's done, what's left
 
 - 2026-12-15: spec drafted from UC-2, brief 3.4 and architecture §1–§2, §6.3, §13.
-- **Next:** server PR (§7.2, §7.4 server tests).
+- 2026-12-15 server: §7.2 built (`sharingService`, `tripView`, sharing routes, `inviteLimiter`, `tripShared` email, `formerMembers`, `/me` `sharedOwned`); 549 server tests pass.
+- **Next:** server PR; client (§7.3) after the server is live on Render.

@@ -1,0 +1,77 @@
+import User from '../models/User.js';
+
+// Never send the raw trip: member emails and the link token are for the owner only.
+
+const HIDDEN = ['__v', 'user', 'owner', 'members', 'formerMembers', 'shareLink'];
+
+const sameId = (a, b) => String(a) === String(b);
+
+const plain = (trip) => (typeof trip.toObject === 'function' ? trip.toObject() : { ...trip });
+
+const without = (obj, keys) => {
+  const copy = { ...obj };
+  for (const key of keys) delete copy[key];
+  return copy;
+};
+
+const usersById = async (ids, fields) => {
+  const users = await User.find({ _id: { $in: ids } })
+    .select(fields)
+    .lean();
+  return new Map(users.map((u) => [String(u._id), u]));
+};
+
+// Owner first, then by the date added.
+const byRole = (a, b) =>
+  (b.role === 'owner') - (a.role === 'owner') || new Date(a.addedAt) - new Date(b.addedAt);
+
+export const memberViews = async (members, { withEmails }) => {
+  const users = await usersById(
+    members.map((m) => m.user),
+    withEmails ? 'displayName email' : 'displayName',
+  );
+  return [...members].sort(byRole).map((m) => {
+    const u = users.get(String(m.user));
+    return {
+      userId: String(m.user),
+      name: u?.displayName ?? null,
+      role: m.role,
+      addedAt: m.addedAt,
+      ...(withEmails && { email: u?.email ?? null }),
+    };
+  });
+};
+
+export const tripDetails = async (trip, role) => {
+  const raw = plain(trip);
+  const isOwner = role === 'owner';
+  const members = await memberViews(raw.members ?? [], { withEmails: isOwner });
+  const owner = members.find((m) => m.role === 'owner');
+  return {
+    ...without(raw, HIDDEN),
+    members,
+    ownerName: owner?.name ?? null,
+    ...(isOwner && {
+      link: raw.shareLink
+        ? { token: raw.shareLink.token, createdAt: raw.shareLink.createdAt }
+        : null,
+    }),
+  };
+};
+
+export const tripSummaries = async (trips, userId) => {
+  const mine = (t) => t.members.find((m) => sameId(m.user, userId));
+  const sharedOwners = trips.filter((t) => mine(t)?.role !== 'owner').map((t) => t.owner);
+  const owners = await usersById(sharedOwners, 'displayName');
+  return trips.map((t) => {
+    const me = mine(t);
+    const role = me?.role;
+    return {
+      ...without(t, HIDDEN),
+      role,
+      isNew: me ? me.seenAt == null : false,
+      memberCount: t.members.length,
+      ...(role !== 'owner' && { ownerName: owners.get(String(t.owner))?.displayName ?? null }),
+    };
+  });
+};

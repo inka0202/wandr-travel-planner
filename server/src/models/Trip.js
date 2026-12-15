@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { LIMITS } from '../config/plans.js';
+import { LIMITS, PLANS } from '../config/plans.js';
 
 const { ObjectId } = mongoose.Schema.Types;
 
@@ -25,6 +25,17 @@ const memberSchema = new mongoose.Schema(
     seenAt: { type: Date, default: null },
     lastReadAt: { type: Date, default: null },
     folder: { type: ObjectId, ref: 'Folder', default: null },
+  },
+  { _id: false },
+);
+
+const formerMemberSchema = new mongoose.Schema(
+  {
+    user: { type: ObjectId, ref: 'User', required: true },
+    // Display name when they went; null = "A Wandr user"
+    name: { type: String, default: null, maxlength: 60 },
+    reason: { type: String, enum: ['removed', 'left'], required: true },
+    at: { type: Date, required: true },
   },
   { _id: false },
 );
@@ -84,8 +95,16 @@ const tripSchema = new mongoose.Schema(
       type: [memberSchema],
       default: [],
       validate: {
-        validator: (v) => v.length <= 8,
-        message: 'Maximum 8 members per trip',
+        validator: (v) => v.length <= PLANS.plus.maxMembers,
+        message: `Maximum ${PLANS.plus.maxMembers} members per trip`,
+      },
+    },
+    formerMembers: {
+      type: [formerMemberSchema],
+      default: [],
+      validate: {
+        validator: (v) => v.length <= LIMITS.formerMembersPerTrip,
+        message: `Maximum ${LIMITS.formerMembersPerTrip} former members per trip`,
       },
     },
     shareLink: { type: shareLinkSchema, default: null },

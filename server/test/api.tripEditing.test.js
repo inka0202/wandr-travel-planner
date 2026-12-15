@@ -86,6 +86,9 @@ describe('GET /trips/:id access', () => {
       canEdit: true,
       editDeniedCode: null,
       canDelete: true,
+      canShare: false,
+      shareDeniedCode: 'PLUS_REQUIRED',
+      canLeave: false,
     });
   });
 
@@ -99,6 +102,9 @@ describe('GET /trips/:id access', () => {
       canEdit: true,
       editDeniedCode: null,
       canDelete: false,
+      canShare: false,
+      shareDeniedCode: null,
+      canLeave: true,
     });
   });
 
