@@ -70,6 +70,11 @@ export const MESSAGES = Object.freeze({
   M31a: (n) =>
     `Deleting your account cancels Wandr Plus at once, with no refund. Trips you own are deleted, including ${n} shared trips; their members will lose them.`,
   M31b: 'Deleting your account ends your featured placements at once, with no refund, including any waiting for approval.',
+  M51: "You're on Wandr Plus. Your new limits work right away.",
+  M52: "We haven't received confirmation of your payment yet. This usually takes a few minutes.",
+  M53: "Checkout cancelled. You haven't been charged.",
+  M54: (date) => `Your plan won't renew. You can resume it before ${date} in Manage billing.`,
+  M55: "You already started a payment. We'll take you back to it.",
   UPGRADE: 'Upgrade to Wandr Plus',
 
   // AI assistant

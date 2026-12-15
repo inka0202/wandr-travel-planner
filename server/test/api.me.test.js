@@ -2,7 +2,7 @@ import { describe, it, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import User from '../src/models/User.js';
 import { PLANS } from '../src/config/plans.js';
-import { startTestApp, assertNoRealFetch, ipFactory } from './helpers/testApp.js';
+import { startTestApp, assertNoRealFetch, ipFactory, TEST_STRIPE } from './helpers/testApp.js';
 import { registerUser, PASSWORD } from './helpers/users.js';
 
 const ctx = await startTestApp();
@@ -83,6 +83,9 @@ describe('GET /api/auth/me', () => {
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,
       paymentFailed: false,
+      interval: null,
+      currentPeriodEndDay: null,
+      endedAt: null,
     });
   });
 
@@ -114,13 +117,20 @@ describe('GET /api/auth/me', () => {
       assert.deepEqual(body.plan.limits, PLANS[key]);
     }
 
-    await setUser(id, { 'stripe.status': 'past_due', 'stripe.cancelAtPeriodEnd': true });
+    await setUser(id, {
+      'stripe.status': 'past_due',
+      'stripe.cancelAtPeriodEnd': true,
+      'stripe.priceId': TEST_STRIPE.priceYearly,
+    });
     const { billing } = await me(token);
     assert.deepEqual(billing, {
       status: 'past_due',
       currentPeriodEnd: periodEnd.toISOString(),
       cancelAtPeriodEnd: true,
       paymentFailed: true,
+      interval: 'year',
+      currentPeriodEndDay: '2027-01-01',
+      endedAt: null,
     });
   });
 

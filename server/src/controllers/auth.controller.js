@@ -12,7 +12,8 @@ import { sendVerificationEmail, emailErrorCode } from '../services/verificationS
 import { hasRoom } from '../services/emailService.js';
 import { startReset } from '../services/passwordResetService.js';
 import { searchesToday } from '../services/searchCounter.js';
-import { nextMidnight, WARSAW } from '../utils/days.js';
+import { dayKey, nextMidnight, WARSAW } from '../utils/days.js';
+import { intervalOf } from '../services/billingService.js';
 
 const UI_LIMITS = Object.freeze({
   chatMessageMaxChars: LIMITS.chatMessageMaxChars,
@@ -89,6 +90,10 @@ export const me = asyncHandler(async (req, res) => {
       currentPeriodEnd: stripe.currentPeriodEnd ?? null,
       cancelAtPeriodEnd: stripe.cancelAtPeriodEnd ?? false,
       paymentFailed: stripe.status === 'past_due',
+      interval: intervalOf(stripe.priceId),
+      currentPeriodEndDay: stripe.currentPeriodEnd ? dayKey(WARSAW, stripe.currentPeriodEnd) : null,
+      // The client's key for dismissing the downgrade banner.
+      endedAt: stripe.endedAt ?? null,
     },
   });
 });

@@ -103,6 +103,9 @@ export const LIMITS = deepFreeze({
   attractionsCacheTtlHours: 24,
   attractionRadiiMeters: [5000],
   searchLogDays: 30,
+  plusCheckoutMinutes: 30,
+  stripePricesCacheTtlMinutes: 60,
+  stripeEventDays: 30,
 });
 
 export const BUDGETS = deepFreeze({

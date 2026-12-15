@@ -368,3 +368,28 @@ describe('geocoding', () => {
     assert.equal('rate' in cached.body.attractions[0], false);
   });
 });
+
+describe("plan changes keep today's count", () => {
+  it('100 searches on Plus, then Plus ends: the next new search is over the Free limit', async () => {
+    stubOtm();
+    const user = await newUser({ fields: { 'stripe.status': 'active' } });
+    await seed(`u:${user.id}`, 100);
+    assert.equal((await asUser(user).get(search())).status, 200);
+
+    await User.updateOne({ _id: user.id }, { $set: { 'stripe.status': 'canceled' } });
+    const over = await asUser(user).get(search({ end: '2027-05-04' }));
+    assert.equal(over.status, 429);
+    assert.equal(over.body.error.code, 'DAILY_SEARCH_LIMIT');
+    assert.equal(over.body.error.details.plan, 'free');
+  });
+
+  it('a Free user at the limit who upgrades can search again the same day', async () => {
+    stubOtm();
+    const user = await newUser();
+    await seed(`u:${user.id}`, PLANS.free.searchesPerDay);
+    assert.equal((await asUser(user).get(search())).status, 429);
+    await User.updateOne({ _id: user.id }, { $set: { 'stripe.status': 'active' } });
+    assert.equal((await asUser(user).get(search())).status, 200);
+    assert.equal(await countOf(`u:${user.id}`), PLANS.free.searchesPerDay + 1);
+  });
+});

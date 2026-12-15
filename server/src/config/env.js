@@ -17,6 +17,11 @@ if (secretError) {
   process.exit(1);
 }
 
+if (/^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? '')) {
+  console.error('❌ STRIPE_SECRET_KEY is a live key; only test keys are allowed');
+  process.exit(1);
+}
+
 const { origins: clientOrigins, error: originsError } = parseOrigins(process.env.CLIENT_ORIGIN);
 if (originsError) {
   console.error(`❌ ${originsError}`);
@@ -38,4 +43,10 @@ export const env = {
   BREVO_API_KEY: process.env.BREVO_API_KEY,
   EMAIL_FROM: process.env.EMAIL_FROM,
   EMAIL_FROM_NAME: process.env.EMAIL_FROM_NAME || 'Wandr',
+  // Lazy: without them billing answers 503 PAYMENTS_UNAVAILABLE.
+  STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
+  STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
+  STRIPE_PRICE_PLUS_MONTHLY: process.env.STRIPE_PRICE_PLUS_MONTHLY,
+  STRIPE_PRICE_PLUS_YEARLY: process.env.STRIPE_PRICE_PLUS_YEARLY,
+  STRIPE_TEST_MODE: (process.env.STRIPE_SECRET_KEY ?? '').startsWith('sk_test_'),
 };

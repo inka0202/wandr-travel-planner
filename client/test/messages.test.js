@@ -18,6 +18,7 @@ const filled = {
   M34: M.M34('[time]'),
   M38: M.M38('[destination]'),
   M50a: M.M50a('[n]'),
+  M54: M.M54('[date]'),
   M44a: M.M44a('[n]'),
   M44b: M.M44b('[n]'),
   M45a: M.M45a('[n]'),

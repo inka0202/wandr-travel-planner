@@ -1,5 +1,5 @@
 // past_due keeps Plus while Stripe retries the payment.
-const PLUS_STATUSES = new Set(['active', 'trialing', 'past_due']);
+export const PLUS_STATUSES = new Set(['active', 'trialing', 'past_due']);
 
 export const planKeyOf = (user) => {
   if (!user) return 'guest';
