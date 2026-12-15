@@ -513,6 +513,33 @@ Agreed 2026-12-15 (Wandr Plus spec §5). [n] comes from PLANS through the server
 | —   | Billing page, back from the Customer Portal                          | Updating…                                                                                       | **New** |
 | —   | Account page, plan section                                           | **Plan** · Free · Wandr Plus                                                                    | **New** |
 
+### 6.14 Trip sharing
+
+Agreed 2026-12-15 (trip sharing spec §5). [email] is the account's own stored address; [owner name] falls back to "A Wandr user" (§6.7). Titles and buttons are in **bold** in the "When" column.
+
+| ID   | When                                                                                          | Message                                                                                         | Source  |
+| ---- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------- |
+| M56  | Person added, email sent (toast)                                                              | Added. They'll find the trip in their My Trips.                                                 | **New** |
+| M56a | Person added, email not sent (toast)                                                          | Added. We couldn't email them, but the trip is in their My Trips.                               | **New** |
+| M57  | Invalid email in the invite form                                                              | Enter a valid email address                                                                     | **New** |
+| M58  | Remove confirmation: **Remove this person?** — **Remove** / **Cancel**                        | They'll lose access to the trip and its chat.                                                   | **New** |
+| M59  | Revoke confirmation: **Revoke this link?** — **Revoke link** / **Cancel**                     | Anyone with it will lose access. A new link will have a different address.                      | **New** |
+| M60  | Public link revoked, unknown or deleted (one page for every reason)                           | This link doesn't work anymore. Ask the person who shared it for a new one.                     | **New** |
+| M61  | A member presses "Save a copy" on the link page — **Go to my trips**                          | You're already in this trip, so you don't need a copy.                                          | **New** |
+| —    | Under M20, logged in — **Go to my trips**                                                     | You're logged in as [email].                                                                    | **New** |
+| —    | Sharing panel title; count; owner row                                                         | **Share trip** · [n] of 8 people · [Owner name] (you) · Owner                                   | **New** |
+| —    | Sharing panel, no collaborators                                                               | Add people to plan this trip together.                                                          | **New** |
+| —    | Invite form (label, placeholder, roles, button with Adding… while waiting)                    | Email · name@example.com · **Editor** · **Viewer** · **Add**                                    | **New** |
+| —    | Invite form, role hint                                                                        | Editors can change the trip. Viewers can only look and chat.                                    | **New** |
+| —    | Public link hint                                                                              | Anyone with the link can see the title, dates, attractions and forecast. They can't see notes, people or the chat. | **New** |
+| —    | Public link buttons                                                                           | **Create link** · **Copy link** · **Revoke link**                                               | **New** |
+| —    | Clipboard failed                                                                              | Couldn't copy. Select the link and copy it.                                                     | **New** |
+| —    | Toasts                                                                                        | Role updated · Link copied · You left the trip. · Copy saved to My Trips — **Open**              | **New** |
+| —    | Trip page and My Trips card, shared trip                                                      | Shared by [owner name] · Editor · Viewer · **Leave trip**                                       | **New** |
+| —    | Link page label; guest prompt (**Log in** / **Register**); guest footer (**Register**)        | Shared trip · Log in to save a copy · Plan your own trips with Wandr.                           | **New** |
+| —    | Sharing email subject                                                                         | [Owner name] shared "[Trip title]" with you                                                     | UC-2 step 9 |
+| —    | Sharing email body — **Open trip**                                                            | [Owner name] added you to "[Trip title]" on Wandr as an editor. (or "as a viewer.") · [start date] – [end date] · You can leave this trip at any time from the trip page. | **New** |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)
