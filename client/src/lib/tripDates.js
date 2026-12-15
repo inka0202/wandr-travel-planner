@@ -17,9 +17,9 @@ export const MAX_YEARS_AHEAD = 2;
 const pad = (n) => String(n).padStart(2, '0');
 
 /** The latest allowed start date, 'YYYY-MM-DD'. */
-export const maxStartISO = (now = new Date()) => {
+export const maxStartISO = (now = new Date(), yearsAhead = MAX_YEARS_AHEAD) => {
   const latest = new Date(
-    Date.UTC(now.getUTCFullYear() + MAX_YEARS_AHEAD, now.getUTCMonth(), now.getUTCDate()),
+    Date.UTC(now.getUTCFullYear() + yearsAhead, now.getUTCMonth(), now.getUTCDate()),
   );
   return `${latest.getUTCFullYear()}-${pad(latest.getUTCMonth() + 1)}-${pad(latest.getUTCDate())}`;
 };

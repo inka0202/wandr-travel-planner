@@ -1,23 +1,13 @@
 import { Link } from 'react-router-dom';
 import { MapPin, Calendar, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { deleteTrip as deleteTripApi } from '@/api/trips';
+import { useCallback, useState } from 'react';
+import DeleteTripDialog from '@/components/trips/DeleteTripDialog';
 import { fmtRange } from '@/lib/dates';
+import { MESSAGES } from '@/lib/messages';
 
 export default function TripCard({ trip, onDeleted }) {
   const [confirming, setConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-
-  const handleDelete = async () => {
-    setDeleting(true);
-    try {
-      await deleteTripApi(trip._id);
-      onDeleted?.(trip._id);
-    } catch {
-      setDeleting(false);
-      setConfirming(false);
-    }
-  };
+  const handleDeleted = useCallback(() => onDeleted?.(trip._id), [onDeleted, trip._id]);
 
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl bg-white shadow-card">
@@ -51,33 +41,26 @@ export default function TripCard({ trip, onDeleted }) {
           >
             View trip →
           </Link>
-          {!confirming ? (
+          {trip.role === 'owner' && (
             <button
+              type="button"
               onClick={() => setConfirming(true)}
-              aria-label="Delete trip"
-              className="p-1 text-navy-300 hover:text-red-600"
+              aria-label={MESSAGES.DELETE_TRIP}
+              className="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-full text-navy-400 hover:bg-red-50 hover:text-red-700"
             >
-              <Trash2 size={16} />
+              <Trash2 size={18} />
             </button>
-          ) : (
-            <div className="flex items-center gap-1">
-              <button
-                onClick={handleDelete}
-                disabled={deleting}
-                className="px-2 py-1 text-xs font-medium text-red-700 hover:text-red-800"
-              >
-                {deleting ? '…' : 'Delete'}
-              </button>
-              <button
-                onClick={() => setConfirming(false)}
-                className="px-2 py-1 text-xs text-navy-500 hover:text-navy-700"
-              >
-                Cancel
-              </button>
-            </div>
           )}
         </div>
       </div>
+      {trip.role === 'owner' && (
+        <DeleteTripDialog
+          trip={trip}
+          open={confirming}
+          onClose={() => setConfirming(false)}
+          onDeleted={handleDeleted}
+        />
+      )}
     </article>
   );
 }

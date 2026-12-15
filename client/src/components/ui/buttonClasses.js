@@ -11,6 +11,10 @@ const variants = {
   danger: 'bg-red-700 text-white hover:bg-red-800 focus:ring-red-700',
 };
 
+// After the variant, so a disabled button of any variant looks the same: grey, not clickable.
+const DISABLED =
+  'disabled:cursor-not-allowed disabled:bg-navy-100 disabled:text-navy-400 disabled:shadow-none';
+
 const sizes = {
   sm: 'px-3 py-1.5 text-sm',
   md: 'px-6 py-3 text-base',
@@ -27,6 +31,7 @@ export const buttonClasses = ({
     'inline-flex items-center justify-center gap-2 rounded-lg font-semibold shadow-soft',
     'transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-cream',
     variants[variant],
+    DISABLED,
     sizes[size],
     fullWidth && 'w-full',
     className,

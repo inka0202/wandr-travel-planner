@@ -1,11 +1,13 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useFetch } from '@/hooks/useFetch';
 import { listTrips } from '@/api/trips';
 import TripCard from '@/components/trips/TripCard';
 import { DraftBanner } from '@/components/trips/DraftBanner';
 import { Button } from '@/components/ui/Button';
+import { buttonClasses } from '@/components/ui/buttonClasses';
+import { Toast } from '@/components/ui/Toast';
 import { MESSAGES } from '@/lib/messages';
 
 export default function DashboardPage() {
@@ -16,18 +18,27 @@ export default function DashboardPage() {
     if (data) setTrips(data);
   }, [data]);
 
-  const handleDeleted = (id) => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [toast, setToast] = useState(location.state?.toast ?? null);
+  const hideToast = useCallback(() => setToast(null), []);
+
+  // Shown once: a reload or Back must not bring it back.
+  useEffect(() => {
+    if (location.state?.toast) navigate(location.pathname, { replace: true, state: null });
+  }, [location, navigate]);
+
+  const handleDeleted = useCallback((id) => {
     setTrips((current) => current.filter((t) => t._id !== id));
-  };
+    setToast(MESSAGES.TRIP_DELETED);
+  }, []);
 
   return (
     <div className="container py-10">
       <div className="mb-8 flex items-center justify-between">
         <h1 className="font-serif text-3xl text-navy-900 sm:text-4xl">Your trips</h1>
-        <Link to="/">
-          <Button variant="primary">
-            <Plus size={16} className="mr-1 inline" /> New trip
-          </Button>
+        <Link to="/" className={buttonClasses({ variant: 'primary' })}>
+          <Plus size={16} /> New trip
         </Link>
       </div>
       <DraftBanner className="mb-8" />
@@ -56,8 +67,8 @@ export default function DashboardPage() {
             Start by searching for a destination — you can save trips you like and come back to them
             anytime.
           </p>
-          <Link to="/">
-            <Button variant="primary">Plan your first trip</Button>
+          <Link to="/" className={buttonClasses({ variant: 'primary' })}>
+            Plan your first trip
           </Link>
         </div>
       )}
@@ -69,6 +80,7 @@ export default function DashboardPage() {
           ))}
         </div>
       )}
+      <Toast message={toast} onDone={hideToast} />
     </div>
   );
 }

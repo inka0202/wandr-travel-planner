@@ -447,6 +447,36 @@ From the email verification, password reset and account settings specs (section 
 | Deletion incomplete (home page)                         | Your account has been closed, but we couldn't remove all of its data yet. It will be removed soon.        | **New** |
 | Terms modal                                             | §6.9                                                                                                       | §6.9    |
 
+### 6.12 Trip editing
+
+Agreed 2026-12-14 (trip editing spec §5). Titles and buttons are in **bold** in the "When" column.
+
+| ID   | When                                                                                              | Message                                                                                                  | Source  |
+| ---- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------- |
+| M44  | Title empty                                                                                             | Add a title for this trip                                                                                | **New** |
+| M44a | Title too long                                                                                          | Titles can be up to [n] characters                                                                       | **New** |
+| M44b | Notes too long                                                                                          | Notes can be up to [n] characters                                                                        | **New** |
+| M45  | End date before start date                                                                              | The end date can't be before the start date                                                              | **New** |
+| M45a | Trip too long                                                                                           | A trip can be up to [n] days long                                                                        | **New** |
+| M45b | Start date moved into the past                                                                          | The start date can't be in the past                                                                      | **New** |
+| M45c | Start date too far ahead                                                                                | The start date can be up to [years] years ahead                                                          | **New** |
+| M46  | Attraction limit reached                                                                                | A trip can have up to [n] attractions. Remove one to add another.                                        | **New** |
+| M48  | Cancel or Reload with unsaved changes: **Discard your changes?** — **Discard** / **Keep editing**       | Your changes to this trip won't be saved.                                                                | **New** |
+| M48a | Leaving the page with unsaved changes: **Leave without saving?** — **Leave** / **Keep editing**         | Your changes to this trip won't be saved.                                                                | **New** |
+| M49  | Deleting a trip failed                                                                            | Couldn't delete this trip. Try again in a moment.                                                        | **New** |
+| M50  | Delete, trip not shared: **Delete this trip?** — **Delete trip** / **Cancel**                     | This can't be undone.                                                                                    | **New** |
+| M50a | Delete, trip shared ([n] = collaborators): **Delete this trip?** — **Delete trip** / **Cancel**   | It will also be removed for the [n] people you shared it with, together with its chat. This can't be undone. | **New** |
+| M49a | Save while offline                                                                                      | You're offline. Keep this page open and save when you're back online.                                    | **New** |
+| —    | Trip page buttons (edit mode: **Save changes** shows Saving… while saving)                              | **Edit** · **Save changes** · **Cancel** · **Reload**                                                    | **New** |
+| —    | Toast after saving                                                                                      | Changes saved                                                                                            | **New** |
+| —    | Destination in edit mode                                                                                | The destination can't be changed after saving.                                                           | **New** |
+| —    | Attraction row buttons (icon buttons, accessible names)                                                 | **Move up** · **Move down** · **Remove**                                                                 | **New** |
+| —    | Below the attraction list; in the panel: **Add** / **Added**                                            | Add attractions                                                                                          | **New** |
+| —    | Add attractions panel title                                                                             | Add attractions near [destination]                                                                       | **New** |
+| —    | Add attractions panel hint ([used] from the latest search, [limit] from `/me`)                          | Each new search uses 1 of today's searches ([used]/[limit]).                                             | **New** |
+| —    | Toast after deleting                                                                              | Trip deleted                                                                                             | **New** |
+| —    | Trip with no attractions                                                                          | No attractions yet.                                                                                      | **New** |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)

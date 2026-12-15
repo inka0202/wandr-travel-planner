@@ -20,7 +20,7 @@ export default function AttractionCard({ attraction, isFavorited, onToggleFavori
           aria-label={isFavorited ? 'Unsave attraction' : 'Save attraction'}
           aria-pressed={isFavorited}
           className={clsx(
-            'shrink-0 rounded-full p-1.5 transition-colors',
+            '-mr-2 -mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors',
             isFavorited
               ? 'text-orange-600 hover:bg-orange-50'
               : 'text-navy-300 hover:bg-orange-50 hover:text-orange-600',

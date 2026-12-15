@@ -1,6 +1,6 @@
 # Trip editing
 
-**Status:** draft
+**Status:** done
 **Priority:** Protect (UC-4, core path UC-1 → UC-4)
 **Risk level:** full
 **Uses shared modules:** PLANS / quotaService / can()
@@ -397,4 +397,27 @@ delete flow, 2. edit mode; each commit passes lint, format and tests on its own)
   Free limit and after a deletion; role in the list; every validation case; past trip saved with
   only notes changed; order kept; `/me` limits; no provider call on open). **Left:** the website
   PR (two commits) after the server is live.
+- 2026-12-15: Website commit 1 (read-only page and delete): `DeleteTripDialog` (M50 / M50a, M49; an
+  already deleted trip counts as deleted) used by the trip page and the card (owner only, by
+  `role`); `ui/Toast` and "Trip deleted" on My Trips (router state, shown once); trip page with the
+  title, the M23 / M26 / M27 note from `access` (`messages.js#codeMessage`), forecast states
+  (`lib/tripView.js#forecastState`: M40a, M40, loading, M36), notes, numbered list and markers,
+  "No attractions yet."; map icons built once; one-finger drag off on touch screens; ForecastStrip
+  scrolls sideways; 44 px delete and heart buttons; `<Link><Button/>` fixed on the trip error state
+  and My Trips; header no longer sticky. Copy M49, M50, M50a, toast and empty list in architecture
+  §6.12. `updateTripNotes` removed (unused). Tests: `tripView.test.js` (3 time zones), messages.
+  Audit items marked. **Left:** commit 2 (edit mode); the "⋯" menu on mobile comes with Edit.
+- 2026-12-15: Website commit 2 (edit mode): `lib/tripEdit.js` (state from the trip, reducer for
+  set / add / remove / move, `isDirty`, `validateEdit` with M44–M46 and limits from `/me`, the
+  past-start rule only on a changed start, `updatePayload`); `AuthContext` keeps `plan` and `usage`
+  from `/me` (also refreshed after login and registration) and `setSearchesToday`;
+  `components/trips/TripEditor` (fields, locked destination, notes counter from 90%, sticky action
+  bar on mobile, save with 409 / 404 / 403 / offline / no response handling, `useBlocker` + M48a,
+  `beforeunload`, M48 on Cancel and Reload), `AttractionEditList` (Move up / Move down / Remove,
+  44 px, native drag only with a mouse), `AddAttractionsPanel` (dates taken when it opens, so
+  changing them doesn't fire searches; hint "[used]/[limit]"; Add / Added; M46; M1 / M3 / M35 /
+  M35a), `ui/ConfirmDialog`; `api/trips.js#updateTrip`; copy M44–M48a, M49a and the edit-mode
+  buttons in architecture §6.12. Tests: `tripEdit.test.js` (reducer, dirty, every validation
+  message, M45b under 3 time zones, payload), messages. **Deviation:** no "⋯" menu on mobile; Edit
+  and Delete sit side by side and wrap (decide on review).
 

@@ -10,6 +10,12 @@ export function AuthProvider({ children }) {
   const [isLoading, setIsLoading] = useState(true);
   // Whether registration's verification email went out; this session only, for the banner.
   const [emailDelivery, setEmailDelivery] = useState(null);
+  // From /me only: login and register don't send the plan or today's usage.
+  const [account, setAccount] = useState(null);
+  const fromMe = useCallback((data) => {
+    setUser(data.user);
+    setAccount({ plan: data.plan, usage: data.usage });
+  }, []);
 
   // On mount: only call /auth/me if a token is actually present
   useEffect(() => {
@@ -25,7 +31,7 @@ export function AuthProvider({ children }) {
         timeout: 60_000, // 60s — tolerates Render cold start (~30–60s)
       })
       .then((r) => {
-        if (!cancelled) setUser(r.data.user);
+        if (!cancelled) fromMe(r.data);
       })
       .catch((err) => {
         // Only a 401 means the token is bad. Timeouts, network errors and 5xx
@@ -40,13 +46,14 @@ export function AuthProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [fromMe]);
 
   // Listen for 401s fired by the axios interceptor
   useEffect(() => {
     const onExpired = () => {
       localStorage.removeItem(TOKEN_KEY);
       setUser(null);
+      setAccount(null);
     };
     window.addEventListener('auth:expired', onExpired);
     return () => window.removeEventListener('auth:expired', onExpired);
@@ -56,11 +63,11 @@ export function AuthProvider({ children }) {
   const refreshUser = useCallback(async () => {
     try {
       const { data } = await api.get('/auth/me');
-      setUser(data.user);
+      fromMe(data);
     } catch {
       // keep the current user
     }
-  }, []);
+  }, [fromMe]);
 
   // A confirmation on another device shows up when the tab or the window gets focus again.
   const unverified = Boolean(user && !user.emailVerified);
@@ -82,28 +89,45 @@ export function AuthProvider({ children }) {
     };
   }, [unverified, refreshUser]);
 
-  const login = useCallback(async (email, password) => {
-    const { data } = await api.post('/auth/login', { email, password });
-    localStorage.setItem(TOKEN_KEY, data.token);
-    setEmailDelivery(null);
-    setUser(data.user);
-    return data.user;
-  }, []);
+  const login = useCallback(
+    async (email, password) => {
+      const { data } = await api.post('/auth/login', { email, password });
+      localStorage.setItem(TOKEN_KEY, data.token);
+      setEmailDelivery(null);
+      setUser(data.user);
+      refreshUser();
+      return data.user;
+    },
+    [refreshUser],
+  );
 
-  const register = useCallback(async (email, password, displayName) => {
-    const { data } = await api.post('/auth/register', {
-      email,
-      password,
-      displayName,
-      termsAccepted: true,
-    });
-    localStorage.setItem(TOKEN_KEY, data.token);
-    setEmailDelivery({ sent: data.emailSent, error: data.emailError });
-    setUser(data.user);
-    return data.user;
-  }, []);
+  const register = useCallback(
+    async (email, password, displayName) => {
+      const { data } = await api.post('/auth/register', {
+        email,
+        password,
+        displayName,
+        termsAccepted: true,
+      });
+      localStorage.setItem(TOKEN_KEY, data.token);
+      setEmailDelivery({ sent: data.emailSent, error: data.emailError });
+      setUser(data.user);
+      refreshUser();
+      return data.user;
+    },
+    [refreshUser],
+  );
 
   const updateUser = useCallback((next) => setUser(next), []);
+
+  // A search answers with the new count, so the hint stays right without another /me.
+  const setSearchesToday = useCallback(
+    (searchesToday) =>
+      setAccount((current) =>
+        current ? { ...current, usage: { ...current.usage, searchesToday } } : current,
+      ),
+    [],
+  );
 
   // A password change returns a new token; other tabs here share it through localStorage.
   const setToken = useCallback((token) => localStorage.setItem(TOKEN_KEY, token), []);
@@ -118,6 +142,7 @@ export function AuthProvider({ children }) {
     clearDraft();
     setEmailDelivery(null);
     setUser(null);
+    setAccount(null);
   }, []);
 
   return (
@@ -126,6 +151,9 @@ export function AuthProvider({ children }) {
         user,
         isLoading,
         emailDelivery,
+        plan: account?.plan ?? null,
+        usage: account?.usage ?? null,
+        setSearchesToday,
         login,
         register,
         logout,

@@ -7,7 +7,7 @@ export const listTrips = async () => {
 
 export const getTrip = async (id) => {
   const { data } = await api.get(`/trips/${id}`);
-  return data.trip;
+  return { trip: data.trip, access: data.access };
 };
 
 export const createTrip = async (payload) => {
@@ -15,8 +15,8 @@ export const createTrip = async (payload) => {
   return data.trip;
 };
 
-export const updateTripNotes = async (id, notes) => {
-  const { data } = await api.patch(`/trips/${id}`, { notes });
+export const updateTrip = async (id, payload) => {
+  const { data } = await api.patch(`/trips/${id}`, payload);
   return data.trip;
 };
 

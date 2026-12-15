@@ -101,6 +101,45 @@ export const MESSAGES = Object.freeze({
   M42: 'Payments are unavailable right now. Try again in a moment.',
   M43: 'Something went wrong. Try again in a moment.',
 
+  // Trip editing
+  M44: 'Add a title for this trip',
+  M44a: (n) => `Titles can be up to ${n} characters`,
+  M44b: (n) => `Notes can be up to ${n} characters`,
+  M45: "The end date can't be before the start date",
+  M45a: (n) => `A trip can be up to ${n} days long`,
+  M45b: "The start date can't be in the past",
+  M45c: (years) => `The start date can be up to ${years} years ahead`,
+  M46: (n) => `A trip can have up to ${n} attractions. Remove one to add another.`,
+  M48: "Your changes to this trip won't be saved.",
+  M48a: "Your changes to this trip won't be saved.",
+  M49: "Couldn't delete this trip. Try again in a moment.",
+  M49a: "You're offline. Keep this page open and save when you're back online.",
+  M50: "This can't be undone.",
+  M50a: (n) =>
+    `It will also be removed for the ${n} people you shared it with, together with its chat. This can't be undone.`,
+  DELETE_TRIP_TITLE: 'Delete this trip?',
+  DELETE_TRIP: 'Delete trip',
+  TRIP_DELETED: 'Trip deleted',
+  NO_ATTRACTIONS_YET: 'No attractions yet.',
+  EDIT: 'Edit',
+  SAVE_CHANGES: 'Save changes',
+  RELOAD: 'Reload',
+  CHANGES_SAVED: 'Changes saved',
+  DISCARD_TITLE: 'Discard your changes?',
+  DISCARD: 'Discard',
+  KEEP_EDITING: 'Keep editing',
+  LEAVE_TITLE: 'Leave without saving?',
+  LEAVE: 'Leave',
+  DESTINATION_LOCKED: "The destination can't be changed after saving.",
+  MOVE_UP: 'Move up',
+  MOVE_DOWN: 'Move down',
+  REMOVE: 'Remove',
+  ADD_ATTRACTIONS: 'Add attractions',
+  ADD_ATTRACTIONS_NEAR: (destination) => `Add attractions near ${destination}`,
+  SEARCH_HINT: (used, limit) => `Each new search uses 1 of today's searches (${used}/${limit}).`,
+  ADD: 'Add',
+  ADDED: 'Added',
+
   // Chat
   CHAT_TOO_LONG: 'Messages can be up to 1,000 characters',
   CHAT_NOT_SENT: 'Not sent',
@@ -281,6 +320,12 @@ const BY_CODE = {
  * @param {boolean} [context.loggedIn]  TOKEN_INVALID: logged-out visitors are told to log in
  * @returns {string}
  */
+// For a code that arrives outside an error, e.g. `access.editDeniedCode`.
+export const codeMessage = (code, context = {}) => {
+  const pick = BY_CODE[code];
+  return pick ? pick(undefined, context) : M.M43;
+};
+
 export const errorMessage = (err, context = {}) => {
   if (!err?.response) return M.CONNECTION_ERROR;
   const { code, details } = err.response.data?.error ?? {};

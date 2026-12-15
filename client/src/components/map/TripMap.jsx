@@ -1,6 +1,9 @@
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import { useEffect } from 'react';
-import { orangeMarker } from './orangeMarkerIcon';
+import { numberedMarker, orangeMarker } from './orangeMarkerIcon';
+
+// One finger scrolls the page on touch screens; two fingers still zoom and move the map.
+const coarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
 
 /**
  * Helper component: when center prop changes, fly the map there.
@@ -18,7 +21,8 @@ function CenterUpdater({ center, zoom }) {
 export default function TripMap({
   center, // [lat, lng]
   attractions,
-  favoritedIds = new Set(),
+  favoritedIds,
+  numbered = false,
   onMarkerClick,
   zoom = 13,
 }) {
@@ -29,6 +33,7 @@ export default function TripMap({
         center={center}
         zoom={zoom}
         scrollWheelZoom
+        dragging={!coarsePointer()}
         className="h-full w-full rounded-2xl"
       >
         <TileLayer
@@ -37,11 +42,11 @@ export default function TripMap({
         />
         <CenterUpdater center={center} zoom={zoom} />
 
-        {attractions?.map((a) => (
+        {attractions?.map((a, i) => (
           <Marker
             key={a.xid}
             position={[a.latitude, a.longitude]}
-            icon={orangeMarker(favoritedIds.has(a.xid))}
+            icon={numbered ? numberedMarker(i + 1) : orangeMarker(favoritedIds?.has(a.xid))}
             eventHandlers={{
               click: () => onMarkerClick?.(a),
             }}
