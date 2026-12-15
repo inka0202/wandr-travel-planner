@@ -1,5 +1,6 @@
 import { asyncHandler } from '../utils/asyncHandler.js';
 import * as tripService from '../services/tripService.js';
+import { accessSummary } from '../access/can.js';
 
 const pickAttractions = (savedAttractions = []) =>
   savedAttractions.map(({ xid, name, latitude, longitude, kind, address }) => ({
@@ -57,7 +58,7 @@ export const listTrips = asyncHandler(async (req, res) => {
 });
 
 export const getTrip = asyncHandler(async (req, res) => {
-  res.json({ trip: req.tripCtx.trip });
+  res.json({ trip: req.tripCtx.trip, access: await accessSummary(req.tripCtx) });
 });
 
 export const updateTrip = asyncHandler(async (req, res) => {

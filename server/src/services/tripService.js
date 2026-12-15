@@ -82,8 +82,13 @@ export const create = async ({ user, fields, origin = 'manual', copiedFrom = nul
   }
 };
 
-export const listForUser = (user) =>
-  Trip.find({ 'members.user': user._id }).sort({ createdAt: -1 }).lean();
+export const listForUser = async (user) => {
+  const trips = await Trip.find({ 'members.user': user._id }).sort({ createdAt: -1 }).lean();
+  return trips.map((trip) => ({
+    ...trip,
+    role: trip.members.find((m) => String(m.user) === String(user._id))?.role,
+  }));
+};
 
 const dateOnly = (d) => new Date(d).toISOString().slice(0, 10);
 

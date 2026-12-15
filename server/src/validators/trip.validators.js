@@ -2,8 +2,13 @@ import { body, param } from 'express-validator';
 import { checkStartDate, checkEndDate } from '../utils/tripDates.js';
 import { rule } from './rule.js';
 import { isValidTimeZone } from '../utils/timezone.js';
+import { LIMITS } from '../config/plans.js';
 
-export const MAX_ATTRACTIONS = 50;
+const MAX_ATTRACTIONS = LIMITS.attractionsPerTrip;
+
+const uniqueXids = (list) =>
+  new Set(list.map((a) => (typeof a?.xid === 'string' ? a.xid.trim() : a?.xid))).size ===
+  list.length;
 
 const startDateFormat = () =>
   body('startDate')
@@ -18,7 +23,12 @@ const tripContent = [
     .bail()
     .custom(rule((value, { req }) => checkEndDate(req.body.startDate, value))),
 
-  body('notes').optional().isString().isLength({ max: 1000 }).withMessage('Notes too long'),
+  body('notes')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ max: LIMITS.tripNotesMaxChars })
+    .withMessage('Notes too long'),
 
   body('savedAttractions.*').isObject().withMessage('Each saved attraction must be an object'),
   body('savedAttractions.*.xid')
@@ -83,7 +93,10 @@ export const createTripValidator = [
   body('savedAttractions')
     .optional()
     .isArray({ max: MAX_ATTRACTIONS })
-    .withMessage(`Maximum ${MAX_ATTRACTIONS} attractions per trip`),
+    .withMessage(`Maximum ${MAX_ATTRACTIONS} attractions per trip`)
+    .bail()
+    .custom(uniqueXids)
+    .withMessage('Each attraction can be in a trip only once'),
   ...tripContent,
 ];
 
@@ -99,11 +112,14 @@ export const updateTripValidator = [
     .trim()
     .notEmpty()
     .withMessage('Title is required')
-    .isLength({ max: 100 })
+    .isLength({ max: LIMITS.tripTitleMaxChars })
     .withMessage('Title too long'),
   startDateFormat(),
   body('savedAttractions')
     .isArray({ max: MAX_ATTRACTIONS })
-    .withMessage(`Maximum ${MAX_ATTRACTIONS} attractions per trip`),
+    .withMessage(`Maximum ${MAX_ATTRACTIONS} attractions per trip`)
+    .bail()
+    .custom(uniqueXids)
+    .withMessage('Each attraction can be in a trip only once'),
   ...tripContent,
 ];

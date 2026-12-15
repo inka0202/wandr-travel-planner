@@ -21,6 +21,9 @@ const UI_LIMITS = Object.freeze({
   ratingMin: LIMITS.ratingMin,
   ratingMax: LIMITS.ratingMax,
   tripTitleMaxChars: LIMITS.tripTitleMaxChars,
+  tripNotesMaxChars: LIMITS.tripNotesMaxChars,
+  tripMaxDays: LIMITS.tripMaxDays,
+  tripMaxYearsAhead: LIMITS.tripMaxYearsAhead,
   attractionsPerTrip: LIMITS.attractionsPerTrip,
 });
 

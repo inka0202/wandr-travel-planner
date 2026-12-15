@@ -87,6 +87,17 @@ export const can = async (ctx, action) => {
   return check(ctx);
 };
 
+// What the trip page may offer this user; the server still checks every action.
+export const accessSummary = async (ctx) => {
+  const [edit, del] = await Promise.all([can(ctx, 'edit'), can(ctx, 'delete')]);
+  return {
+    role: ctx.role,
+    canEdit: edit.ok,
+    editDeniedCode: edit.ok ? null : edit.code,
+    canDelete: del.ok,
+  };
+};
+
 export const assertCan = async (ctx, action) => {
   const result = await can(ctx, action);
   if (!result.ok) throw new ApiError(result.status, `Trip action denied: ${action}`, result.code);
