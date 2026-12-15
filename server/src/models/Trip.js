@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { LIMITS } from '../config/plans.js';
 
 const { ObjectId } = mongoose.Schema.Types;
 
@@ -47,7 +48,7 @@ const tripSchema = new mongoose.Schema(
     },
     owner: { type: ObjectId, ref: 'User' },
     origin: { type: String, enum: ['manual', 'ai', 'copy'] },
-    title: { type: String, trim: true, maxlength: [100, 'title too long'] },
+    title: { type: String, trim: true, maxlength: [LIMITS.tripTitleMaxChars, 'title too long'] },
     destination: {
       name: { type: String, required: true, trim: true, maxlength: [100, 'name too long'] },
       country: { type: String, trim: true, maxlength: [80, 'country too long'] },
@@ -70,13 +71,13 @@ const tripSchema = new mongoose.Schema(
         message: 'endDate must be on or after startDate',
       },
     },
-    notes: { type: String, trim: true, maxlength: [1000, 'notes cannot exceed 1000 characters'] },
+    notes: { type: String, trim: true, maxlength: [LIMITS.tripNotesMaxChars, 'notes too long'] },
     savedAttractions: {
       type: [attractionSchema],
       default: [],
       validate: {
-        validator: (v) => v.length <= 50, // same as MAX_ATTRACTIONS in trip.validators.js
-        message: 'Maximum 50 attractions per trip',
+        validator: (v) => v.length <= LIMITS.attractionsPerTrip,
+        message: `Maximum ${LIMITS.attractionsPerTrip} attractions per trip`,
       },
     },
     members: {

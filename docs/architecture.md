@@ -182,6 +182,10 @@ Only **owned** trips count; trips shared with the user never do. How a trip was 
 | Alert email                     | at most 1 a day per user, only if push is off                                                | **New** |
 | AI-trip prompt                  | once per search; stops for the session after 2 "Not now"                                     | **New** |
 | Plus price                      | €2.99/month, €24.99/year (set in Stripe, not in PLANS)                                       | Brief 3.9  |
+| Trip title                      | 1–100 characters                                                                             | Existing   |
+| Trip notes                      | up to 1,000 characters                                                                       | Existing   |
+| Trip length                     | up to 30 days (start and end day both counted); start at most 2 years ahead                  | Existing   |
+| Attractions per trip            | 50                                                                                           | Existing   |
 
 Burst limits (too many requests in 15 minutes, login and registration attempts, resending verification) protect against abuse. They are the same for every plan, don't use up daily limits, and are set in the technical part (§12), not per plan. (Where §3.2 lives is decided in §10.1.)
 
@@ -531,7 +535,7 @@ Prerequisites (built before everything else):
 - **Auth:** `POST /auth/register` (changed: needs `termsAccepted`, sends verification), `POST /auth/register-partner`, `POST /auth/login`, `GET /auth/me` (changed, §10.3), `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`.
 - **Account:** `PATCH /account { displayName?, termsAccepted? }`, `POST /account/password`, `DELETE /account` (§9.5).
 - **Search:** `GET /geocode?q` (quotaService, returns `placeId`), `GET /attractions?lat&lng&start&end&place&radius` (optionalAuth, counting, ratings, placements; dates follow the trip rules with a past start allowed; a logged-in user's response adds `usage: { searchesToday }`).
-- **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`), `GET/PATCH/DELETE /trips/:id`; members: `POST /trips/:id/members`, `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link`; `GET /trips/:id/messages`, `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
+- **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete }` from `can()`); members: `POST /trips/:id/members`, `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link`; `GET /trips/:id/messages`, `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
 - **Public:** `GET /public/trips/:token`, `POST /public/trips/:token/copy` (login required).
 - **Folders:** `GET/POST /folders`, `PATCH/DELETE /folders/:id`. **Ratings:** `GET /ratings?xid`, `POST /ratings` (create or update own), `DELETE /ratings/:xid`.
 - **Billing:** `POST /billing/checkout`, `/sync`, `/portal`, `/webhook`.

@@ -278,7 +278,8 @@ and `[years]` are filled in from `/me` `plan.fixed` (E8):
   delete. (The audit's "`endDate >= startDate` validator runs on create/save only" no longer
   applies: PATCH runs `checkEndDate`, and the schema validator handles updates.)
 
-**Client:**
+**Client** (one PR after the server is live, in two commits: 1. the read-only trip page and the
+delete flow, 2. edit mode; each commit passes lint, format and tests on its own):
 
 - `api/trips.js`: `updateTrip(id, { version, title, startDate, endDate, notes, savedAttractions })`
   replaces `updateTripNotes`; `getTrip` returns `{ trip, access }`.
@@ -385,3 +386,15 @@ and `[years]` are filled in from `/me` `plan.fixed` (E8):
   changed start on the client too; `GET /trips` adds `role` for the card's Delete; My Trips' "New
   trip" `<Link><Button/>` fixed too. Forecast keeps `tz: 'auto'` (Open-Meteo works out the zone
   from the coordinates; a stored zone would change nothing). No open questions.
+- 2026-12-15: release plan: PR 1 server, then one website PR in two commits (read-only page and
+  delete, then edit mode).
+- 2026-12-15: Server part done (PR 1): `LIMITS.tripNotesMaxChars` / `tripMaxDays` /
+  `tripMaxYearsAhead` (read by `tripDates.js`, the validators and the Trip model; title, notes,
+  length, years ahead and attractions sent in `/me` `plan.fixed`; architecture §3.2 rows);
+  `GET /trips/:id` adds `access` (`can.js#accessSummary`); `GET /trips` adds `role` per trip;
+  duplicate `xid` → 400 on create and edit (spaces ignored); notes trimmed before the length check.
+  Tests: `api.tripEditing.test.js` (access for owner, editor, viewer, frozen editor, owner over the
+  Free limit and after a deletion; role in the list; every validation case; past trip saved with
+  only notes changed; order kept; `/me` limits; no provider call on open). **Left:** the website
+  PR (two commits) after the server is live.
+

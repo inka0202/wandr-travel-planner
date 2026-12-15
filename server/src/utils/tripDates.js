@@ -8,8 +8,10 @@
  * them from planning a trip that starts on their own today.
  */
 
-export const MAX_TRIP_DAYS = 30; // inclusive: Nov 1 → Nov 30 is 30 days
-export const MAX_YEARS_AHEAD = 2;
+import { LIMITS } from '../config/plans.js';
+
+export const MAX_TRIP_DAYS = LIMITS.tripMaxDays;
+export const MAX_YEARS_AHEAD = LIMITS.tripMaxYearsAhead;
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;

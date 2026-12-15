@@ -80,6 +80,10 @@ export const LIMITS = deepFreeze({
   ratingMin: 1,
   ratingMax: 5,
   tripTitleMaxChars: 100,
+  tripNotesMaxChars: 1000,
+  // Inclusive: Nov 1 → Nov 30 is 30 days.
+  tripMaxDays: 30,
+  tripMaxYearsAhead: 2,
   attractionsPerTrip: 50,
   verifyTokenHours: 24,
   resetTokenMinutes: 30,
