@@ -15,7 +15,7 @@ export function AuthProvider({ children }) {
   const [account, setAccount] = useState(null);
   const fromMe = useCallback((data) => {
     setUser(data.user);
-    setAccount({ plan: data.plan, usage: data.usage, billing: data.billing });
+    setAccount({ plan: data.plan, usage: data.usage, billing: data.billing, trips: data.trips });
   }, []);
 
   // On mount: only call /auth/me if a token is actually present
@@ -162,6 +162,7 @@ export function AuthProvider({ children }) {
         plan: account?.plan ?? null,
         usage: account?.usage ?? null,
         billing: account?.billing ?? null,
+        trips: account?.trips ?? null,
         setSearchesToday,
         login,
         register,

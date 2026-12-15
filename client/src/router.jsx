@@ -17,6 +17,7 @@ import PlusPage from '@/pages/PlusPage';
 import BillingPage from '@/pages/BillingPage';
 import BillingSuccessPage, { BillingCancelled } from '@/pages/BillingSuccessPage';
 import ErrorPage from '@/pages/ErrorPage';
+import SharedTripPage from '@/pages/SharedTripPage';
 
 export const router = createBrowserRouter([
   {
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
           { path: 'reset-password', element: <ResetPasswordPage /> },
           { path: 'plus', element: <PlusPage /> },
           { path: 'billing/cancelled', element: <BillingCancelled /> },
+          { path: 'shared/:token', element: <SharedTripPage /> },
           {
             element: <ProtectedRoute />,
             children: [

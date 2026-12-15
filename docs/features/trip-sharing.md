@@ -1,6 +1,6 @@
 # Trip sharing
 
-**Status:** in progress.
+**Status:** done.
 **Priority:** Protect (UC-2, Plan Stage 2 cut list)
 **Risk level:** full
 **Uses shared modules:** PLANS / can() / emailService
@@ -176,7 +176,7 @@ Already settled and **not** reopened here: collaborators are added at once, no a
 - Owner: **Share** next to Edit (in the "⋯" menu on mobile, with Delete trip).
 - Collaborator: under the title, "Shared by [owner name] · Editor" (or "· Viewer"); **Leave trip** in the "⋯" menu.
 
-### 5.2 Sharing panel (title **Share trip**)
+### 5.2 Sharing panel (title **Share trip**, closed with **Close**)
 
 **People**
 
@@ -348,4 +348,4 @@ Validators: `email` with the same chain as login (`isEmail().normalizeEmail()`, 
 
 - 2026-12-15: spec drafted from UC-2, brief 3.4 and architecture §1–§2, §6.3, §13.
 - 2026-12-15 server: §7.2 built (`sharingService`, `tripView`, sharing routes, `inviteLimiter`, `tripShared` email, `formerMembers`, `/me` `sharedOwned`); 549 server tests pass.
-- **Next:** server PR; client (§7.3) after the server is live on Render.
+- 2026-12-15 client: §7.3 built (`components/sharing/`, `pages/SharedTripPage.jsx` at `/shared/:token`, `lib/sharing.js`, Share / Leave trip / People on the trip page, card labels, Toast action, `vercel.json` headers). The forecast area, numbered attraction list and forecast fetch moved to `components/trips/ForecastArea`, `AttractionList` and `hooks/useTripForecast` for both pages. Added **Close** for the panel (architecture §6.14). The mobile "⋯" menu is not built: the header buttons wrap instead. 214 client tests pass.

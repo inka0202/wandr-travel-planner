@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAction } from '@/hooks/useAction';
@@ -10,8 +10,13 @@ import { deleteOutcome, deleteTexts } from '@/lib/account';
 import { MESSAGES } from '@/lib/messages';
 
 export default function DeleteAccountDialog({ open, onClose }) {
-  const { user, plan, logout } = useAuth();
+  const { user, plan, trips, logout, refreshUser } = useAuth();
   const navigate = useNavigate();
+
+  // The shared-trip count in M31a may be older than this visit.
+  useEffect(() => {
+    if (open) refreshUser();
+  }, [open, refreshUser]);
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState(null);
 
@@ -42,7 +47,7 @@ export default function DeleteAccountDialog({ open, onClose }) {
     onClose();
   };
 
-  const texts = deleteTexts(user, plan?.key);
+  const texts = deleteTexts(user, plan?.key, trips?.sharedOwned);
 
   return (
     <Dialog open={open} onEscape={close} labelledBy="delete-title">

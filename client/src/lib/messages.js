@@ -84,6 +84,43 @@ export const MESSAGES = Object.freeze({
   M59: 'Anyone with it will lose access. A new link will have a different address.',
   M60: "This link doesn't work anymore. Ask the person who shared it for a new one.",
   M61: "You're already in this trip, so you don't need a copy.",
+  LOGGED_IN_AS: (email) => `You're logged in as ${email}.`,
+  GO_TO_MY_TRIPS: 'Go to my trips',
+  SHARE: 'Share',
+  SHARE_TRIP: 'Share trip',
+  CLOSE: 'Close',
+  NEW_BADGE: 'New',
+  PEOPLE: 'People',
+  PEOPLE_COUNT: (n, max) => `${n} of ${max} people`,
+  YOU: (name) => `${name} (you)`,
+  ROLE_OWNER: 'Owner',
+  ROLE_EDITOR: 'Editor',
+  ROLE_VIEWER: 'Viewer',
+  SHARE_EMPTY: 'Add people to plan this trip together.',
+  INVITE_EMAIL: 'Email',
+  INVITE_PLACEHOLDER: 'name@example.com',
+  ADDING: 'Adding…',
+  ROLE_HINT: 'Editors can change the trip. Viewers can only look and chat.',
+  PUBLIC_LINK: 'Public link',
+  LINK_HINT:
+    "Anyone with the link can see the title, dates, attractions and forecast. They can't see notes, people or the chat.",
+  CREATE_LINK: 'Create link',
+  COPY_LINK: 'Copy link',
+  REVOKE_LINK: 'Revoke link',
+  COPY_FAILED: "Couldn't copy. Select the link and copy it.",
+  ROLE_UPDATED: 'Role updated',
+  LINK_COPIED: 'Link copied',
+  LEFT_TRIP: 'You left the trip.',
+  COPY_SAVED: 'Copy saved to My Trips',
+  OPEN: 'Open',
+  SHARED_BY: (name) => `Shared by ${name}`,
+  LEAVE_TRIP: 'Leave trip',
+  REMOVE_TITLE: 'Remove this person?',
+  REVOKE_TITLE: 'Revoke this link?',
+  SHARED_TRIP: 'Shared trip',
+  SAVE_A_COPY: 'Save a copy',
+  LOG_IN_TO_COPY: 'Log in to save a copy',
+  PLAN_YOUR_OWN: 'Plan your own trips with Wandr.',
   UPGRADE: 'Upgrade to Wandr Plus',
 
   // Wandr Plus
@@ -315,6 +352,8 @@ const RATE_LIMITED_BY_PLACE = {
   deleteAccount: M.WRONG_PASSWORD_RATE_LIMITED,
 };
 const UPSTREAM_BY_PLACE = { search: M.M37, attractions: M.M35 };
+// A dead public link looks the same whatever the reason.
+const NOT_FOUND_BY_PLACE = { editTrip: M.M21, sharedTrip: M.M60 };
 const NOT_VERIFIED_BY_PLACE = {
   rating: M.M10,
   buyPlus: M.M11_PLUS,
@@ -340,7 +379,7 @@ const BY_CODE = {
   CHAT_READ_ONLY: () => M.M25,
   AI_FREE_SCOPE: () => M.M32,
   AI_EDITORS_WITH_PLUS_ONLY: () => M.M33,
-  TRIP_NOT_FOUND: (_, { on }) => (on === 'editTrip' ? M.M21 : M.M20),
+  TRIP_NOT_FOUND: (_, { on }) => NOT_FOUND_BY_PLACE[on] ?? M.M20,
   INVITEE_NOT_FOUND: () => M.M13,
   GEOCODE_NO_RESULTS: (_, { destination }) => M.M38(destination),
   ALREADY_MEMBER: () => M.M14,
@@ -364,6 +403,7 @@ const BY_CODE = {
   AI_UNAVAILABLE: () => M.M34a,
   EMAIL_BUDGET_EXHAUSTED: () => M.M41,
   PAYMENTS_UNAVAILABLE: () => M.M42,
+  COPY_NOT_ALLOWED: (_, { on }) => (on === 'sharedTrip' ? M.M61 : M.M43),
   // The UI never offers these actions.
   PARTNER_CANNOT_BUY_PLUS: () => M.M43,
   NO_BILLING_ACCOUNT: () => M.M43,
@@ -384,7 +424,7 @@ const BY_CODE = {
  * @param {object} [context]
  * @param {string} [context.on]  where it happened: 'search', 'attractions', 'login', 'register',
  *   'editTrip', 'rating', 'buyPlus', 'buyPlacement', 'resendVerification', 'authToken',
- *   'forgotPassword', 'resetPassword', 'changePassword', 'deleteAccount'
+ *   'forgotPassword', 'resetPassword', 'changePassword', 'deleteAccount', 'sharedTrip'
  * @param {string} [context.destination]  what the user searched for (M38)
  * @param {boolean} [context.loggedIn]  TOKEN_INVALID: logged-out visitors are told to log in
  * @returns {string}

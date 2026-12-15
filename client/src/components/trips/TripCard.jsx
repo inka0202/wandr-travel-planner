@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import DeleteTripDialog from '@/components/trips/DeleteTripDialog';
 import { fmtRange } from '@/lib/dates';
 import { MESSAGES } from '@/lib/messages';
+import { roleLabel } from '@/lib/sharing';
 
 export default function TripCard({ trip, onDeleted }) {
   const [confirming, setConfirming] = useState(false);
@@ -17,9 +18,19 @@ export default function TripCard({ trip, onDeleted }) {
         <div className="relative flex h-full items-end p-4">
           <h3 className="font-serif text-2xl leading-tight text-cream">{trip.destination.name}</h3>
         </div>
+        {trip.isNew && (
+          <span className="absolute right-3 top-3 rounded-full bg-orange-500 px-2 py-0.5 text-xs font-semibold text-navy-900">
+            {MESSAGES.NEW_BADGE}
+          </span>
+        )}
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-4">
+        {trip.role !== 'owner' && (
+          <p className="truncate text-xs font-medium text-navy-700">
+            {MESSAGES.SHARED_BY(trip.ownerName || MESSAGES.OWNER_NO_NAME)} · {roleLabel(trip.role)}
+          </p>
+        )}
         {trip.destination.country && (
           <p className="flex items-center gap-1 text-xs text-navy-500">
             <MapPin size={12} /> {trip.destination.country}

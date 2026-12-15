@@ -66,6 +66,10 @@ describe('messages match the architecture doc word for word', () => {
       CELL_AI_ALL: M.CELL_AI_ALL('[n]'),
       PLUS_INTERVAL: M.PLUS_INTERVAL(M.YEARLY),
       RENEWS_ON: M.RENEWS_ON('[date]'),
+      LOGGED_IN_AS: M.LOGGED_IN_AS('[email]'),
+      PEOPLE_COUNT: M.PEOPLE_COUNT('[n]', 8),
+      YOU: M.YOU('[Owner name]'),
+      SHARED_BY: M.SHARED_BY('[owner name]'),
     };
     for (const [key, value] of named) {
       const text = samples[key] ?? value;
@@ -157,6 +161,10 @@ describe('errorMessage', () => {
       [failed('VALIDATION_ERROR'), { on: 'login' }, M.INVALID_CREDENTIALS],
       [failed('INTERNAL'), { on: 'login' }, M.M43],
       [failed('TRIP_NOT_FOUND'), { on: 'editTrip' }, M.M21],
+      [failed('TRIP_NOT_FOUND'), { on: 'sharedTrip' }, M.M60],
+      [failed('COPY_NOT_ALLOWED'), { on: 'sharedTrip' }, M.M61],
+      [failed('PARTNER_NO_TRIPS'), { on: 'sharedTrip' }, M.M18],
+      [failed('EMAIL_NOT_VERIFIED'), { on: 'sharedTrip' }, M.M9],
       [failed('EMAIL_NOT_VERIFIED'), { on: 'rating' }, M.M10],
       [failed('EMAIL_NOT_VERIFIED'), { on: 'buyPlus' }, M.M11_PLUS],
       [failed('EMAIL_NOT_VERIFIED'), { on: 'buyPlacement' }, M.M11_PLACEMENT],

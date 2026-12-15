@@ -121,6 +121,7 @@ describe('downgrade banner and plan changes', () => {
     const err = (status, code) => ({ response: { status, data: { error: { code } } } });
     assert.equal(isPlanChange(err(403, 'TRIP_OVER_FREE_LIMIT')), true);
     assert.equal(isPlanChange(err(403, 'PLUS_REQUIRED')), true);
+    assert.equal(isPlanChange(err(403, 'SHARING_FROZEN')), true);
     assert.equal(isPlanChange(err(403, 'TRIP_VIEWER_READ_ONLY')), false);
     assert.equal(isPlanChange(err(409, 'TRIP_OVER_FREE_LIMIT')), false);
     assert.equal(isPlanChange(new Error('Network Error')), false);

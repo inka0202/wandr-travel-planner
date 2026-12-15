@@ -37,6 +37,8 @@ describe('collaboratorCount', () => {
   it('everyone except the owner', () => {
     assert.equal(collaboratorCount({ members: [{}] }), 0);
     assert.equal(collaboratorCount({ members: [{}, {}, {}] }), 2);
+    assert.equal(collaboratorCount({ memberCount: 4 }), 3);
+    assert.equal(collaboratorCount({ memberCount: 1 }), 0);
     assert.equal(collaboratorCount({}), 0);
   });
 });
