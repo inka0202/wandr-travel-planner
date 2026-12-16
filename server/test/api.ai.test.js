@@ -136,6 +136,7 @@ describe('POST /trips/:id/ai/messages: a conversation', () => {
       ['N2'],
     );
     assert.match(first.body.systemInstruction.parts[0].text, /Destination: Gdansk, Poland/);
+    assert.match(first.body.systemInstruction.parts[0].text, /Nothing is in the trip yet\./);
   });
 
   it('text together with a proposal ends the message without another request', async () => {

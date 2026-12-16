@@ -92,6 +92,32 @@ describe('systemInstruction', () => {
   });
 });
 
+describe('places already in the trip', () => {
+  it('are listed in order with kind and xid, so plans build on them', () => {
+    const t = {
+      ...trip('2026-12-12', '2026-12-13', 'Europe/Warsaw'),
+      savedAttractions: [
+        { xid: 'N1', name: 'Old Town', kind: 'historic' },
+        { xid: 'N2', name: 'Maritime Museum' },
+      ],
+    };
+    const text = systemInstruction({ trip: t, forecast: { state: 'later', days: [] } });
+    assert.match(
+      text,
+      /Already in the trip, in order \(2\):\n- Old Town \(historic\) \[N1\]\n- Maritime Museum \[N2\]/,
+    );
+    assert.match(text, /Propose only places that are not in it yet/);
+  });
+
+  it('an empty trip says so', () => {
+    const t = { ...trip('2026-12-12', '2026-12-13'), savedAttractions: [] };
+    assert.match(
+      systemInstruction({ trip: t, forecast: { state: 'later', days: [] } }),
+      /Nothing is in the trip yet\./,
+    );
+  });
+});
+
 describe('historyContents', () => {
   it(`keeps the last ${LIMITS.aiHistoryMessages}, starts with a question, lists earlier suggestions`, () => {
     const messages = Array.from({ length: 13 }, (_, i) =>

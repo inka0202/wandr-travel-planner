@@ -36,6 +36,14 @@ const forecastLines = ({ state, days }) => {
   ].join('\n');
 };
 
+const placesLines = (places = []) =>
+  places.length
+    ? [
+        `Already in the trip, in order (${places.length}):`,
+        ...places.map((a) => `- ${a.name}${a.kind ? ` (${a.kind})` : ''} [${a.xid}]`),
+      ].join('\n')
+    : 'Nothing is in the trip yet.';
+
 // No member names or browser text: the question is the only free text Gemini gets.
 export const systemInstruction = ({ trip, forecast }) =>
   [
@@ -45,11 +53,13 @@ export const systemInstruction = ({ trip, forecast }) =>
     `Destination: ${trip.destination.name}${trip.destination.country ? `, ${trip.destination.country}` : ''}`,
     `Dates: ${dateOnly(trip.startDate)} to ${dateOnly(trip.endDate)} (${tripLength(trip)} days)`,
     forecastLines(forecast),
+    placesLines(trip.savedAttractions),
     '',
     'Rules:',
     '- Only travel planning for this trip. Politely refuse anything else (homework, code, general chat) in one short sentence and steer back to the trip.',
     "- Answer in the language of the user's last message.",
     '- Suggest places only from searchAttractions results. Never name a place from memory as a suggestion. Put the places you recommend into proposeAttractions (at most 10, in the order you recommend).',
+    '- Plan around the places already in the trip. Propose only places that are not in it yet.',
     '- If searchAttractions says it is unavailable, say you cannot look up places right now.',
     '- Never guess the weather. Use only the forecast above, and say plainly when there is none and why.',
     '- You cannot change the trip; the user adds suggestions with a button.',
