@@ -1,12 +1,30 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { ArrowLeft, Calendar, LogOut, MapPin, Pencil, Share2, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Calendar,
+  LogOut,
+  MapPin,
+  Pencil,
+  Share2,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { useFetch } from '@/hooks/useFetch';
 import { useTripForecast } from '@/hooks/useTripForecast';
 import { useTripSocket } from '@/hooks/useTripSocket';
 import { useAuth } from '@/contexts/AuthContext';
-import { getTrip } from '@/api/trips';
+import { getTrip, makeAiTrip, updateTrip } from '@/api/trips';
 import { leaveTrip } from '@/api/sharing';
 import TripMap from '@/components/map/TripMap';
 import DeleteTripDialog from '@/components/trips/DeleteTripDialog';
@@ -26,6 +44,9 @@ import { fmtRange } from '@/lib/dates';
 import { MESSAGES, codeMessage, errorMessage } from '@/lib/messages';
 import { roleLabel } from '@/lib/sharing';
 import { unreadLabel } from '@/lib/chat';
+import { addMany, editStateFrom, updatePayload } from '@/lib/tripEdit';
+
+const AssistantPanel = lazy(() => import('@/components/assistant/AssistantPanel'));
 
 const codeOf = (err) => err?.response?.data?.error?.code;
 
@@ -58,26 +79,59 @@ export default function TripDetailPage() {
     );
   const sharing = access?.role === 'owner' && searchParams.get('share') === '1';
   const setSharing = (on) => setParam('share', on ? '1' : null);
-  const tab = searchParams.get('tab') === 'chat' ? 'chat' : 'plan';
-  const setTab = (next) => setParam('tab', next === 'chat' ? 'chat' : null);
+  // An answer arriving live shows the tab even before the trip is read again.
+  const [aiSeen, setAiSeen] = useState(false);
+  const showAssistant = Boolean(data?.ai?.canSend || data?.ai?.hasConversation || aiSeen);
+  const requested = searchParams.get('tab');
+  const tab =
+    requested === 'chat'
+      ? 'chat'
+      : requested === 'assistant' && (showAssistant || !data)
+        ? 'assistant'
+        : 'plan';
+  const setTab = (next) => setParam('tab', next === 'plan' ? null : next);
   const [chatOpened, setChatOpened] = useState(tab === 'chat');
+  const [assistantOpened, setAssistantOpened] = useState(tab === 'assistant');
   useEffect(() => {
     if (tab === 'chat') setChatOpened(true);
+    if (tab === 'assistant') setAssistantOpened(true);
   }, [tab]);
 
-  // The chat fills the screen under the tab bar, so the tab bar goes up to the navbar.
+  // The chat and the assistant fill the screen under the tab bar, so it goes up to the navbar.
   const headerRef = useRef(null);
   const tabsRef = useRef(null);
   const loaded = Boolean(data?.trip);
   useLayoutEffect(() => {
-    if (tab !== 'chat' || !headerRef.current || !tabsRef.current) return;
+    if (tab === 'plan' || !headerRef.current || !tabsRef.current) return;
     const stickAt = parseFloat(getComputedStyle(tabsRef.current).top) || 0;
     const top = headerRef.current.getBoundingClientRect().bottom + window.scrollY - stickAt;
     window.scrollTo({ top: Math.max(0, top) });
-  }, [tab, loaded, chatOpened]);
+  }, [tab, loaded, chatOpened, assistantOpened]);
 
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState(null);
+
+  const [turningOn, setTurningOn] = useState(false);
+  const [turnOnBusy, setTurnOnBusy] = useState(false);
+  const [turnOnError, setTurnOnError] = useState(null);
+  const turnOn = async () => {
+    setTurnOnBusy(true);
+    setTurnOnError(null);
+    try {
+      await makeAiTrip(id);
+      setTurningOn(false);
+      // The owned-trip counts in /me changed.
+      refreshUser();
+      await refetch();
+      setTab('assistant');
+    } catch (err) {
+      setTurningOn(false);
+      setTurnOnError(errorMessage(err));
+      refetch();
+    } finally {
+      setTurnOnBusy(false);
+    }
+  };
   // Our own leave or delete also arrives as a live event; don't answer it with M21/M22.
   const ownActionRef = useRef(false);
   const leave = async () => {
@@ -120,7 +174,12 @@ export default function TripDetailPage() {
     if (chatUnread !== undefined) setUnread(chatUnread);
   }, [chatUnread]);
   const receiverRef = useRef(null);
+  const aiReceiverRef = useRef(null);
   const live = useTripSocket(trip ? id : null, {
+    onAiMessage: (messages) => {
+      aiReceiverRef.current?.(messages);
+      setAiSeen(true);
+    },
     onMessage: (message) => {
       receiverRef.current?.(message);
       const mine = message.kind === 'user' && message.sender?.id === user._id;
@@ -144,6 +203,51 @@ export default function TripDetailPage() {
     if (editing && access && !access.canEdit) closeEditor();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, access]);
+
+  const editorApi = useRef(null);
+  const [draftXids, setDraftXids] = useState(null);
+  const savedXids = useMemo(
+    () => new Set((trip?.savedAttractions ?? []).map((a) => a.xid)),
+    [trip?.savedAttractions],
+  );
+  const addedXids = editing && draftXids ? draftXids : savedXids;
+
+  const addSuggestions = async (places) => {
+    const max = limits.attractionsPerTrip;
+    if (editing && editorApi.current) {
+      const result = editorApi.current.addAttractions(places);
+      return result.overLimit ? { error: MESSAGES.M46(max) } : null;
+    }
+    const attempt = async (current) => {
+      const result = addMany(editStateFrom(current), places, max);
+      if (result.overLimit) return { error: MESSAGES.M46(max) };
+      if (result.added) {
+        await updateTrip(current._id, updatePayload(result.state, current.version));
+      }
+      return { added: result.added };
+    };
+    try {
+      let result;
+      try {
+        result = await attempt(trip);
+      } catch (err) {
+        if (codeOf(err) !== 'TRIP_VERSION_CONFLICT') throw err;
+        result = await attempt((await getTrip(id)).trip);
+      }
+      if (result.error) return result;
+      refetch();
+      if (result.added === 1) setToast(MESSAGES.AI_ADDED_TOAST);
+      if (result.added > 1) setToast(MESSAGES.AI_ADDED_MANY_TOAST(result.added));
+      return null;
+    } catch (err) {
+      if (codeOf(err) === 'TRIP_NOT_FOUND') {
+        goAway(MESSAGES.M21);
+        return null;
+      }
+      refetch();
+      return { error: errorMessage(err, { on: 'editTrip' }) };
+    }
+  };
 
   // Keep the page while a refetch runs; only the first load shows the skeleton.
   if (isLoading && !data) {
@@ -217,6 +321,15 @@ export default function TripDetailPage() {
                     <Pencil size={16} /> {MESSAGES.EDIT}
                   </Button>
                 )}
+                {isOwner && data.ai?.canTurnOn && (
+                  <Button
+                    variant="secondary"
+                    className="min-h-11"
+                    onClick={() => setTurningOn(true)}
+                  >
+                    <Sparkles size={16} /> {MESSAGES.AI_TRIP_POPUP_PLAN}
+                  </Button>
+                )}
                 {isOwner && (
                   <Button variant="secondary" className="min-h-11" onClick={() => setSharing(true)}>
                     <Share2 size={16} /> {MESSAGES.SHARE}
@@ -240,6 +353,11 @@ export default function TripDetailPage() {
               {leaveError}
             </p>
           )}
+          {turnOnError && (
+            <p role="alert" className="mt-3 text-sm text-red-700">
+              {turnOnError}
+            </p>
+          )}
           {access && !access.canEdit && access.editDeniedCode && (
             <p
               role="status"
@@ -259,6 +377,7 @@ export default function TripDetailPage() {
         tab={tab}
         onChange={setTab}
         unread={unread > 0 && limits ? unreadLabel(unread, limits.chatUnreadMax) : null}
+        showAssistant={showAssistant}
       />
 
       <div id="panel-plan" role="tabpanel" aria-labelledby="tab-plan" hidden={tab !== 'plan'}>
@@ -273,6 +392,8 @@ export default function TripDetailPage() {
             onReload={() => closeEditor()}
             onDenied={() => closeEditor()}
             onGone={() => navigate('/trips', { replace: true, state: { toast: MESSAGES.M21 } })}
+            apiRef={editorApi}
+            onDraftXids={setDraftXids}
           />
         ) : (
           <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
@@ -331,6 +452,36 @@ export default function TripDetailPage() {
         </div>
       )}
 
+      {assistantOpened && limits && (
+        <div
+          id="panel-assistant"
+          role="tabpanel"
+          aria-labelledby="tab-assistant"
+          hidden={tab !== 'assistant'}
+        >
+          <div className="container py-4">
+            <Suspense
+              fallback={
+                <div className="h-[calc(100dvh-8.75rem-2px)] animate-pulse rounded-2xl bg-white" />
+              }
+            >
+              <AssistantPanel
+                trip={trip}
+                access={access}
+                shared={shared}
+                weather={forecast.weather.data}
+                live={live}
+                active={tab === 'assistant'}
+                receiverRef={aiReceiverRef}
+                addedXids={addedXids}
+                onAdd={addSuggestions}
+                onGone={() => goAway(MESSAGES.M21)}
+              />
+            </Suspense>
+          </div>
+        </div>
+      )}
+
       <Toast message={toast} onDone={hideToast} />
       {access?.canDelete && (
         <DeleteTripDialog
@@ -347,6 +498,19 @@ export default function TripDetailPage() {
           open={sharing}
           onClose={() => setSharing(false)}
           onChanged={refetch}
+        />
+      )}
+      {isOwner && data.ai?.canTurnOn && (
+        <ConfirmDialog
+          open={turningOn}
+          title={MESSAGES.AI_TRIP_POPUP_PLAN}
+          text={plan?.key === 'plus' ? MESSAGES.AI_TURN_ON_PLUS : MESSAGES.AI_TURN_ON_FREE}
+          confirmLabel={MESSAGES.AI_TURN_ON}
+          cancelLabel={MESSAGES.CANCEL}
+          confirmVariant="primary"
+          busy={turnOnBusy}
+          onConfirm={turnOn}
+          onCancel={() => setTurningOn(false)}
         />
       )}
       {access?.canLeave && (

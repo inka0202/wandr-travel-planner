@@ -19,6 +19,21 @@ export const editStateFrom = (trip) => ({
   attractions: trip.savedAttractions.map(pickAttraction),
 });
 
+// New places at the end, in order; none at all if they would pass the limit.
+export const addMany = (state, places, max) => {
+  const present = new Set(state.attractions.map((a) => a.xid));
+  const fresh = places.filter(
+    (p, i) => !present.has(p.xid) && places.findIndex((q) => q.xid === p.xid) === i,
+  );
+  if (state.attractions.length + fresh.length > max) return { state, added: 0, overLimit: true };
+  if (!fresh.length) return { state, added: 0, overLimit: false };
+  return {
+    state: { ...state, attractions: [...state.attractions, ...fresh.map(pickAttraction)] },
+    added: fresh.length,
+    overLimit: false,
+  };
+};
+
 export const tripEditReducer = (state, action) => {
   switch (action.type) {
     case 'set':
@@ -29,6 +44,8 @@ export const tripEditReducer = (state, action) => {
       if (present || state.attractions.length >= max) return state;
       return { ...state, attractions: [...state.attractions, pickAttraction(attraction)] };
     }
+    case 'addMany':
+      return addMany(state, action.places, action.max).state;
     case 'remove':
       return { ...state, attractions: state.attractions.filter((a) => a.xid !== action.xid) };
     case 'move': {

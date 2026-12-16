@@ -60,7 +60,7 @@ Access depends on three things, checked together by `can()`:
 | Be added to someone's trip                  | —                    | — (M16)                    | ✓                                | ✓                                                  | — (M17)         |                                                                       |
 | Share own trips (invite, roles, link)       | —                    | —                          | — (M12)                          | ✓                                                  | —               |                                                                       |
 | Group chat                                  | —                    | —                          | as a trip member (§1.3)          | as a trip member (§1.3)                            | —               |                                                                       |
-| AI assistant                                | —                    | —                          | own AI trip only, 5 messages/day | own trips + trips where they edit, 25 messages/day | —               |                                                                       |
+| AI assistant                                | —                    | —                          | own AI trip only, 5 messages/day | every AI trip they own or edit, 25 messages/day | —               |                                                                       |
 | "Plan with AI" prompt after search     | —                    | —                          | large popup if the AI slot is empty | small prompt                                    | —               |                                                                       |
 | Trip folders                                | —                    | —                          | — (hidden after downgrade)       | ✓ own and shared trips                       | —               |                                                                       |
 | Destination comparison                      | —                    | —                          | —                                | ✓ 2–3 trips, own or shared                         | —               |                                                                       |
@@ -100,7 +100,7 @@ This table is for a trip whose owner has Plus. §2.2 shows what changes when the
 
 **The public link page** shows the trip as if it were a Free trip created by hand: title, dates, the ordered attractions and the forecast. No notes, no members, no chat, no AI conversation, no sharing controls. "Save a copy" copies exactly what the page shows (C16).
 
-**Actions `can()` decides** (the list specs and tests refer to): `view`, `edit`, `delete`, `share` (invite, change role, create link), `removeMember`, `revokeLink`, `leave`, `readChat`, `sendChat`, `readAI`, `sendAI`, `copy`, `toggleAlerts`, `fileInFolder`, `compare`. Ratings, placements, reports and the admin panel are checked by account type (§1.2), not by trip.
+**Actions `can()` decides** (the list specs and tests refer to): `view`, `edit`, `delete`, `share` (invite, change role, create link), `removeMember`, `revokeLink`, `leave`, `readChat`, `sendChat`, `readAI`, `sendAI`, `makeAi`, `copy`, `toggleAlerts`, `fileInFolder`, `compare`. Ratings, placements, reports and the admin panel are checked by account type (§1.2), not by trip.
 
 A denied action looks the same whether the trip exists or not (UC-2 E7): M20.
 
@@ -158,13 +158,13 @@ The user's access to trips other people own depends on **those owners'** plans, 
 | Can share (invite, link)                   | —                      | —          | —                     | ✓, one public link per trip (C5)         | —          |
 | Members per trip, owner included           | —                      | —          | —                     | 8 (7 collaborators)                      | —          |
 | AI messages a day                          | 0                      | 0          | 5                     | 25                                       | 0          |
-| Where the AI assistant works               | —                      | —          | the one owned AI trip | every owned trip + trips where they edit | —          |
+| Where the AI assistant works               | —                      | —          | the one owned AI trip | every AI trip they own or edit (the owner turns a regular trip into one) | —          |
 | Folders                                    | —                      | —          | —                     | ✓ no number limit; a trip is in at most one folder (C6) | — |
 | Trips in a comparison                      | —                      | —          | —                     | 2–3                                      | —          |
 | Forecast alerts                            | —                      | —          | —                     | ✓ owned trips; email at most 1 a day     | —          |
 | Can buy                                    | —                      | —          | Plus                  | —                                        | placements |
 
-Only **owned** trips count; trips shared with the user never do. How a trip was made is recorded once at saving and never changes. **"Plan with AI" saves the AI trip at once** (C10): a Free user's AI slot is used from that moment, even if they try the assistant and give up, and frees up only when that trip is deleted. The popup says so before they confirm.
+Only **owned** trips count; trips shared with the user never do. How a trip was made is recorded at saving; the only change allowed is one way, by the owner: a regular trip becomes an AI trip (`POST /trips/:id/ai`, decided 2026-12-16), on Plus any time, on Free only while the AI slot is free, which also frees a regular slot. **"Plan with AI" saves the AI trip at once** (C10): a Free user's AI slot is used from that moment, even if they try the assistant and give up, and frees up only when that trip is deleted. The popup says so before they confirm.
 
 ### 3.2 Fixed limits (the same for everyone)
 
@@ -493,7 +493,7 @@ Agreed 2026-12-15 (Wandr Plus spec §5). [n] comes from PLANS through the server
 | —   | Plan picker title (dialog; bottom sheet on mobile)                   | **Upgrade to Wandr Plus**                                                                       | **New** |
 | —   | Plan picker options ([n] from the two prices, rounded down)          | **Monthly** · **Yearly** · Save [n]% · [price] / month · [price] / year · incl. VAT              | **New** |
 | —   | Plan picker options, accessible group name                           | Billing period                                                                                  | **New** |
-| —   | Plan picker benefits                                                 | [n] searches a day · Up to [n] saved trips · Share trips with up to [n] people and chat together · [n] AI messages a day, in all your trips · Folders, destination comparison and forecast alerts | **New** |
+| —   | Plan picker benefits                                                 | [n] searches a day · Up to [n] saved trips · Share trips with up to [n] people and chat together · [n] AI messages a day, in all your AI trips · Folders, destination comparison and forecast alerts | **New** |
 | —   | Plan picker and plans page small print                               | Cancel anytime. You keep Plus until the end of the period you've paid for.                      | **New** |
 | —   | Plan picker, Stripe test key                                         | Test mode: no real payment is taken. Use the card 4242 4242 4242 4242 with any future date and any CVC. | **New** |
 | —   | Plan picker buttons (**Continue to payment** shows Opening checkout… while waiting) | **Continue to payment** · **Cancel**                                             | **New** |
@@ -505,7 +505,7 @@ Agreed 2026-12-15 (Wandr Plus spec §5). [n] comes from PLANS through the server
 | —   | Plans page and billing page, Plus — **Manage billing**               | You're on Wandr Plus.                                                                           | **New** |
 | —   | Plans page and billing page, Partner                                 | Partner accounts can't buy Wandr Plus. To plan trips, register a separate user account.         | **New** |
 | —   | Comparison table (Free and Plus columns), row names                  | Searches a day · Saved trips · Sharing and group chat · AI assistant · Folders · Destination comparison · Forecast alerts | **New** |
-| —   | Comparison table cells                                               | Up to [n] people · [n] messages a day, in your AI trip · [n] messages a day, in all your trips · Included · Not included | **New** |
+| —   | Comparison table cells                                               | Up to [n] people · [n] messages a day, in your AI trip · [n] messages a day, in all your AI trips · Included · Not included | **New** |
 | —   | Billing page title; account page link                                | **Billing**                                                                                     | **New** |
 | —   | Billing page, Free                                                   | You're on the Free plan.                                                                        | **New** |
 | —   | Billing page, renewing                                               | Wandr Plus · Monthly · Wandr Plus · Yearly · Renews on [date]                                   | **New** |
@@ -581,6 +581,10 @@ Agreed 2026-12-16 (AI assistant spec §5). [destination] and [n] come from the t
 | —    | Suggestion card rating (once ratings exist)                                                   | ★ [avg] · [n] ratings                                                                           | **New** |
 | —    | Suggestion card buttons                                                                       | **Add to trip** · **Added** · **Add all ([n])**                                                 | **New** |
 | —    | Toasts after adding                                                                           | Added to your trip · [n] places added to your trip                                              | **New** |
+| M67  | Regular trip that already has a conversation (`AI_TRIP_REQUIRED`)                             | The AI assistant works only in AI trips.                                                        | **New** |
+| —    | Trip header button (owner, regular trip, `ai.canTurnOn`)                                      | **Plan with AI**                                                                                | **New** |
+| —    | Confirm, Plus — **Turn on** / **Cancel**                                                      | Turn this trip into an AI trip? The assistant will work here for everyone who can edit it. This can't be undone. | **New** |
+| —    | Confirm, Free — **Turn on** / **Cancel**                                                      | Turn this trip into your 1 free AI trip? The assistant will work here. This can't be undone.    | **New** |
 
 ---
 
@@ -671,7 +675,7 @@ Prerequisites (built before everything else):
 - **Auth:** `POST /auth/register` (changed: needs `termsAccepted`, sends verification), `POST /auth/register-partner`, `POST /auth/login`, `GET /auth/me` (changed, §10.3), `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`.
 - **Account:** `PATCH /account { displayName?, termsAccepted? }`, `POST /account/password`, `DELETE /account` (§9.5).
 - **Search:** `GET /geocode?q` (quotaService, returns `placeId`), `GET /attractions?lat&lng&start&end&place&radius` (optionalAuth, counting, ratings, placements; dates follow the trip rules with a past start allowed; a logged-in user's response adds `usage: { searchesToday }`).
-- **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`, `isNew`, `memberCount` and, when shared with them, `ownerName`; no member list or link), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete, canShare, shareDeniedCode, canLeave }` from `can()`, `ai: { canSend, deniedCode, hasConversation }` and clears the caller's `seenAt`; the trip carries `members: [{ userId, name, role, addedAt, email? }]` and `ownerName`, with emails and `link` only for the owner, never the raw `members`, `formerMembers` or `shareLink`); members: `POST /trips/:id/members { email, role }` (→ `{ member, emailSent }`), `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link` (POST returns the existing link if there is one); `GET /trips/:id/messages`, `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
+- **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`, `isNew`, `memberCount` and, when shared with them, `ownerName`; no member list or link), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete, canShare, shareDeniedCode, canLeave }` from `can()`, `ai: { canSend, deniedCode, hasConversation, canTurnOn }` and clears the caller's `seenAt`; the trip carries `members: [{ userId, name, role, addedAt, email? }]` and `ownerName`, with emails and `link` only for the owner, never the raw `members`, `formerMembers` or `shareLink`); members: `POST /trips/:id/members { email, role }` (→ `{ member, emailSent }`), `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link` (POST returns the existing link if there is one); `GET /trips/:id/messages`, `POST /trips/:id/ai` (turn into an AI trip), `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
 - **Public:** `GET /public/trips/:token`, `POST /public/trips/:token/copy` (login required).
 - **Folders:** `GET/POST /folders`, `PATCH/DELETE /folders/:id`. **Ratings:** `GET /ratings?xid`, `POST /ratings` (create or update own), `DELETE /ratings/:xid`.
 - **Billing:** `POST /billing/checkout`, `/sync`, `/portal` (`trips` limiter → `verifyJWT` → `billing` limiter per user), `/webhook` (in `app.js`). `GET /plans` (public, `public` limiter): `{ free, plus, prices: { month, year } | null, testMode }` from PLANS and the cached Stripe prices, for `/plus` and the plan picker.
@@ -857,7 +861,7 @@ export const PLANS = Object.freeze({
   },
   plus: {
     searchesPerDay: 150, trips: { manual: null, ai: null, total: 100 }, // null = no own cap
-    aiMessagesPerDay: 25, aiScope: 'ownAndEditable', canShare: true, maxMembers: 8,
+    aiMessagesPerDay: 25, aiScope: 'aiTrips',       canShare: true, maxMembers: 8,
     folders: true, compare: { min: 2, max: 3 }, alerts: true, aiTripPrompt: 'small', /* … */
   },
   partner: { searchesPerDay: 60, trips: NONE, canBuyPlacement: true, reports: true /* rest off */ },
@@ -1050,7 +1054,8 @@ Tests keep a fresh IP per test and the real limits; `trips` and `register` get t
 | `leave`                       | editor or viewer (always)                                                          | 403 `OWNER_CANNOT_LEAVE`                                                                                 |
 | `readChat`, `readAI`          | any member                                                                             | 404 `TRIP_NOT_FOUND`                                                                                     |
 | `sendChat`                    | any member, owner on Plus                                                              | 403 `CHAT_READ_ONLY` (M25)                                                                               |
-| `sendAI`                      | `can(edit)`, and actor on Plus, or the actor is the Free owner of an `ai` trip         | viewer or Free editor 403 `AI_EDITORS_WITH_PLUS_ONLY` (M33); Free owner, other trip 403 `AI_FREE_SCOPE` (M32); else the `edit` denial |
+| `sendAI`                      | `can(edit)` in an `ai` trip, and actor on Plus or the actor is the Free owner          | viewer or Free editor 403 `AI_EDITORS_WITH_PLUS_ONLY` (M33); else the `edit` denial; regular trip: Plus 403 `AI_TRIP_REQUIRED` (M67), Free owner 403 `AI_FREE_SCOPE` (M32) |
+| `makeAi`                      | owner, regular trip, `can(edit)`; the Free AI slot is taken by `tripService.makeAi`    | collaborator 403 `NOT_TRIP_OWNER`; already AI 403 `ALREADY_AI_TRIP`; else the `edit` denial; Free slot taken 403 `TRIP_LIMIT_AI` (M6) |
 | `copy`                        | role `link` (C17), verified, `accountType: 'user'`                                     | Partner 403 `PARTNER_NO_TRIPS` (M18); unverified 403 `EMAIL_NOT_VERIFIED` (M9); member 403 `COPY_NOT_ALLOWED` |
 | `toggleAlerts`                | owner, owner on Plus                                                                   | 403 `PLUS_REQUIRED`                                                                                      |
 | `fileInFolder`, `compare`     | any member, actor on Plus                                                        | 403 `PLUS_REQUIRED`                                                                                      |
@@ -1327,7 +1332,7 @@ The format exists today (Group 1); this makes it the rule.
 
 - **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `INVALID_SIGNATURE` (Stripe webhook only); `NAME_REQUIRED` → the name prompt (part 1 §6.7); `TOKEN_INVALID` (verify or reset link expired, used or unknown); `WRONG_PASSWORD` (current password wrong on change password or account deletion, counted by the `login` limiter, never 401).
 - **401:** `NO_TOKEN`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `USER_NOT_FOUND` → the client logs out.
-- **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12 or an upgrade prompt); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED`, `PARTNER_CANNOT_BUY_PLUS` (M43; the UI hides these actions).
+- **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12 or an upgrade prompt); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33), `AI_TRIP_REQUIRED` (M67), `ALREADY_AI_TRIP` (M43; the UI hides it); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED`, `PARTNER_CANNOT_BUY_PLUS` (M43; the UI hides these actions).
 - **404:** `TRIP_NOT_FOUND` (M20 opening, M21 while editing); `CHECKOUT_SESSION_NOT_FOUND` (the success page goes to `/billing`, no message); `INVITEE_NOT_FOUND` (M13); `GEOCODE_NO_RESULTS` (M38).
 - **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `NO_BILLING_ACCOUNT` (M43; the UI hides the action); `ALREADY_VERIFIED`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`).
 - **429:** `RATE_LIMITED` (M3 on search, generic elsewhere); `DAILY_SEARCH_LIMIT` (M1, + M2 for unverified); `AI_DAILY_LIMIT` (M32a/M32b); `AI_RATE_LIMITED` (M65, `ai` burst); `CHAT_RATE_LIMITED` (M62, `chatSend` burst, Socket.IO ack only).

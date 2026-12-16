@@ -333,3 +333,4 @@ users accept at registration.
   After a deletion the home page shows the result (`lib/account.js#deleteOutcome`). Texts in part
   1 §6.11 and `messages.js`; tests in `test/account.test.js`. `pages/ProfilePage.jsx` deleted;
   audit §8 Group 5 ("replace the ProfilePage stub") marked fixed.
+- 2026-12-16: the AI cleanup is built by `feature/ai-assistant`: deleting a trip deletes its AI messages through `tripService`, and account deletion keeps the user's questions in others' trips as "Deleted user".

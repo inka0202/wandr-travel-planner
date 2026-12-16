@@ -169,7 +169,11 @@ export function ChatPanel({
     }
     return (
       <ChatInput
-        limits={plan.fixed}
+        maxChars={plan.fixed.chatMessageMaxChars}
+        counterFrom={plan.fixed.chatCounterFromChars}
+        placeholder={MESSAGES.CHAT_PLACEHOLDER}
+        tooLongText={MESSAGES.CHAT_TOO_LONG}
+        counterId="chat-counter"
         connected={live.connected}
         notice={chatState.notice}
         onSend={send}

@@ -7,17 +7,18 @@ const TABS = [
     id: 'chat',
     label: (unread) => (unread ? MESSAGES.TAB_CHAT_UNREAD(unread) : MESSAGES.TAB_CHAT),
   },
+  { id: 'assistant', label: () => MESSAGES.TAB_ASSISTANT },
 ];
 
 // `unread` is already a label ("3", "99+") or null.
-export function TripTabs({ tab, onChange, unread, barRef }) {
+export function TripTabs({ tab, onChange, unread, barRef, showAssistant }) {
   return (
     <div
       ref={barRef}
       className="sticky top-16 z-20 border-b border-navy-100 bg-cream/95 backdrop-blur"
     >
       <div role="tablist" className="container flex gap-1">
-        {TABS.map(({ id, label }) => (
+        {TABS.filter(({ id }) => id !== 'assistant' || showAssistant).map(({ id, label }) => (
           <button
             key={id}
             type="button"

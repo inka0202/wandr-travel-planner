@@ -11,6 +11,8 @@ export function ConfirmDialog({
   cancelLabel,
   onConfirm,
   onCancel,
+  confirmVariant = 'danger',
+  busy = false,
 }) {
   const titleId = useId();
   return (
@@ -20,7 +22,7 @@ export function ConfirmDialog({
       </h2>
       <p className="text-navy-700">{text}</p>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row-reverse">
-        <Button variant="danger" className="min-h-11" onClick={onConfirm}>
+        <Button variant={confirmVariant} className="min-h-11" disabled={busy} onClick={onConfirm}>
           {confirmLabel}
         </Button>
         <Button variant="secondary" className="min-h-11" onClick={onCancel}>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { Heart, ArrowLeft } from 'lucide-react';
+import clsx from 'clsx';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFetch } from '@/hooks/useFetch';
 import { getWeather } from '@/api/weather';
@@ -15,6 +16,8 @@ import { Button } from '@/components/ui/Button';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { ResendVerification } from '@/components/auth/ResendVerification';
 import { UpgradeButton } from '@/components/billing/UpgradeButton';
+import { PlanWithAiPrompt } from '@/components/assistant/PlanWithAiPrompt';
+import { NOT_NOW_KEY, promptKind } from '@/lib/aiTripPrompt';
 import { fmtRange } from '@/lib/dates';
 import { MESSAGES, errorMessage } from '@/lib/messages';
 import {
@@ -44,7 +47,7 @@ function SearchResults() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, plan, isLoading: authLoading, refreshUser } = useAuth();
+  const { user, plan, trips, isLoading: authLoading, refreshUser } = useAuth();
   const query = useMemo(() => queryFromParams(params), [params]);
 
   const name = params.get('name');
@@ -93,29 +96,39 @@ function SearchResults() {
   const [saveError, setSaveError] = useState(null);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [canUpgrade, setCanUpgrade] = useState(false);
+  // M4 says the AI trip is still free: offer it right there.
+  const [aiSlotFree, setAiSlotFree] = useState(false);
   // The plan the save was refused on: Save trip stays grey until it changes (upgrade, verified).
   const [blockedOn, setBlockedOn] = useState(null);
   const saveBlocked = blockedOn !== null && blockedOn.plan === plan?.key;
   const [isSaving, setIsSaving] = useState(false);
 
-  const save = async (attractions) => {
+  const save = async (attractions, { origin } = {}) => {
     setSaveError(null);
     setNeedsVerification(false);
     setCanUpgrade(false);
+    setAiSlotFree(false);
     setBlockedOn(null);
     setIsSaving(true);
     try {
-      const trip = await createTrip(tripPayload(query, attractions));
+      const trip = await createTrip({
+        ...tripPayload(query, attractions),
+        ...(origin && { origin }),
+      });
       clearDraft();
       // The server let an unverified-looking user save: confirmed elsewhere, so drop the banner.
-      if (!user.emailVerified) refreshUser();
-      navigate(`/trips/${trip._id}`);
+      // An AI trip takes the AI slot, which the next search's prompt reads from /me.
+      if (!user.emailVerified || origin === 'ai') refreshUser();
+      navigate(`/trips/${trip._id}${origin === 'ai' ? '?tab=assistant' : ''}`);
       return true;
     } catch (err) {
       const code = codeOf(err);
       setSaveError(errorMessage(err));
       setNeedsVerification(code === 'EMAIL_NOT_VERIFIED');
       setCanUpgrade(UPGRADE_SAVE_CODES.has(code));
+      setAiSlotFree(
+        code === 'TRIP_LIMIT_MANUAL' && Boolean(err.response?.data?.error?.details?.aiSlotFree),
+      );
       if (blocksSaving(code)) setBlockedOn({ plan: plan?.key });
       if (code === 'EMAIL_NOT_VERIFIED') {
         writeDraft({ query, attractions });
@@ -175,10 +188,47 @@ function SearchResults() {
       setShowLoginPrompt(true);
       return;
     }
+    if (aiPrompt === 'popup') {
+      setAskingAi(true);
+      return;
+    }
     save(attractions);
   };
 
   const next = encodeURIComponent(location.pathname + location.search);
+
+  // Once per search, and not after enough "Not now" in this browser session.
+  const [promptDone, setPromptDone] = useState(false);
+  const [askingAi, setAskingAi] = useState(false);
+  const resultsShown =
+    phase === 'ready' && !waiting && !searchLimit && Boolean(attractions) && !datesPassed;
+  const aiPrompt =
+    resultsShown && !promptDone && !isSaving && !saveBlocked
+      ? promptKind({
+          user,
+          plan,
+          trips,
+          startDate,
+          notNow: Number(sessionStorage.getItem(NOT_NOW_KEY)) || 0,
+        })
+      : null;
+  const countNotNow = () => {
+    sessionStorage.setItem(
+      NOT_NOW_KEY,
+      String((Number(sessionStorage.getItem(NOT_NOW_KEY)) || 0) + 1),
+    );
+    setPromptDone(true);
+    setAskingAi(false);
+  };
+  const saveRegular = () => {
+    countNotNow();
+    save([...liked.values()]);
+  };
+  const planWithAi = () => {
+    setPromptDone(true);
+    setAskingAi(false);
+    save([...liked.values()], { origin: 'ai' });
+  };
 
   if (!hasValidParams) {
     return (
@@ -193,10 +243,9 @@ function SearchResults() {
 
   return (
     <>
-      {/* Sticky header */}
-      <div className="sticky top-16 z-20 border-b border-navy-100 bg-cream/95 backdrop-blur">
+      <div className="border-b border-navy-100 bg-cream">
         <div className="container flex flex-wrap items-center justify-between gap-3 py-3">
-          <div>
+          <div className="min-w-0">
             <button
               onClick={() => navigate('/')}
               className="mb-1 flex items-center gap-1 text-sm text-navy-500 hover:text-navy-700"
@@ -238,6 +287,25 @@ function SearchResults() {
             {saveError && <p className="text-xs text-red-700">{saveError}</p>}
             {needsVerification && <ResendVerification className="text-right" />}
             {canUpgrade && <UpgradeButton size="sm" />}
+            {aiSlotFree && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="min-h-11"
+                disabled={isSaving}
+                onClick={planWithAi}
+              >
+                {MESSAGES.AI_TRIP_POPUP_PLAN}
+              </Button>
+            )}
+            {aiPrompt === 'small' && (
+              <PlanWithAiPrompt
+                kind="small"
+                busy={isSaving}
+                onPlan={planWithAi}
+                onNotNow={countNotNow}
+              />
+            )}
           </div>
         </div>
       </div>
@@ -249,7 +317,13 @@ function SearchResults() {
       ) : searchLimit ? (
         <SearchLimitNotice error={attractionsState.error} next={next} />
       ) : (
-        <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
+        <div
+          className={clsx(
+            'container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]',
+            askingAi &&
+              'rounded-2xl shadow-[0_0_0_4px_rgba(251,146,60,0.6),0_0_40px_rgba(234,88,12,0.45)]',
+          )}
+        >
           {/* LEFT column — weather + attractions */}
           <div className="order-2 space-y-6 lg:order-1">
             {!waiting && weatherState.error && <p className="text-red-700">{MESSAGES.M36}</p>}
@@ -278,7 +352,7 @@ function SearchResults() {
 
           {/* RIGHT column — sticky map */}
           <div className="order-1 lg:order-2">
-            <div className="h-[40vh] lg:sticky lg:top-44 lg:h-[calc(100vh-12rem)]">
+            <div className="h-[40vh] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]">
               {waiting ? (
                 <div className="h-full animate-pulse rounded-2xl bg-white shadow-card" />
               ) : (
@@ -287,6 +361,15 @@ function SearchResults() {
             </div>
           </div>
         </div>
+      )}
+      {askingAi && (
+        <PlanWithAiPrompt
+          kind="popup"
+          busy={isSaving}
+          onPlan={planWithAi}
+          onNotNow={saveRegular}
+          onCancel={() => setAskingAi(false)}
+        />
       )}
     </>
   );

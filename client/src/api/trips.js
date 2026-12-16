@@ -7,7 +7,7 @@ export const listTrips = async () => {
 
 export const getTrip = async (id) => {
   const { data } = await api.get(`/trips/${id}`);
-  return { trip: data.trip, access: data.access, chat: data.chat };
+  return { trip: data.trip, access: data.access, chat: data.chat, ai: data.ai };
 };
 
 export const createTrip = async (payload) => {
@@ -22,4 +22,9 @@ export const updateTrip = async (id, payload) => {
 
 export const deleteTrip = async (id) => {
   await api.delete(`/trips/${id}`);
+};
+
+export const makeAiTrip = async (id) => {
+  const { data } = await api.post(`/trips/${id}/ai`);
+  return data.trip;
 };
