@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { updateTrip } from '@/api/trips';
@@ -11,6 +11,7 @@ import { FormField } from '@/components/ui/FormField';
 import { MESSAGES, errorMessage } from '@/lib/messages';
 import { addDaysISO } from '@/lib/dates';
 import {
+  addMany,
   editStateFrom,
   isDirty,
   tripEditReducer,
@@ -30,9 +31,29 @@ export default function TripEditor({
   onReload,
   onGone,
   onDenied,
+  apiRef,
+  onDraftXids,
 }) {
   const original = useMemo(() => editStateFrom(trip), [trip]);
   const [state, dispatch] = useReducer(tripEditReducer, original);
+
+  // The assistant adds its suggestions to this draft while the trip is being edited.
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  useImperativeHandle(
+    apiRef,
+    () => ({
+      addAttractions: (places) => {
+        const result = addMany(stateRef.current, places, limits.attractionsPerTrip);
+        if (result.added) dispatch({ type: 'addMany', places, max: limits.attractionsPerTrip });
+        return result;
+      },
+    }),
+    [limits.attractionsPerTrip],
+  );
+  useEffect(() => {
+    onDraftXids?.(new Set(state.attractions.map((a) => a.xid)));
+  }, [state.attractions, onDraftXids]);
   const dirty = isDirty(state, original);
   const errors = validateEdit(state, original, limits);
   const hasErrors = Object.keys(errors).length > 0;

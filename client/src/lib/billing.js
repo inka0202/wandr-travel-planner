@@ -8,6 +8,8 @@ export const PLAN_CHANGE_CODES = new Set([
   'TRIP_LIMIT_OVER_FREE',
   'SHARING_FROZEN',
   'CHAT_READ_ONLY',
+  'AI_FREE_SCOPE',
+  'AI_EDITORS_WITH_PLUS_ONLY',
 ]);
 
 export const isPlanChange = (err) =>

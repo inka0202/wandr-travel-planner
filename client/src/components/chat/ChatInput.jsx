@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { Send } from 'lucide-react';
 import { inputState } from '@/lib/chat';
@@ -7,13 +7,32 @@ import { MESSAGES } from '@/lib/messages';
 const touchScreen = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
 
 // The draft lives here, so it survives a lost connection and switching tabs.
-export function ChatInput({ limits, connected, notice, onSend }) {
+export function ChatInput({
+  maxChars,
+  counterFrom,
+  placeholder,
+  tooLongText,
+  counterId,
+  connected,
+  notice,
+  onSend,
+  fillRef,
+}) {
   const [text, setText] = useState('');
-  const state = inputState(text, {
-    maxChars: limits.chatMessageMaxChars,
-    counterFrom: limits.chatCounterFromChars,
-  });
+  const boxRef = useRef(null);
+  const state = inputState(text, { maxChars, counterFrom });
   const canSend = state.canSend && connected;
+
+  useEffect(() => {
+    if (!fillRef) return undefined;
+    fillRef.current = (value) => {
+      setText(value);
+      boxRef.current?.focus();
+    };
+    return () => {
+      fillRef.current = null;
+    };
+  }, [fillRef]);
 
   const submit = async () => {
     if (!canSend) return;
@@ -46,14 +65,15 @@ export function ChatInput({ limits, connected, notice, onSend }) {
       )}
       <div className="flex items-end gap-2">
         <textarea
+          ref={boxRef}
           rows={1}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={MESSAGES.CHAT_PLACEHOLDER}
-          aria-label={MESSAGES.CHAT_PLACEHOLDER}
+          placeholder={placeholder}
+          aria-label={placeholder}
           aria-invalid={state.tooLong}
-          aria-describedby={state.showCounter ? 'chat-counter' : undefined}
+          aria-describedby={state.showCounter ? counterId : undefined}
           className={clsx(
             'max-h-40 min-h-11 flex-1 resize-none rounded-xl border-navy-200 text-sm shadow-soft [field-sizing:content]',
             'focus:border-orange-600 focus:ring-orange-600',
@@ -71,11 +91,11 @@ export function ChatInput({ limits, connected, notice, onSend }) {
       </div>
       {state.showCounter && (
         <p
-          id="chat-counter"
+          id={counterId}
           className={clsx('mt-1 text-xs', state.tooLong ? 'text-red-700' : 'text-navy-500')}
         >
-          {MESSAGES.CHAT_COUNTER(state.count, limits.chatMessageMaxChars)}
-          {state.tooLong && ` · ${MESSAGES.CHAT_TOO_LONG}`}
+          {MESSAGES.CHAT_COUNTER(state.count, maxChars)}
+          {state.tooLong && ` · ${tooLongText}`}
         </p>
       )}
     </form>

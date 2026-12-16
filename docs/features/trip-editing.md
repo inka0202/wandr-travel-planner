@@ -422,3 +422,4 @@ delete flow, 2. edit mode; each commit passes lint, format and tests on its own)
   and Delete sit side by side and wrap (decide on review).
 - 2026-12-16: the **[once Socket.IO]** criteria are built by `feature/group-chat`: live `trip:updated` (refetch, or M47 while editing), `trip:deleted` → M21 for every member with the trip open, messages deleted with the trip.
 - 2026-12-16: the **[once Stripe]** criteria were built by `feature/wandr-plus`: **Upgrade to Wandr Plus** under M27, and the trip is editable after upgrading without logging out. Still waiting: **[once AI]**, **[once PWA]**, **[once alerts]**.
+- 2026-12-16: the **[once AI]** criteria are built by `feature/ai-assistant`: **Add to trip** in edit mode adds to the draft (E3) with the duplicate and 50 rules, and suggestions can still be added while the Gemini budget is used up. Still waiting: **[once PWA]**, **[once alerts]**.

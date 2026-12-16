@@ -46,6 +46,7 @@ export function useTripSocket(tripId, handlers) {
       disconnect: onDisconnect,
       'session:replaced': () => alive && setStatus((s) => ({ ...s, replaced: true })),
       'chat:message': forTrip(({ message }) => call('onMessage', message)),
+      'ai:message': forTrip(({ messages }) => call('onAiMessage', messages)),
       'chat:state': forTrip(({ readOnly }) => {
         if (!alive) return;
         setStatus((s) => ({ ...s, readOnly }));

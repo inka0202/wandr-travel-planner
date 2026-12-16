@@ -139,6 +139,14 @@ export function AuthProvider({ children }) {
     [],
   );
 
+  const setAiMessagesToday = useCallback(
+    (aiMessagesToday) =>
+      setAccount((current) =>
+        current ? { ...current, usage: { ...current.usage, aiMessagesToday } } : current,
+      ),
+    [],
+  );
+
   // A password change returns a new token; other tabs here share it through localStorage.
   const setToken = useCallback((token) => localStorage.setItem(TOKEN_KEY, token), []);
 
@@ -167,6 +175,7 @@ export function AuthProvider({ children }) {
         billing: account?.billing ?? null,
         trips: account?.trips ?? null,
         setSearchesToday,
+        setAiMessagesToday,
         login,
         register,
         logout,

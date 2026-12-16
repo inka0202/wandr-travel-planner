@@ -75,6 +75,12 @@ describe('messages match the architecture doc word for word', () => {
       TAB_CHAT_UNREAD: M.TAB_CHAT_UNREAD('[n]'),
       CHAT_NEW_BADGE: M.CHAT_NEW_BADGE('[n]'),
       UNREAD_OVER_MAX: M.UNREAD_OVER_MAX(99),
+      AI_WELCOME: M.AI_WELCOME('[destination]'),
+      AI_STARTER_DAYS: M.AI_STARTER_DAYS('[n]'),
+      AI_ALLOWANCE: M.AI_ALLOWANCE('[n]', '[limit]'),
+      AI_ASKED: M.AI_ASKED('[Name]'),
+      AI_ADD_ALL: M.AI_ADD_ALL('[n]'),
+      AI_ADDED_MANY_TOAST: M.AI_ADDED_MANY_TOAST('[n]'),
     };
     for (const [key, value] of named) {
       const text = samples[key] ?? value;
@@ -137,6 +143,8 @@ describe('errorMessage', () => {
       ['RATE_LIMITED', M.RATE_LIMITED],
       ['DAILY_SEARCH_LIMIT', M.M1],
       ['AI_DAILY_LIMIT', M.M32a],
+      ['AI_TRIP_REQUIRED', M.M67],
+      ['ALREADY_AI_TRIP', M.M43],
       ['AI_RATE_LIMITED', M.M65],
       ['ATTRACTIONS_UPSTREAM', M.M35],
       ['OPENTRIPMAP_BUDGET_EXHAUSTED', M.M35a],
