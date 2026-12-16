@@ -23,7 +23,8 @@ const memberSchema = new mongoose.Schema(
     addedAt: { type: Date, required: true },
     // null = "New" badge
     seenAt: { type: Date, default: null },
-    lastReadAt: { type: Date, default: null },
+    // Last chat message read; null = every message counts as unread.
+    lastReadId: { type: ObjectId, default: null },
     folder: { type: ObjectId, ref: 'Folder', default: null },
   },
   { _id: false },

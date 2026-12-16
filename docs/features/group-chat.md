@@ -256,13 +256,13 @@ Delivered as one branch, two PRs: **server** first; **client** after the server 
 
 **Trip model.** `members.lastReadId: ObjectId | null` replaces `lastReadAt`. `sharingService.invite` sets it to `ObjectId.createFromTime(addedAt / 1000)` (G9, G14); `tripService.create` sets it for the owner the same way. `migrate-2026-12-model.js` writes `lastReadId: null` instead of `lastReadAt` for unmigrated trips.
 
-**Limits (`config/plans.js`).** `LIMITS.chatCounterFromChars: 900`, sent in `/me` `plan.fixed` next to `chatMessageMaxChars` (`auth.controller.js#UI_LIMITS`). `LIMITS.chatPageSize: 50` and `LIMITS.chatCatchUpMax: 200` (history route).
+**Limits (`config/plans.js`).** `LIMITS.chatCounterFromChars: 900` and `LIMITS.chatUnreadMax: 99`, sent in `/me` `plan.fixed` next to `chatMessageMaxChars` (`auth.controller.js#UI_LIMITS`). `LIMITS.chatPageSize: 50` and `LIMITS.chatCatchUpMax: 200` (history route), `LIMITS.socketsPerUser: 5`.
 
 **`services/chatService.js`** (Message model only; never `Trip`):
 
 - `send({ trip, user, text, clientId })` → `Message.create`; a duplicate-key error (Retry of a stored message) returns the stored one with `created: false`, so it isn't broadcast twice.
 - `history({ trip, before, after })` → `before`: the 50 older, newest first then reversed; `after`: up to 200 newer in order; neither: the newest 50. Each answer has `hasMore`.
-- `unreadCounts(trips, userId)` → for shared trips only (`members.length > 1`), in parallel: `countDocuments({ trip, _id: { $gt: lastReadId ?? 0 }, sender: { $ne: userId } }, { limit: 100 })`. 100 means "99+". System messages and deleted users' messages (`sender: null`) count.
+- `unreadCounts(trips, userId)` → for shared trips only (`members.length > 1`), in parallel: `countDocuments({ trip, _id: { $gt: lastReadId }, sender: { $ne: userId } }, { limit: chatUnreadMax + 1 })`. 100 means "99+". System messages and deleted users' messages (`sender: null`) count.
 - `belongsTo(tripId, messageId)` for `chat:read`; `deleteForTrip(tripId)`; `anonymize(userId)` (`sender: null`).
 
 **`services/chatView.js`.** Turns messages into `{ _id, kind, text, createdAt, clientId, sender: { id, name, status } | null }`. `status` is `member`, `removed`, `left`, `deleted` (`sender: null` on a user message) or `unknown` (in neither list). `name` is the member's current `displayName`, the `formerMembers` snapshot, or null. The client builds the label from `status` + `name` with `messages.js` (rule 8): "A Wandr user" for null or `unknown`, `CHAT_REMOVED` / `CHAT_LEFT`, `CHAT_DELETED_USER`. Names come from one `User.find` per page, as in `tripView`.
@@ -272,14 +272,14 @@ Delivered as one branch, two PRs: **server** first; **client** after the server 
 - `markRead({ tripId, userId, messageId })` → one conditional update: `members: { $elemMatch: { user, $or: [{ lastReadId: null }, { lastReadId: { $lt: messageId } }] } }` → `$set members.$.lastReadId` (never moves back).
 - `listForUser` adds `unread` to each summary (`chatService.unreadCounts`); `GET /trips/:id` adds `chat: { lastReadId, unread }` for the caller.
 - `sharedOwnedIds(ownerId)` for `chat:state`.
-- `deleteOwned` → `chatService.deleteForTrip` before the trip, then `realtime.tripDeleted(tripId)`; `update` → `realtime.tripUpdated(tripId, version)` after a save.
+- `deleteOwned` → checks the trip is the owner's, `chatService.deleteForTrip`, deletes the trip, then `realtime.tripDeleted(tripId)`; `update` → `realtime.tripUpdated(tripId, version)` after a save.
 
 **History route.** `GET /trips/:id/messages?before=<id>|after=<id>` (not both; Mongo ids) in `trip.routes.js` behind `tripLimiter` → `verifyJWT` as today → `requireTripAccess('readChat')` → `{ messages, hasMore }`.
 
 **Socket.IO (`src/socket/`).**
 
 - `server.js`: `http.createServer(app)`, `attachSocket(server)`, then `listen`; shutdown calls `io.close()` before `disconnectDB`.
-- `socket/index.js#attachSocket(httpServer)`: `new Server(httpServer, { path: '/socket.io', cors: { origin: env.CLIENT_ORIGINS }, maxHttpBufferSize: 16 * 1024 })`. Handshake (`io.use`): the `socketConnect` limit through a `MongoRateLimitStore('socketConnect')` called directly (`increment`, key = client IP: the last `X-Forwarded-For` entry, like `trust proxy` 1, else the socket address), then `authenticate(handshake.auth.token)`. `socket.data` = `{ userId, token }`. Errors: `next(new Error('UNAUTHORIZED'))` or `'RATE_LIMITED'`, never details.
+- `socket/index.js#attachSocket(httpServer)`: `new Server(httpServer, { path: '/socket.io', cors: { origin: env.CLIENT_ORIGINS }, maxHttpBufferSize: 16 * 1024 })`. Handshake (`io.use`): the `socketConnect` limit through a `MongoRateLimitStore('socketConnect')` called directly (`increment`, key = client IP: the last `X-Forwarded-For` entry, like `trust proxy` 1, else the socket address), then `authenticate(handshake.auth.token)`. `socket.data` = `{ userId, token }`. Errors: `next(new Error('UNAUTHORIZED'))`, `'RATE_LIMITED'` or `'INTERNAL'` (store or database down; never fail-open), never details.
 - On connect: join `user:<id>`. More than 5 sockets in that room → the oldest (`handshake.issued`) gets `session:replaced` and `disconnect(true)` (G21).
 - `socket/chatHandlers.js`, one function per event. Each one checks the payload shape (`tripId` a Mongo id, `text` a string, `clientId` a UUID, `messageId` a Mongo id), answers through the ack only if there is one, and turns errors into `{ error: { message, code } }` (`ApiError`), else `INTERNAL` with one `[socket] event=<name>` log line (never text, ids or tokens). Unknown events are ignored.
   - `chat:join { tripId }` → `loadTripAccess` + `can(readChat)` → join `trip:<id>` → ack `{ ok: true, readOnly }` (`readOnly` = `can(sendChat)` denied with `CHAT_READ_ONLY`).
@@ -367,4 +367,5 @@ Delivered as one branch, two PRs: **server** first; **client** after the server 
 ## 9. Progress log ← what's done, what's left
 
 - 2026-12-15: spec drafted from UC-3, brief 3.14 and architecture §1–§2, §6.7, §9.2, §12, §13, §18, §20.2.
-- **Next:** the server PR (§7.2).
+- 2026-12-16 server: §7.2 built. `socket.io` 4.8 (+ `socket.io-client` as a devDependency for tests); `models/Message.js` (3 indexes, in `sync-indexes`); `members.lastReadId` (set on create and invite); `LIMITS` `chatCounterFromChars`, `chatPageSize`, `chatCatchUpMax`, `chatUnreadMax`, `socketsPerUser`; `services/chatService.js`, `chatView.js`; `GET /trips/:id/messages`; `unread` on `GET /trips`, `chat` on `GET /trips/:id`; `src/socket/` (handshake with the `socketConnect` store, the 5-connection cap, `chat:join|leave|send|read`, in-memory `chatSend` burst, `realtime.js`); hooks in `tripService` (update, delete), `sharingService` (remove, leave), `accountService` (new `sockets` and `messages` steps, `chat:removed` for shared trips) and `billingService.syncCustomer` (`chat:state`). Tests: `api.chat.test.js` (31), `chatRealtime.test.js` (12), `socketBurst.test.js`, Message model guard; `startTestApp({ sockets: true })` and `test/helpers/chat.js`. 595 server tests pass.
+- **Next:** deploy the server PR, run `npm run indexes` (Message), then the client PR (§7.3).

@@ -41,3 +41,17 @@ describe('Trip model guard', () => {
     assert.deepEqual(offenders, []);
   });
 });
+
+describe('Message model guard', () => {
+  it('only chatService imports or queries the Message model', () => {
+    const offenders = sourceFiles(src)
+      .map((file) => path.relative(src, file).split(path.sep).join('/'))
+      .filter((rel) => !['services/chatService.js', 'models/Message.js'].includes(rel))
+      .filter((rel) =>
+        /models\/Message\.js|\bMessage\.(find|update|delete|count|aggregate|create|insert|exists|bulkWrite)/.test(
+          fs.readFileSync(path.join(src, rel), 'utf8'),
+        ),
+      );
+    assert.deepEqual(offenders, []);
+  });
+});

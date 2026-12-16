@@ -7,6 +7,9 @@ import { checkStartDate } from '../utils/tripDates.js';
 import { loadTripAccess } from '../access/tripAccess.js';
 import { can } from '../access/can.js';
 import { tripSummaries } from './tripView.js';
+import * as chatService from './chatService.js';
+import * as realtime from '../socket/realtime.js';
+import { objectIdAt } from '../utils/objectIdAt.js';
 
 const bucketOf = (origin) => (origin === 'ai' ? 'ai' : 'manual');
 const counter = (bucket) => `ownedTrips.${bucket}`;
@@ -75,7 +78,9 @@ export const create = async ({ user, fields, origin = 'manual', copiedFrom = nul
       owner: user._id,
       origin,
       copiedFrom,
-      members: [{ user: user._id, role: 'owner', addedAt: now, seenAt: now }],
+      members: [
+        { user: user._id, role: 'owner', addedAt: now, seenAt: now, lastReadId: objectIdAt(now) },
+      ],
     });
   } catch (err) {
     await release(user._id, bucket);
@@ -85,8 +90,34 @@ export const create = async ({ user, fields, origin = 'manual', copiedFrom = nul
 
 export const listForUser = async (user) => {
   const trips = await Trip.find({ 'members.user': user._id }).sort({ createdAt: -1 }).lean();
-  return tripSummaries(trips, user._id);
+  const [summaries, unread] = await Promise.all([
+    tripSummaries(trips, user._id),
+    chatService.unreadCounts(trips, user._id),
+  ]);
+  return summaries.map((t) => ({ ...t, unread: unread.get(String(t._id)) ?? 0 }));
 };
+
+// Never moves back, so a late chat:read from another tab can't raise the counter again.
+export const markRead = ({ tripId, userId, messageId }) =>
+  Trip.updateOne(
+    {
+      _id: tripId,
+      members: {
+        $elemMatch: {
+          user: userId,
+          $or: [{ lastReadId: null }, { lastReadId: { $lt: messageId } }],
+        },
+      },
+    },
+    { $set: { 'members.$.lastReadId': messageId } },
+  );
+
+export const sharedOwnedIds = async (ownerId) =>
+  (
+    await Trip.find({ owner: ownerId, 'members.1': { $exists: true } })
+      .select('_id')
+      .lean()
+  ).map((t) => t._id);
 
 export const markSeen = (tripId, userId) =>
   Trip.updateOne(
@@ -111,7 +142,10 @@ export const update = async ({ ctx, version, fields }) => {
     { $set: fields, $inc: { version: 1 } },
     { new: true, runValidators: true },
   );
-  if (updated) return updated;
+  if (updated) {
+    realtime.tripUpdated(updated._id, updated.version);
+    return updated;
+  }
 
   const fresh = await loadTripAccess({ tripId: ctx.trip._id, user: ctx.actor });
   const allowed = await can(fresh, 'edit');
@@ -121,9 +155,14 @@ export const update = async ({ ctx, version, fields }) => {
 
 // The one path that deletes a trip, so later cascades (chat, AI messages, folders) are added
 // here once and apply to both "Delete trip" and account deletion. Null if it was already gone.
+// Messages go first, so a failure in between never leaves messages without their trip.
 const deleteOwned = async (tripId, ownerId) => {
+  if (!(await Trip.exists({ _id: tripId, owner: ownerId }))) return null;
+  await chatService.deleteForTrip(tripId);
   const deleted = await Trip.findOneAndDelete({ _id: tripId, owner: ownerId });
-  if (deleted) await release(deleted.owner, bucketOf(deleted.origin));
+  if (!deleted) return null;
+  await release(deleted.owner, bucketOf(deleted.origin));
+  realtime.tripDeleted(deleted._id);
   return deleted;
 };
 

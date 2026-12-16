@@ -624,7 +624,8 @@ Each module is the **only** place that does its job. Features call it and never 
 | Email            | `services/emailService.js`, `emails/*.js`                                 | Every email (§16)                                                       |
 | Billing          | `services/billingService.js`, `services/stripeClient.js`                  | Stripe. `syncCustomer()` is the only writer of the plan fields of `user.stripe` (§17) |
 | Placement status | `utils/placementStatus.js`                                                | The status a placement really has right now (§17.4)                     |
-| Realtime         | `realtime/socket.js`, `realtime/chat.handlers.js`                         | Socket.IO (§18)                                                         |
+| Realtime         | `socket/index.js`, `socket/chatHandlers.js`, `socket/realtime.js`         | Socket.IO (§18). Services reach open pages only through `realtime.js`   |
+| Chat             | `services/chatService.js`, `services/chatView.js`                         | The only users of the `Message` model; sender labels as status + name   |
 | AI               | `services/aiService.js`, `services/geminiProvider.js`                     | The assistant; the provider sits behind one module (brief 3.6)          |
 | Jobs             | `routes/jobs.routes.js`, `services/alertService.js`, `services/placementJobs.js` | Endpoints called by GitHub Actions (§20)                          |
 | Auth core        | `utils/authenticate.js`                                                   | Token → user, for `verifyJWT`, `optionalAuth` and Socket.IO             |
@@ -843,7 +844,7 @@ export const PLANS = Object.freeze({
 });
 
 export const LIMITS = Object.freeze({
-  chatMessageMaxChars: 1000, chatCounterFromChars: 900, chatPageSize: 50, chatCatchUpMax: 200, aiMessageMaxChars: 2000, reviewMaxChars: 500, ratingMin: 1, ratingMax: 5,
+  chatMessageMaxChars: 1000, chatCounterFromChars: 900, chatPageSize: 50, chatCatchUpMax: 200, chatUnreadMax: 99, socketsPerUser: 5, socketFrameMaxBytes: 16 * 1024, chatClientIdMaxChars: 64, aiMessageMaxChars: 2000, reviewMaxChars: 500, ratingMin: 1, ratingMax: 5,
   tripTitleMaxChars: 100, attractionsPerTrip: 50, verifyTokenHours: 24, resetTokenMinutes: 30,
   placement: { days: 30, placesPerCity: 3, reviewDays: 7, reminderDaysBefore: 3, checkoutHoldMinutes: 30 },
   alertEmailsPerDay: 1, aiTripPrompt: { perSearch: 1, notNowPerSession: 2 },
@@ -1183,9 +1184,9 @@ The rules sit in one function with a unit test per row, so readers and the job c
 
 ## 18. Socket.IO
 
-- **Server:** `new Server(httpServer, { path: '/socket.io', cors: { origin: env.CLIENT_ORIGINS }, maxHttpBufferSize: 16 * 1024 })`. One Render instance (NFR-F5), so no adapter.
+- **Server:** `new Server(httpServer, { path: '/socket.io', cors: { origin: env.CLIENT_ORIGINS }, maxHttpBufferSize: LIMITS.socketFrameMaxBytes })` (16 KB). One Render instance (NFR-F5), so no adapter.
 - **Client:** `client/src/lib/socket.js`. URL = `VITE_API_BASE_URL` without `/api`; in development the Vite proxy gets `'/socket.io': { target, ws: true }`. `auth: (cb) => cb({ token })` reads localStorage on every (re)connect.
-- **Handshake (`io.use`):** `socketConnect` limiter → `authenticate(token)` → `userId` and the token's `exp` into `socket.data`. On failure `next(new Error('UNAUTHORIZED'))`; the client doesn't log out on that, it calls `/auth/me`, which returns 401 only if the token really is invalid.
+- **Handshake (`io.use`):** `socketConnect` limiter → `authenticate(token)` → `userId` and the token's `exp` into `socket.data`. On failure `next(new Error('UNAUTHORIZED'))` (`RATE_LIMITED` over the limit, `INTERNAL` if the limiter store or the database fails; never fail-open); the client doesn't log out on that, it calls `/auth/me`, which returns 401 only if the token really is invalid.
 - **On connect** the socket joins `user:<id>`; at most 5 sockets per user: the oldest gets `session:replaced` (M64) and is disconnected by the server, so it doesn't reconnect by itself.
 - **Name before chat (decided 2026-12-02):** `displayName` stays optional. When a user without one opens a chat for the first time, the client asks for a name with the part 1 §6.7 prompt (`PATCH /account { displayName }`) before joining. The server enforces it: `chat:send` from a user without a name gets `NAME_REQUIRED`.
 
@@ -1201,7 +1202,7 @@ Server → client: `chat:message` (also forecast system messages), `ai:message`,
 - **The trip page joins `trip:<id>` on mount**, whatever tab is open, so the Chat tab counter, `trip:updated`, `trip:deleted` and `chat:removed` (M22 on every tab) reach it.
 - **`can()` runs on every event**, so removal and the owner's downgrade apply to the next message on an open connection. On remove, leave, trip deletion and account deletion: `io.in('user:<id>').socketsLeave('trip:<id>')`, then `chat:removed`.
 - **Missed messages:** the client keeps the last message `_id`; on `connect` (also after a server restart) it re-joins and calls `GET /trips/:id/messages?after=<lastId>` (≤ 200, with `hasMore`), repeating while `hasMore` is true, merging by `_id`. The first load uses `?before=` pages of 50; with unread messages it starts at `after=<lastReadId>` and the page loads older ones with `before=`.
-- **Unread counters:** `GET /trips` counts messages with `_id > lastReadId` and `sender` ≠ the reader (system and deleted users' messages count), shared trips only, capped at 99. `GET /trips/:id` adds the caller's `lastReadId` and unread count.
+- **Unread counters:** `GET /trips` counts messages with `_id > lastReadId` and `sender` ≠ the reader (system and deleted users' messages count), shared trips only; counting stops at `chatUnreadMax + 1`, shown as "99+". `GET /trips/:id` adds the caller's `lastReadId` and unread count.
 - **Limits:** 1,000 characters (trimmed UTF-16 length, the same count on the client) plus a 16 KB frame cap; `chatSend` is an in-memory bucket per user (it protects a live connection, which ends with the process anyway); unknown events are ignored.
 
 ---
