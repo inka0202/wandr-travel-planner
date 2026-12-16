@@ -12,6 +12,7 @@ import { sendVerificationEmail, emailErrorCode } from '../services/verificationS
 import { hasRoom } from '../services/emailService.js';
 import { startReset } from '../services/passwordResetService.js';
 import { searchesToday } from '../services/searchCounter.js';
+import { messagesToday } from '../services/aiService.js';
 import { dayKey, nextMidnight, WARSAW } from '../utils/days.js';
 import { intervalOf } from '../services/billingService.js';
 import { countSharedOwned } from '../services/tripService.js';
@@ -21,6 +22,10 @@ const UI_LIMITS = Object.freeze({
   chatCounterFromChars: LIMITS.chatCounterFromChars,
   chatUnreadMax: LIMITS.chatUnreadMax,
   aiMessageMaxChars: LIMITS.aiMessageMaxChars,
+  aiCounterFromChars: LIMITS.aiCounterFromChars,
+  aiClientWaitMs: LIMITS.aiClientWaitMs,
+  aiStillWorkingMs: LIMITS.aiStillWorkingMs,
+  aiSuggestionsMax: LIMITS.aiSuggestionsMax,
   reviewMaxChars: LIMITS.reviewMaxChars,
   ratingMin: LIMITS.ratingMin,
   ratingMax: LIMITS.ratingMax,
@@ -86,7 +91,11 @@ export const me = asyncHandler(async (req, res) => {
   res.json({
     user: publicUser(user),
     plan: { key, limits: PLANS[key], fixed: UI_LIMITS },
-    usage: { searchesToday: await searchesToday(user), resetsAt: nextMidnight(WARSAW) },
+    usage: {
+      searchesToday: await searchesToday(user),
+      aiMessagesToday: await messagesToday(user),
+      resetsAt: nextMidnight(WARSAW),
+    },
     trips: {
       manual,
       ai,

@@ -110,6 +110,19 @@ export const LIMITS = deepFreeze({
   aiTripPrompt: { perSearch: 1, notNowPerSession: 2 },
   aiToolRoundsMax: 3,
   aiHistoryMessages: 10,
+  aiRequestTimeoutMs: 20_000,
+  // The whole message: every round and lookup.
+  aiDeadlineMs: 60_000,
+  // Longer than the deadline plus one lookup, so the server has finished by then.
+  aiClientWaitMs: 75_000,
+  aiStillWorkingMs: 20_000,
+  aiCounterFromChars: 1800,
+  aiPageSize: 30,
+  aiCatchUpMax: 200,
+  aiSuggestionsMax: 10,
+  aiAnswerMaxChars: 8000,
+  // Thinking tokens count against this too.
+  aiMaxOutputTokens: 2048,
   geocodeNotFoundTtlHours: 24,
   geocodeCacheTtlHours: 7 * 24,
   attractionsCacheTtlHours: 24,

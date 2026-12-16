@@ -97,6 +97,8 @@ export const createTripValidator = [
     .bail()
     .custom(uniqueXids)
     .withMessage('Each attraction can be in a trip only once'),
+  // Copies are made only by the link route.
+  body('origin').optional().isIn(['manual', 'ai']).withMessage('Invalid origin'),
   ...tripContent,
 ];
 

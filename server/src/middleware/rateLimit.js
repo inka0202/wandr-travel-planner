@@ -102,3 +102,13 @@ export const billingLimiter = rateLimit({
   message: limited('Too many requests. Try again in 15 minutes.'),
   ...common('billing'),
 });
+
+// After verifyJWT: keyed by user, with its own code.
+export const aiLimiter = rateLimit({
+  ...BURST.ai,
+  keyGenerator: (req) => `u:${req.user._id}`,
+  message: {
+    error: { message: 'Too many AI messages. Wait a few minutes.', code: 'AI_RATE_LIMITED' },
+  },
+  ...common('ai'),
+});

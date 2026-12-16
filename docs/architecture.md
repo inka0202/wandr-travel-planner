@@ -646,7 +646,7 @@ Each module is the **only** place that does its job. Features call it and never 
 | Placement status | `utils/placementStatus.js`                                                | The status a placement really has right now (§17.4)                     |
 | Realtime         | `socket/index.js`, `socket/chatHandlers.js`, `socket/realtime.js`         | Socket.IO (§18). Services reach open pages only through `realtime.js`   |
 | Chat             | `services/chatService.js`, `services/chatView.js`                         | The only users of the `Message` model; sender labels as status + name   |
-| AI               | `services/aiService.js`, `services/geminiProvider.js`                     | The assistant; the provider sits behind one module (brief 3.6)          |
+| AI               | `services/aiService.js` (storage), `services/aiAssistant.js` (conversation), `services/geminiProvider.js` | The assistant; the provider sits behind one module (brief 3.6) |
 | Jobs             | `routes/jobs.routes.js`, `services/alertService.js`, `services/placementJobs.js` | Endpoints called by GitHub Actions (§20)                          |
 | Auth core        | `utils/authenticate.js`                                                   | Token → user, for `verifyJWT`, `optionalAuth` and Socket.IO             |
 

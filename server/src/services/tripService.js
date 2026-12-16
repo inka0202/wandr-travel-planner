@@ -8,6 +8,7 @@ import { loadTripAccess } from '../access/tripAccess.js';
 import { can } from '../access/can.js';
 import { tripSummaries } from './tripView.js';
 import * as chatService from './chatService.js';
+import * as aiService from './aiService.js';
 import * as realtime from '../socket/realtime.js';
 import { objectIdAt } from '../utils/objectIdAt.js';
 
@@ -153,12 +154,13 @@ export const update = async ({ ctx, version, fields }) => {
   throw new ApiError(409, 'Trip was changed by someone else', 'TRIP_VERSION_CONFLICT');
 };
 
-// The one path that deletes a trip, so later cascades (chat, AI messages, folders) are added
-// here once and apply to both "Delete trip" and account deletion. Null if it was already gone.
+// The one path that deletes a trip, so later cascades (folders) are added here once and
+// apply to both "Delete trip" and account deletion. Null if it was already gone.
 // Messages go first, so a failure in between never leaves messages without their trip.
 const deleteOwned = async (tripId, ownerId) => {
   if (!(await Trip.exists({ _id: tripId, owner: ownerId }))) return null;
   await chatService.deleteForTrip(tripId);
+  await aiService.deleteForTrip(tripId);
   const deleted = await Trip.findOneAndDelete({ _id: tripId, owner: ownerId });
   if (!deleted) return null;
   await release(deleted.owner, bucketOf(deleted.origin));

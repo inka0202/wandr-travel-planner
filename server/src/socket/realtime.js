@@ -14,6 +14,10 @@ export const chatMessage = (tripId, message) => {
   io?.to(tripRoom(tripId)).emit('chat:message', { tripId: String(tripId), message });
 };
 
+export const aiMessage = (tripId, messages) => {
+  io?.to(tripRoom(tripId)).emit('ai:message', { tripId: String(tripId), messages });
+};
+
 export const tripUpdated = (tripId, version) => {
   io?.to(tripRoom(tripId)).emit('trip:updated', { tripId: String(tripId), version });
 };
