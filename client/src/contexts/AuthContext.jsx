@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { api } from '@/api/axios';
 import { TOKEN_KEY } from '@/lib/constants';
 import { clearDraft } from '@/lib/tripDraft';
+import { closeSocket } from '@/lib/socket';
 
 const AuthContext = createContext(null);
 const FOCUS_GAP_MS = 30_000;
@@ -53,6 +54,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const onExpired = () => {
       localStorage.removeItem(TOKEN_KEY);
+      closeSocket();
       setUser(null);
       setAccount(null);
     };
@@ -148,6 +150,7 @@ export function AuthProvider({ children }) {
     }
     localStorage.removeItem(TOKEN_KEY);
     clearDraft();
+    closeSocket();
     setEmailDelivery(null);
     setUser(null);
     setAccount(null);

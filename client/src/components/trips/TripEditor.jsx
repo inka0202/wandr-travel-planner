@@ -23,6 +23,7 @@ const codeOf = (err) => err?.response?.data?.error?.code;
 
 export default function TripEditor({
   trip,
+  remoteVersion,
   limits,
   onSaved,
   onCancel,
@@ -120,6 +121,24 @@ export default function TripEditor({
             {saving ? 'Saving…' : MESSAGES.SAVE_CHANGES}
           </Button>
         </div>
+
+        {remoteVersion > trip.version && !conflict && !saving && (
+          <div
+            role="status"
+            className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-navy-800"
+          >
+            <p>{MESSAGES.M47}</p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="mt-2 min-h-11"
+              onClick={() => confirmIfDirty(onReload)}
+            >
+              {MESSAGES.RELOAD}
+            </Button>
+          </div>
+        )}
 
         {saveError && (
           <div

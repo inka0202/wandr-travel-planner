@@ -70,6 +70,11 @@ describe('messages match the architecture doc word for word', () => {
       PEOPLE_COUNT: M.PEOPLE_COUNT('[n]', 8),
       YOU: M.YOU('[Owner name]'),
       SHARED_BY: M.SHARED_BY('[owner name]'),
+      CHAT_COUNTER: M.CHAT_COUNTER('[n]', 1000),
+      CHAT_NEW_JUMP: M.CHAT_NEW_JUMP('[n]'),
+      TAB_CHAT_UNREAD: M.TAB_CHAT_UNREAD('[n]'),
+      CHAT_NEW_BADGE: M.CHAT_NEW_BADGE('[n]'),
+      UNREAD_OVER_MAX: M.UNREAD_OVER_MAX(99),
     };
     for (const [key, value] of named) {
       const text = samples[key] ?? value;

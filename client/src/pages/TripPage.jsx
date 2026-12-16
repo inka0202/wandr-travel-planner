@@ -1,14 +1,18 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { ArrowLeft, Calendar, LogOut, MapPin, Pencil, Share2, Trash2 } from 'lucide-react';
 import { useFetch } from '@/hooks/useFetch';
 import { useTripForecast } from '@/hooks/useTripForecast';
+import { useTripSocket } from '@/hooks/useTripSocket';
 import { useAuth } from '@/contexts/AuthContext';
 import { getTrip } from '@/api/trips';
 import { leaveTrip } from '@/api/sharing';
 import TripMap from '@/components/map/TripMap';
 import DeleteTripDialog from '@/components/trips/DeleteTripDialog';
 import TripEditor from '@/components/trips/TripEditor';
+import { TripTabs } from '@/components/trips/TripTabs';
+import { ChatPanel } from '@/components/chat/ChatPanel';
 import { ForecastArea } from '@/components/trips/ForecastArea';
 import { AttractionList } from '@/components/trips/AttractionList';
 import { MemberList } from '@/components/sharing/MemberList';
@@ -21,13 +25,14 @@ import { buttonClasses } from '@/components/ui/buttonClasses';
 import { fmtRange } from '@/lib/dates';
 import { MESSAGES, codeMessage, errorMessage } from '@/lib/messages';
 import { roleLabel } from '@/lib/sharing';
+import { unreadLabel } from '@/lib/chat';
 
 const codeOf = (err) => err?.response?.data?.error?.code;
 
 export default function TripDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user, plan } = useAuth();
+  const { user, plan, refreshUser } = useAuth();
   const { data, isLoading, error, refetch } = useFetch(() => getTrip(id), [id]);
   const trip = data?.trip;
   const access = data?.access;
@@ -39,20 +44,50 @@ export default function TripDetailPage() {
     [navigate],
   );
 
-  // In the URL, so returning from Checkout opens the panel again.
+  // In the URL, so returning from Checkout opens the panel or the chat again.
   const [searchParams, setSearchParams] = useSearchParams();
+  const setParam = (key, value) =>
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
   const sharing = access?.role === 'owner' && searchParams.get('share') === '1';
-  const setSharing = (on) =>
-    setSearchParams(on ? { share: '1' } : {}, { replace: true, preventScrollReset: true });
+  const setSharing = (on) => setParam('share', on ? '1' : null);
+  const tab = searchParams.get('tab') === 'chat' ? 'chat' : 'plan';
+  const setTab = (next) => setParam('tab', next === 'chat' ? 'chat' : null);
+  const [chatOpened, setChatOpened] = useState(tab === 'chat');
+  useEffect(() => {
+    if (tab === 'chat') setChatOpened(true);
+  }, [tab]);
+
+  // The chat fills the screen under the tab bar, so the tab bar goes up to the navbar.
+  const headerRef = useRef(null);
+  const tabsRef = useRef(null);
+  const loaded = Boolean(data?.trip);
+  useLayoutEffect(() => {
+    if (tab !== 'chat' || !headerRef.current || !tabsRef.current) return;
+    const stickAt = parseFloat(getComputedStyle(tabsRef.current).top) || 0;
+    const top = headerRef.current.getBoundingClientRect().bottom + window.scrollY - stickAt;
+    window.scrollTo({ top: Math.max(0, top) });
+  }, [tab, loaded, chatOpened]);
 
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState(null);
+  // Our own leave or delete also arrives as a live event; don't answer it with M21/M22.
+  const ownActionRef = useRef(false);
   const leave = async () => {
     setLeaving(false);
+    ownActionRef.current = true;
     try {
       await leaveTrip(id);
     } catch (err) {
       if (codeOf(err) !== 'TRIP_NOT_FOUND') {
+        ownActionRef.current = false;
         setLeaveError(errorMessage(err));
         return;
       }
@@ -66,10 +101,49 @@ export default function TripDetailPage() {
   // Leaving edit mode reloads the trip: after a save, a conflict, or a lost permission.
   const closeEditor = (message = null) => {
     setEditing(false);
+    setRemoteVersion(null);
     setToast(message);
     refetch();
   };
   const limits = plan?.fixed;
+
+  // Leaving goes around the editor's unsaved-changes guard.
+  const goAway = (message) => {
+    if (ownActionRef.current) return;
+    flushSync(() => setEditing(false));
+    navigate('/trips', { replace: true, state: { toast: message } });
+  };
+  const [remoteVersion, setRemoteVersion] = useState(null);
+  const [unread, setUnread] = useState(0);
+  const chatUnread = data?.chat?.unread;
+  useEffect(() => {
+    if (chatUnread !== undefined) setUnread(chatUnread);
+  }, [chatUnread]);
+  const receiverRef = useRef(null);
+  const live = useTripSocket(trip ? id : null, {
+    onMessage: (message) => {
+      receiverRef.current?.(message);
+      const mine = message.kind === 'user' && message.sender?.id === user._id;
+      const seenNow = tab === 'chat' && document.visibilityState === 'visible';
+      if (!mine && !seenNow) setUnread((n) => n + 1);
+    },
+    onTripUpdated: (version) => {
+      if (version <= trip.version) return;
+      if (editing) setRemoteVersion(version);
+      else refetch();
+    },
+    // The owner's plan changed: editing rights and M26 follow the trip's `access`.
+    onState: () => refetch(),
+    onTripDeleted: () => !deleting && goAway(MESSAGES.M21),
+    onRemoved: () => goAway(MESSAGES.M22),
+    onJoinError: (err) => err.code === 'TRIP_NOT_FOUND' && goAway(MESSAGES.M22),
+    onUnauthorized: refreshUser,
+  });
+
+  useEffect(() => {
+    if (editing && access && !access.canEdit) closeEditor();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, access]);
 
   // Keep the page while a refetch runs; only the first load shows the skeleton.
   if (isLoading && !data) {
@@ -100,7 +174,7 @@ export default function TripDetailPage() {
 
   return (
     <>
-      <header className="border-b border-navy-100 bg-cream">
+      <header ref={headerRef} className="border-b border-navy-100 bg-cream">
         <div className="container py-4">
           <Link
             to="/trips"
@@ -133,7 +207,13 @@ export default function TripDetailPage() {
             {!editing && (
               <div className="flex flex-wrap gap-2 self-start">
                 {access?.canEdit && limits && (
-                  <Button className="min-h-11" onClick={() => setEditing(true)}>
+                  <Button
+                    className="min-h-11"
+                    onClick={() => {
+                      setEditing(true);
+                      setTab('plan');
+                    }}
+                  >
                     <Pencil size={16} /> {MESSAGES.EDIT}
                   </Button>
                 )}
@@ -174,50 +254,79 @@ export default function TripDetailPage() {
         </div>
       </header>
 
-      {editing ? (
-        <TripEditor
-          key={trip.version}
-          trip={trip}
-          limits={limits}
-          onSaved={() => closeEditor(MESSAGES.CHANGES_SAVED)}
-          onCancel={() => setEditing(false)}
-          onReload={() => closeEditor()}
-          onDenied={() => closeEditor()}
-          onGone={() => navigate('/trips', { replace: true, state: { toast: MESSAGES.M21 } })}
-        />
-      ) : (
-        <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
-          <div className="order-2 space-y-6 lg:order-1">
-            <ForecastArea state={forecast.state} weather={forecast.weather} />
+      <TripTabs
+        barRef={tabsRef}
+        tab={tab}
+        onChange={setTab}
+        unread={unread > 0 && limits ? unreadLabel(unread, limits.chatUnreadMax) : null}
+      />
 
-            {trip.notes && (
-              <section className="rounded-2xl bg-white p-6 shadow-card">
-                <h2 className="mb-2 font-serif text-lg text-navy-900">Notes</h2>
-                <p className="whitespace-pre-wrap text-navy-700">{trip.notes}</p>
-              </section>
-            )}
+      <div id="panel-plan" role="tabpanel" aria-labelledby="tab-plan" hidden={tab !== 'plan'}>
+        {editing ? (
+          <TripEditor
+            key={trip.version}
+            trip={trip}
+            remoteVersion={remoteVersion}
+            limits={limits}
+            onSaved={() => closeEditor(MESSAGES.CHANGES_SAVED)}
+            onCancel={() => setEditing(false)}
+            onReload={() => closeEditor()}
+            onDenied={() => closeEditor()}
+            onGone={() => navigate('/trips', { replace: true, state: { toast: MESSAGES.M21 } })}
+          />
+        ) : (
+          <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
+            <div className="order-2 space-y-6 lg:order-1">
+              <ForecastArea state={forecast.state} weather={forecast.weather} />
 
-            {shared && (
-              <section className="rounded-2xl bg-white px-6 py-4 shadow-card">
-                <h2 className="font-serif text-lg text-navy-900">{MESSAGES.PEOPLE}</h2>
-                <MemberList
-                  members={trip.members.map((m) => ({ ...m, email: undefined }))}
-                  currentUserId={user?._id}
-                />
-              </section>
-            )}
+              {trip.notes && (
+                <section className="rounded-2xl bg-white p-6 shadow-card">
+                  <h2 className="mb-2 font-serif text-lg text-navy-900">Notes</h2>
+                  <p className="whitespace-pre-wrap text-navy-700">{trip.notes}</p>
+                </section>
+              )}
 
-            <AttractionList attractions={trip.savedAttractions} />
-          </div>
+              {shared && (
+                <section className="rounded-2xl bg-white px-6 py-4 shadow-card">
+                  <h2 className="font-serif text-lg text-navy-900">{MESSAGES.PEOPLE}</h2>
+                  <MemberList
+                    members={trip.members.map((m) => ({ ...m, email: undefined }))}
+                    currentUserId={user?._id}
+                  />
+                </section>
+              )}
 
-          <div className="order-1 lg:order-2">
-            <div className="h-[40vh] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]">
-              <TripMap
-                center={[trip.destination.latitude, trip.destination.longitude]}
-                attractions={trip.savedAttractions}
-                numbered
-              />
+              <AttractionList attractions={trip.savedAttractions} />
             </div>
+
+            <div className="order-1 lg:order-2">
+              <div className="h-[40vh] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]">
+                <TripMap
+                  center={[trip.destination.latitude, trip.destination.longitude]}
+                  attractions={trip.savedAttractions}
+                  numbered
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {chatOpened && limits && (
+        <div id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" hidden={tab !== 'chat'}>
+          <div className="container py-4">
+            <ChatPanel
+              tripId={id}
+              chat={data.chat}
+              access={access}
+              hasCollaborators={shared}
+              live={live}
+              active={tab === 'chat'}
+              receiverRef={receiverRef}
+              onShare={() => setSharing(true)}
+              onRead={() => setUnread(0)}
+              onRemoved={() => goAway(MESSAGES.M22)}
+            />
           </div>
         </div>
       )}
