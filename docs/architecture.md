@@ -562,6 +562,26 @@ Agreed 2026-12-15 (group chat spec §5). Dates in the chat are en-US, in the dev
 | —    | Trip page tabs; Chat tab with unread; My Trips card badge                                     | **Plan** · **Chat** · Chat · [n] · [n] new · 99+                                                | **New** |
 | —    | Sender who is no longer a member or a listed former member, or has no name                    | A Wandr user                                                                                    | **New** |
 
+### 6.16 AI assistant
+
+Agreed 2026-12-16 (AI assistant spec §5). [destination] and [n] come from the trip, [limit] from PLANS through the server. Titles and buttons are in **bold** in the "When" column.
+
+| ID   | When                                                                                          | Message                                                                                         | Source  |
+| ---- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------- |
+| M65  | Too many AI messages in a short time (`AI_RATE_LIMITED`, `ai` burst limiter, 10 / 5 min)      | You're sending messages too fast. Wait a few minutes and try again.                             | **New** |
+| M66  | AI conversation can't load — **Try again**                                                    | Couldn't load the conversation.                                                                 | **New** |
+| —    | Trip page tab (shown when the user can send or the trip has a conversation)                   | **Assistant**                                                                                   | **New** |
+| —    | Welcome in an empty conversation, user can send                                               | Hi! I can suggest places in [destination] that fit your dates and the forecast. What would you like to plan? | **New** |
+| —    | Starter buttons (fill the input, don't send; [n] = trip length, at most 7)                    | Plan [n] days here · What can we do if it rains? · Show the best-rated places                   | **New** |
+| —    | Input placeholder and button                                                                  | Ask about this trip… · **Send**                                                                 | **New** |
+| —    | Character counter (from 1,800)                                                                | [n] / 2,000                                                                                     | **New** |
+| —    | Allowance under the input                                                                     | [n] of [limit] messages left today                                                              | **New** |
+| —    | Waiting for the answer; after 20 s                                                            | Thinking… · Still working on it…                                                                | **New** |
+| —    | Labels                                                                                        | Wandr assistant · [Name] asked                                                                  | **New** |
+| —    | Suggestion card rating (once ratings exist)                                                   | ★ [avg] · [n] ratings                                                                           | **New** |
+| —    | Suggestion card buttons                                                                       | **Add to trip** · **Added** · **Add all ([n])**                                                 | **New** |
+| —    | Toasts after adding                                                                           | Added to your trip · [n] places added to your trip                                              | **New** |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)
@@ -651,7 +671,7 @@ Prerequisites (built before everything else):
 - **Auth:** `POST /auth/register` (changed: needs `termsAccepted`, sends verification), `POST /auth/register-partner`, `POST /auth/login`, `GET /auth/me` (changed, §10.3), `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`.
 - **Account:** `PATCH /account { displayName?, termsAccepted? }`, `POST /account/password`, `DELETE /account` (§9.5).
 - **Search:** `GET /geocode?q` (quotaService, returns `placeId`), `GET /attractions?lat&lng&start&end&place&radius` (optionalAuth, counting, ratings, placements; dates follow the trip rules with a past start allowed; a logged-in user's response adds `usage: { searchesToday }`).
-- **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`, `isNew`, `memberCount` and, when shared with them, `ownerName`; no member list or link), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete, canShare, shareDeniedCode, canLeave }` from `can()` and clears the caller's `seenAt`; the trip carries `members: [{ userId, name, role, addedAt, email? }]` and `ownerName`, with emails and `link` only for the owner, never the raw `members`, `formerMembers` or `shareLink`); members: `POST /trips/:id/members { email, role }` (→ `{ member, emailSent }`), `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link` (POST returns the existing link if there is one); `GET /trips/:id/messages`, `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
+- **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`, `isNew`, `memberCount` and, when shared with them, `ownerName`; no member list or link), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete, canShare, shareDeniedCode, canLeave }` from `can()`, `ai: { canSend, deniedCode, hasConversation }` and clears the caller's `seenAt`; the trip carries `members: [{ userId, name, role, addedAt, email? }]` and `ownerName`, with emails and `link` only for the owner, never the raw `members`, `formerMembers` or `shareLink`); members: `POST /trips/:id/members { email, role }` (→ `{ member, emailSent }`), `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link` (POST returns the existing link if there is one); `GET /trips/:id/messages`, `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
 - **Public:** `GET /public/trips/:token`, `POST /public/trips/:token/copy` (login required).
 - **Folders:** `GET/POST /folders`, `PATCH/DELETE /folders/:id`. **Ratings:** `GET /ratings?xid`, `POST /ratings` (create or update own), `DELETE /ratings/:xid`.
 - **Billing:** `POST /billing/checkout`, `/sync`, `/portal` (`trips` limiter → `verifyJWT` → `billing` limiter per user), `/webhook` (in `app.js`). `GET /plans` (public, `public` limiter): `{ free, plus, prices: { month, year } | null, testMode }` from PLANS and the cached Stripe prices, for `/plus` and the plan picker.
@@ -750,7 +770,7 @@ The owner is also a member, so "trips I can see" is one query on `members.user`.
 
 **Message:** `trip, sender (User | null), kind 'user'|'system', text (1–1,000), clientId (≤ 64, makes Retry idempotent, UC-3 E2), createdAt`. Indexes `{ trip: 1, _id: 1 }`, `{ trip: 1, sender: 1, clientId: 1 }` unique, and `{ sender: 1 }` (account deletion), both partial on `sender` being an ObjectId. Sender names are resolved on read: a member's `displayName`; a former member's `formerMembers.name` with "(removed from the trip)" or "(left the trip)"; no name, or a sender in neither list, shows "A Wandr user"; `sender: null` on a user message shows "Deleted user".
 
-**AiMessage:** `trip, author (null = assistant), role 'user'|'assistant', text (user ≤ 2,000), suggestions [{ xid, name, latitude, longitude, kind }] ≤ 10, createdAt`. Index `{ trip: 1, _id: 1 }`.
+**AiMessage:** `trip, author (User | null), role 'user'|'assistant', text (user ≤ 2,000), suggestions [{ xid, name, latitude, longitude, kind }] ≤ 10, clientId (≤ 64, user messages only, makes a retry idempotent), createdAt`. Indexes `{ trip: 1, _id: 1 }`, `{ trip: 1, author: 1, clientId: 1 }` unique, and `{ author: 1 }` (account deletion), both partial on `author` being an ObjectId. An assistant message has `author: null`; a user message with `author: null` shows "Deleted user". Other names are resolved on read as for **Message**.
 
 **Rating:** `user, xid (≤ 64), rating (1–5), review (≤ 500)`. Indexes `{ xid: 1, user: 1 }` unique (brief 3.5), `{ user: 1 }`. Averages: one aggregation over the ≤ 30 xids of a response, not cached, so a new rating shows at once.
 
@@ -808,7 +828,7 @@ The budgets bound the largest collections: geocoding cache ≤ ~56,000 entries u
 2. **Stripe:** cancel an active subscription at once, no proration or refund. If Stripe fails: clear `deletingAt`, 503 `PAYMENTS_UNAVAILABLE` (M42).
 3. **Placements** holding a place become `ended_early`, no refund (C19, M31b).
 4. **Owned trips:** emit `trip:deleted` (M21), delete their messages and AI messages, then the trip.
-5. **Shared trips:** remove the user from `members`; their messages get `sender: null` ("Deleted user"). Not added to `formerMembers`.
+5. **Shared trips:** remove the user from `members`; their messages get `sender: null` and their AI questions `author: null` ("Deleted user"). Not added to `formerMembers`.
 6. Delete ratings, folders, auth tokens, then the user. Counters and search keys expire on their own.
 
 ---
@@ -1197,7 +1217,7 @@ The rules sit in one function with a unit test per row, so readers and the job c
 | `chat:send`     | `{ tripId, text, clientId }` | token not expired; user reloaded; has a name; `can(sendChat)`; text 1–1,000; UUID `clientId`; `chatSend` burst | Insert (idempotent by `clientId`) → `chat:message` to the room → ack `{ message }`. Failure → ack `{ error }`, "Not sent" + Retry with the same `clientId` |
 | `chat:read`     | `{ tripId, messageId }`      | `can(readChat)`                                                                               | Moves that member's `lastReadId` forward (never back)                                    |
 
-Server → client: `chat:message` (also forecast system messages), `ai:message`, `chat:removed { tripId }` (M22, close the chat), `chat:state { tripId, readOnly }` (owner's plan changed, M25), `trip:updated { tripId, version }`, `trip:deleted { tripId }` (M21), `session:replaced` (M64). `syncCustomer` emits `chat:state` to every room of the owner's trips when the plan key changes.
+Server → client: `chat:message` (also forecast system messages), `ai:message { tripId, messages }` (a question and its answer), `chat:removed { tripId }` (M22, close the chat), `chat:state { tripId, readOnly }` (owner's plan changed, M25), `trip:updated { tripId, version }`, `trip:deleted { tripId }` (M21), `session:replaced` (M64). `syncCustomer` emits `chat:state` to every room of the owner's trips when the plan key changes.
 
 - **The trip page joins `trip:<id>` on mount**, whatever tab is open, so the Chat tab counter, `trip:updated`, `trip:deleted` and `chat:removed` (M22 on every tab) reach it.
 - **`can()` runs on every event**, so removal and the owner's downgrade apply to the next message on an open connection. On remove, leave, trip deletion and account deletion: `io.in('user:<id>').socketsLeave('trip:<id>')`, then `chat:removed`.
@@ -1227,14 +1247,16 @@ Validation (express-validator, every field bounded):
 - No free text from the browser reaches the prompt except `text`. The server builds the weather words from `weatherCode` with `wmoCodeToText`.
 - Days outside the trip are dropped. A trip starting more than 7 days ahead must send `null`, and the prompt says no forecast is available yet (brief 3.6).
 
+`GET /trips/:id/ai/messages` (`can(readAI)`, pages as chat) also returns `{ canSend, deniedCode, remainingToday, limit, budgetAvailable, resetsAt }`, so the panel opens in the right state (M34 before anyone sends). `canSend` and `deniedCode` come from `can(sendAI)`, never the client.
+
 ### 19.2 Pipeline
 
 1. `verifyJWT`, `ai` burst limiter, validators.
 2. `loadTripAccess` + `can(sendAI)`.
-3. `consumePersonal({ metric: 'ai', subject: sender, limit: aiMessagesPerDay })`. Over → 429 `AI_DAILY_LIMIT` with `details.plan` (M32a/M32b).
+3. A `clientId` already stored for this sender returns the stored pair; nothing is counted again. Otherwise `consumePersonal({ metric: 'ai', subject: sender, limit: aiMessagesPerDay })`. Over → 429 `AI_DAILY_LIMIT` with `details.plan` (M32a/M32b).
 4. **Gemini loop**, up to `aiToolRoundsMax + 1` requests. Each: `callProvider({ budget: 'gemini' })` on the Pacific day (used up → 503 `AI_BUDGET_EXHAUSTED`, `details.resetsAt`, M34), then the request (20 s timeout). Tools: `searchAttractions` (`callProvider` with `opentripmap` and the shared `otm:` cache, never a counted search, C9), `getRatings` (database), `proposeAttractions` (structured suggestions).
 5. **Success:** store both messages, emit `ai:message` to the room (every member can read it), return the answer.
-6. **Gemini fails, refuses or times out:** `refundPersonal` (C7), nothing stored, 503 `AI_UNAVAILABLE` (M34a). Budget requests already made stay counted; Google counted them too.
+6. **Gemini fails, refuses or times out, or the budget runs out mid-loop:** `refundPersonal` (C7), nothing stored, 503 `AI_UNAVAILABLE` (M34a) or `AI_BUDGET_EXHAUSTED` (M34). Budget requests already made stay counted; Google counted them too.
 
 ### 19.3 Provider
 
@@ -1308,7 +1330,7 @@ The format exists today (Group 1); this makes it the rule.
 - **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12 or an upgrade prompt); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED`, `PARTNER_CANNOT_BUY_PLUS` (M43; the UI hides these actions).
 - **404:** `TRIP_NOT_FOUND` (M20 opening, M21 while editing); `CHECKOUT_SESSION_NOT_FOUND` (the success page goes to `/billing`, no message); `INVITEE_NOT_FOUND` (M13); `GEOCODE_NO_RESULTS` (M38).
 - **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `NO_BILLING_ACCOUNT` (M43; the UI hides the action); `ALREADY_VERIFIED`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`).
-- **429:** `RATE_LIMITED` (M3 on search, generic elsewhere); `DAILY_SEARCH_LIMIT` (M1, + M2 for unverified); `AI_DAILY_LIMIT` (M32a/M32b); `CHAT_RATE_LIMITED` (M62, `chatSend` burst, Socket.IO ack only).
+- **429:** `RATE_LIMITED` (M3 on search, generic elsewhere); `DAILY_SEARCH_LIMIT` (M1, + M2 for unverified); `AI_DAILY_LIMIT` (M32a/M32b); `AI_RATE_LIMITED` (M65, `ai` burst); `CHAT_RATE_LIMITED` (M62, `chatSend` burst, Socket.IO ack only).
 - **502/504:** `ATTRACTIONS_UPSTREAM`, `GEOCODE_UPSTREAM`, `UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE` → M35 on attractions, M37 on geocoding.
 - **503:** `AI_BUDGET_EXHAUSTED` (M34), `AI_UNAVAILABLE` (M34a), `OPENTRIPMAP_BUDGET_EXHAUSTED` (M35a), `GEOCODE_BUDGET_EXHAUSTED` (M37a), `EMAIL_BUDGET_EXHAUSTED` (M41), `EMAIL_UNAVAILABLE` (Brevo refused), `PAYMENTS_UNAVAILABLE` (M42).
 - **500:** `INTERNAL` → M43; `ACCOUNT_DELETION_INCOMPLETE` (account deletion stopped after `deletingAt` was set: the user stays locked out, the rest is finished by hand with `scripts/finish-deletions.js`) → the account settings spec's "closed, but not fully removed" text.
