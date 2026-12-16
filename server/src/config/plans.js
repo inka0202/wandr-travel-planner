@@ -53,7 +53,7 @@ export const PLANS = deepFreeze({
     trips: { manual: null, ai: null, total: 100 },
     keepsDraft: false,
     aiMessagesPerDay: 25,
-    aiScope: 'ownAndEditable',
+    aiScope: 'aiTrips',
     canRate: true,
     canBeMember: true,
     canCopy: true,

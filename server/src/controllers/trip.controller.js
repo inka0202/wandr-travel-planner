@@ -82,6 +82,11 @@ export const updateTrip = asyncHandler(async (req, res) => {
   res.json({ trip: await tripDetails(trip, req.tripCtx.role) });
 });
 
+export const makeAiTrip = asyncHandler(async (req, res) => {
+  const trip = await tripService.makeAi({ ctx: req.tripCtx });
+  res.json({ trip: await tripDetails(trip, req.tripCtx.role) });
+});
+
 export const deleteTrip = asyncHandler(async (req, res) => {
   await tripService.remove({ ctx: req.tripCtx });
   res.status(204).end();

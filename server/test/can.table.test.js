@@ -60,9 +60,31 @@ const ROWS = [
 
   { action: 'sendAI', role: 'viewer', expect: 'AI_EDITORS_WITH_PLUS_ONLY' },
   { action: 'sendAI', role: 'editor', actorPlan: 'free', expect: 'AI_EDITORS_WITH_PLUS_ONLY' },
-  { action: 'sendAI', role: 'editor', actorPlan: 'plus', ownerPlan: 'plus', expect: 'ok' },
+  {
+    action: 'sendAI',
+    role: 'editor',
+    actorPlan: 'plus',
+    ownerPlan: 'plus',
+    origin: 'ai',
+    expect: 'ok',
+  },
+  {
+    action: 'sendAI',
+    role: 'editor',
+    actorPlan: 'plus',
+    ownerPlan: 'plus',
+    origin: 'manual',
+    expect: 'AI_TRIP_REQUIRED',
+  },
   { action: 'sendAI', role: 'editor', actorPlan: 'plus', ownerPlan: 'free', expect: 'TRIP_FROZEN' },
-  { action: 'sendAI', role: 'owner', ownerPlan: 'plus', expect: 'ok' },
+  { action: 'sendAI', role: 'owner', ownerPlan: 'plus', origin: 'ai', expect: 'ok' },
+  {
+    action: 'sendAI',
+    role: 'owner',
+    ownerPlan: 'plus',
+    origin: 'manual',
+    expect: 'AI_TRIP_REQUIRED',
+  },
   {
     action: 'sendAI',
     role: 'owner',
@@ -87,6 +109,18 @@ const ROWS = [
     expect: 'AI_FREE_SCOPE',
   },
   { action: 'sendAI', role: OUTSIDERS, expect: 'TRIP_NOT_FOUND' },
+
+  { action: 'makeAi', role: 'owner', origin: 'ai', expect: 'ALREADY_AI_TRIP' },
+  { action: 'makeAi', role: 'owner', origin: 'manual', state: 'editable', expect: 'ok' },
+  {
+    action: 'makeAi',
+    role: 'owner',
+    origin: 'manual',
+    state: 'frozen',
+    expect: 'TRIP_OVER_FREE_LIMIT',
+  },
+  { action: 'makeAi', role: COLLABORATORS, expect: 'NOT_TRIP_OWNER' },
+  { action: 'makeAi', role: OUTSIDERS, expect: 'TRIP_NOT_FOUND' },
 
   { action: 'copy', role: 'link', actorPlan: ['free', 'plus'], expect: 'ok' },
   { action: 'copy', role: 'link', actorPlan: 'unverified', expect: 'EMAIL_NOT_VERIFIED' },
