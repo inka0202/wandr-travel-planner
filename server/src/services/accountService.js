@@ -5,6 +5,7 @@ import { revokeAllForUser } from '../utils/authTokens.js';
 import { removeAllOwned } from './tripService.js';
 import { cancelAll } from './billingService.js';
 import { anonymize } from './chatService.js';
+import { anonymize as anonymizeAi } from './aiService.js';
 import { disconnectUser, memberRemoved } from '../socket/realtime.js';
 
 // Architecture §9.5 for what exists today. Later features add their steps here (placements,
@@ -44,6 +45,7 @@ const STEPS = [
   ],
   // Their messages in other people's trips stay and show "Deleted user".
   ['messages', (id) => anonymize(id)],
+  ['aiMessages', (id) => anonymizeAi(id)],
   ['authTokens', (id) => revokeAllForUser(id)],
   ['user', (id) => User.deleteOne({ _id: id })],
 ];

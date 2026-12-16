@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { verifyJWT } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { tripLimiter, inviteLimiter } from '../middleware/rateLimit.js';
+import { tripLimiter, inviteLimiter, aiLimiter } from '../middleware/rateLimit.js';
 import { requireTripAccess } from '../middleware/requireTripAccess.js';
 import {
   createTrip,
@@ -30,6 +30,8 @@ import {
 } from '../controllers/sharing.controller.js';
 import { getMessages } from '../controllers/chat.controller.js';
 import { messagesValidator } from '../validators/chat.validators.js';
+import { getAiMessages, sendAiMessage } from '../controllers/ai.controller.js';
+import { aiHistoryValidator, aiSendValidator } from '../validators/ai.validators.js';
 
 const router = Router();
 
@@ -71,6 +73,21 @@ router.get(
   validate,
   requireTripAccess('readChat'),
   getMessages,
+);
+router.get(
+  '/:id/ai/messages',
+  aiHistoryValidator,
+  validate,
+  requireTripAccess('readAI'),
+  getAiMessages,
+);
+router.post(
+  '/:id/ai/messages',
+  aiLimiter,
+  aiSendValidator,
+  validate,
+  requireTripAccess('sendAI'),
+  sendAiMessage,
 );
 router.post('/:id/leave', tripIdValidator, validate, requireTripAccess('leave'), leaveTrip);
 router.post('/:id/link', tripIdValidator, validate, requireTripAccess('share'), createLink);

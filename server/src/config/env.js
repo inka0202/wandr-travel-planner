@@ -41,6 +41,9 @@ export const env = {
   CLIENT_ORIGINS: clientOrigins, // exact-match list for cors, parsed from CLIENT_ORIGIN
   OPENTRIPMAP_API_KEY: process.env.OPENTRIPMAP_API_KEY, // undefined until Day 2, validated lazily in openTripMapService.js
   BREVO_API_KEY: process.env.BREVO_API_KEY,
+  // Lazy: without them the assistant answers AI_UNAVAILABLE.
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+  GEMINI_MODEL: process.env.GEMINI_MODEL,
   EMAIL_FROM: process.env.EMAIL_FROM,
   EMAIL_FROM_NAME: process.env.EMAIL_FROM_NAME || 'Wandr',
   // Lazy: without them billing answers 503 PAYMENTS_UNAVAILABLE.

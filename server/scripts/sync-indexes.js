@@ -30,6 +30,7 @@ import SearchLog from '../src/models/SearchLog.js';
 import SearchDaily from '../src/models/SearchDaily.js';
 import StripeEvent from '../src/models/StripeEvent.js';
 import Message from '../src/models/Message.js';
+import AiMessage from '../src/models/AiMessage.js';
 
 const APPLY = process.argv.includes('--apply');
 const MODELS = [
@@ -44,6 +45,7 @@ const MODELS = [
   SearchDaily,
   StripeEvent,
   Message,
+  AiMessage,
 ];
 
 // Same workaround as src/config/db.js: Windows router DNS fails SRV lookups.
@@ -84,7 +86,9 @@ const main = async () => {
     const { toCreate, toDrop } = await Model.diffIndexes();
     missingTotal += toCreate.length;
     console.log(`${Model.collection.collectionName}:`);
-    console.log(`  missing: ${toCreate.length ? toCreate.map((s) => JSON.stringify(s)).join(', ') : 'none'}`);
+    console.log(
+      `  missing: ${toCreate.length ? toCreate.map((s) => JSON.stringify(s)).join(', ') : 'none'}`,
+    );
     if (toDrop.length) {
       console.log(`  not in schema (left alone): ${toDrop.join(', ')}`);
     }

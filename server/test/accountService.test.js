@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import Trip from '../src/models/Trip.js';
 import User from '../src/models/User.js';
 import AuthToken from '../src/models/AuthToken.js';
+import AiMessage from '../src/models/AiMessage.js';
 import { startTestApp } from './helpers/testApp.js';
 
 const ctx = await startTestApp();
@@ -120,6 +121,7 @@ describe('deleteAccount', () => {
   for (const [Model, method, step] of [
     [Trip, 'find', 'ownedTrips'],
     [Trip, 'updateMany', 'sharedTrips'],
+    [AiMessage, 'updateMany', 'aiMessages'],
     [AuthToken, 'deleteMany', 'authTokens'],
     [User, 'deleteOne', 'user'],
   ]) {

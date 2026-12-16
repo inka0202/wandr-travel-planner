@@ -92,7 +92,7 @@ describe('Saving and deleting trips', () => {
     assert.deepEqual(await ownedTrips(id), { manual: 0, ai: 0 });
   });
 
-  it('client-sent owner, members, origin and version are ignored', async () => {
+  it('client-sent owner, members and version are ignored', async () => {
     const { token, id } = await register();
     const other = new mongoose.Types.ObjectId();
     const res = await ctx
@@ -102,7 +102,6 @@ describe('Saving and deleting trips', () => {
       .send({
         ...tripBody,
         owner: other,
-        origin: 'ai',
         version: 7,
         members: [{ user: other, role: 'owner' }],
       });

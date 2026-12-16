@@ -89,6 +89,10 @@ export const MESSAGES = Object.freeze({
   M62: "You're sending messages too fast. Wait a moment and try again.",
   M63: "Couldn't load messages.",
   M64: 'This chat is open in too many places. Reload to use it here.',
+
+  // AI assistant
+  M65: "You're sending messages too fast. Wait a few minutes and try again.",
+  M66: "Couldn't load the conversation.",
   LOGGED_IN_AS: (email) => `You're logged in as ${email}.`,
   GO_TO_MY_TRIPS: 'Go to my trips',
   SHARE: 'Share',
@@ -417,6 +421,7 @@ const BY_CODE = {
   RATE_LIMITED: (_, { on }) => RATE_LIMITED_BY_PLACE[on] ?? M.RATE_LIMITED,
   DAILY_SEARCH_LIMIT: (details) => (details?.plan === 'unverified' ? `${M.M1} ${M.M2}` : M.M1),
   AI_DAILY_LIMIT: (details) => (details?.plan === 'plus' ? M.M32b : M.M32a),
+  AI_RATE_LIMITED: () => M.M65,
   ATTRACTIONS_UPSTREAM: () => M.M35,
   OPENTRIPMAP_BUDGET_EXHAUSTED: () => M.M35a,
   GEOCODE_UPSTREAM: () => M.M37,

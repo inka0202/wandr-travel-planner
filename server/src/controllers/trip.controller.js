@@ -3,6 +3,7 @@ import * as tripService from '../services/tripService.js';
 import { accessSummary } from '../access/can.js';
 import { tripDetails } from '../services/tripView.js';
 import { chatSummary } from '../services/chatService.js';
+import { tripSummary as aiSummary } from '../services/aiService.js';
 
 const pickAttractions = (savedAttractions = []) =>
   savedAttractions.map(({ xid, name, latitude, longitude, kind, address }) => ({
@@ -50,6 +51,7 @@ export const createTrip = asyncHandler(async (req, res) => {
   const trip = await tripService.create({
     user: req.user,
     fields: pickCreateTripFields(req.body),
+    origin: req.body.origin ?? 'manual',
   });
   res.status(201).json({ trip });
 });
@@ -61,13 +63,14 @@ export const listTrips = asyncHandler(async (req, res) => {
 
 export const getTrip = asyncHandler(async (req, res) => {
   const { trip, role, actor } = req.tripCtx;
-  const [details, access, chat] = await Promise.all([
+  const [details, access, chat, ai] = await Promise.all([
     tripDetails(trip, role),
     accessSummary(req.tripCtx),
     chatSummary(trip, actor._id),
+    aiSummary(req.tripCtx),
     tripService.markSeen(trip._id, actor._id),
   ]);
-  res.json({ trip: details, access, chat });
+  res.json({ trip: details, access, chat, ai });
 });
 
 export const updateTrip = asyncHandler(async (req, res) => {

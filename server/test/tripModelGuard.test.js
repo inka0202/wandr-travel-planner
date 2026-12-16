@@ -55,3 +55,31 @@ describe('Message model guard', () => {
     assert.deepEqual(offenders, []);
   });
 });
+
+describe('AiMessage model guard', () => {
+  it('only aiService imports or queries the AiMessage model', () => {
+    const offenders = sourceFiles(src)
+      .map((file) => path.relative(src, file).split(path.sep).join('/'))
+      .filter((rel) => !['services/aiService.js', 'models/AiMessage.js'].includes(rel))
+      .filter((rel) =>
+        /models\/AiMessage\.js|\bAiMessage\.(find|update|delete|count|aggregate|create|insert|exists|bulkWrite)/.test(
+          fs.readFileSync(path.join(src, rel), 'utf8'),
+        ),
+      );
+    assert.deepEqual(offenders, []);
+  });
+});
+
+describe('Gemini guard', () => {
+  it('only geminiProvider calls Gemini, and only aiAssistant uses geminiProvider', () => {
+    const offenders = sourceFiles(src)
+      .map((file) => path.relative(src, file).split(path.sep).join('/'))
+      .filter((rel) => {
+        const code = fs.readFileSync(path.join(src, rel), 'utf8');
+        if (rel !== 'services/geminiProvider.js' && /generativelanguage\.googleapis/.test(code))
+          return true;
+        return rel !== 'services/aiAssistant.js' && /geminiProvider\.js/.test(code);
+      });
+    assert.deepEqual(offenders, []);
+  });
+});

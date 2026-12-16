@@ -39,6 +39,11 @@ export const refundBudget = (name) => usage.decrement(budgetId(name));
 
 export const budgetUsed = (name) => usage.getCount(budgetId(name));
 
+export const budgetStatus = async (name) => ({
+  available: (await budgetUsed(name)) < BUDGETS[name].perDay,
+  resetsAt: nextMidnight(BUDGETS[name].zone),
+});
+
 const notFoundError = (notFound) => new ApiError(404, 'Nothing found', notFound.code);
 
 /**

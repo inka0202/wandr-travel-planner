@@ -137,6 +137,7 @@ describe('errorMessage', () => {
       ['RATE_LIMITED', M.RATE_LIMITED],
       ['DAILY_SEARCH_LIMIT', M.M1],
       ['AI_DAILY_LIMIT', M.M32a],
+      ['AI_RATE_LIMITED', M.M65],
       ['ATTRACTIONS_UPSTREAM', M.M35],
       ['OPENTRIPMAP_BUDGET_EXHAUSTED', M.M35a],
       ['GEOCODE_UPSTREAM', M.M37],

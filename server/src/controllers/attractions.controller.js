@@ -1,9 +1,8 @@
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/ApiError.js';
 import { parseCoord } from '../utils/parseCoord.js';
-import { callProvider } from '../services/quotaService.js';
 import { countSearch, searchesToday } from '../services/searchCounter.js';
-import { getAttractionsNearby } from '../services/openTripMapService.js';
+import { nearby } from '../services/attractionsLookup.js';
 import { LIMITS } from '../config/plans.js';
 
 export const attractions = asyncHandler(async (req, res) => {
@@ -16,12 +15,7 @@ export const attractions = asyncHandler(async (req, res) => {
 
   let results;
   try {
-    results = await callProvider({
-      budget: 'opentripmap',
-      cacheKey: `otm:${lat.toFixed(2)},${lng.toFixed(2)}:${radius}`,
-      ttlMs: LIMITS.attractionsCacheTtlHours * 60 * 60 * 1000,
-      fetch: () => getAttractionsNearby({ latitude: lat, longitude: lng, radius }),
-    });
+    results = await nearby({ latitude: lat, longitude: lng, radius });
   } catch (err) {
     // Refused before any provider call: the user got nothing for it.
     if (err instanceof ApiError && err.code === 'OPENTRIPMAP_BUDGET_EXHAUSTED') {
