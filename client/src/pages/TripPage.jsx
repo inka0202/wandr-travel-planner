@@ -27,6 +27,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getTrip, makeAiTrip, updateTrip } from '@/api/trips';
 import { leaveTrip } from '@/api/sharing';
 import TripMap from '@/components/map/TripMap';
+import { RatingsProvider } from '@/components/ratings/RatingsProvider';
+import { RatingControls } from '@/components/ratings/RatingControls';
+import { useRatingSummaries } from '@/hooks/useRatingSummaries';
 import DeleteTripDialog from '@/components/trips/DeleteTripDialog';
 import TripEditor from '@/components/trips/TripEditor';
 import { TripTabs } from '@/components/trips/TripTabs';
@@ -211,6 +214,7 @@ export default function TripDetailPage() {
     [trip?.savedAttractions],
   );
   const addedXids = editing && draftXids ? draftXids : savedXids;
+  const tripRatings = useRatingSummaries([...savedXids], { skip: editing });
 
   const addSuggestions = async (places) => {
     const max = limits.attractionsPerTrip;
@@ -396,40 +400,43 @@ export default function TripDetailPage() {
             onDraftXids={setDraftXids}
           />
         ) : (
-          <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
-            <div className="order-2 space-y-6 lg:order-1">
-              <ForecastArea state={forecast.state} weather={forecast.weather} />
+          <RatingsProvider summaries={tripRatings} onToast={setToast}>
+            <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
+              <div className="order-2 space-y-6 lg:order-1">
+                <ForecastArea state={forecast.state} weather={forecast.weather} />
 
-              {trip.notes && (
-                <section className="rounded-2xl bg-white p-6 shadow-card">
-                  <h2 className="mb-2 font-serif text-lg text-navy-900">Notes</h2>
-                  <p className="whitespace-pre-wrap text-navy-700">{trip.notes}</p>
-                </section>
-              )}
+                {trip.notes && (
+                  <section className="rounded-2xl bg-white p-6 shadow-card">
+                    <h2 className="mb-2 font-serif text-lg text-navy-900">Notes</h2>
+                    <p className="whitespace-pre-wrap text-navy-700">{trip.notes}</p>
+                  </section>
+                )}
 
-              {shared && (
-                <section className="rounded-2xl bg-white px-6 py-4 shadow-card">
-                  <h2 className="font-serif text-lg text-navy-900">{MESSAGES.PEOPLE}</h2>
-                  <MemberList
-                    members={trip.members.map((m) => ({ ...m, email: undefined }))}
-                    currentUserId={user?._id}
+                {shared && (
+                  <section className="rounded-2xl bg-white px-6 py-4 shadow-card">
+                    <h2 className="font-serif text-lg text-navy-900">{MESSAGES.PEOPLE}</h2>
+                    <MemberList
+                      members={trip.members.map((m) => ({ ...m, email: undefined }))}
+                      currentUserId={user?._id}
+                    />
+                  </section>
+                )}
+
+                <AttractionList attractions={trip.savedAttractions} />
+              </div>
+
+              <div className="order-1 lg:order-2">
+                <div className="h-[40vh] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]">
+                  <TripMap
+                    center={[trip.destination.latitude, trip.destination.longitude]}
+                    attractions={trip.savedAttractions}
+                    numbered
+                    renderPopupExtra={(a) => <RatingControls attraction={a} />}
                   />
-                </section>
-              )}
-
-              <AttractionList attractions={trip.savedAttractions} />
-            </div>
-
-            <div className="order-1 lg:order-2">
-              <div className="h-[40vh] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]">
-                <TripMap
-                  center={[trip.destination.latitude, trip.destination.longitude]}
-                  attractions={trip.savedAttractions}
-                  numbered
-                />
+                </div>
               </div>
             </div>
-          </div>
+          </RatingsProvider>
         )}
       </div>
 

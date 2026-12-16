@@ -578,13 +578,35 @@ Agreed 2026-12-16 (AI assistant spec §5). [destination] and [n] come from the t
 | —    | Allowance under the input                                                                     | [n] of [limit] messages left today                                                              | **New** |
 | —    | Waiting for the answer; after 20 s                                                            | Thinking… · Still working on it…                                                                | **New** |
 | —    | Labels                                                                                        | Wandr assistant · [Name] asked                                                                  | **New** |
-| —    | Suggestion card rating (once ratings exist)                                                   | ★ [avg] · [n] ratings                                                                           | **New** |
+| —    | Suggestion card rating (nothing when unrated)                                                 | ★ [avg] · [n] ratings                                                                           | **New** |
 | —    | Suggestion card buttons                                                                       | **Add to trip** · **Added** · **Add all ([n])**                                                 | **New** |
 | —    | Toasts after adding                                                                           | Added to your trip · [n] places added to your trip                                              | **New** |
 | M67  | Regular trip that already has a conversation (`AI_TRIP_REQUIRED`)                             | The AI assistant works only in AI trips.                                                        | **New** |
 | —    | Trip header button (owner, regular trip, `ai.canTurnOn`)                                      | **Plan with AI**                                                                                | **New** |
 | —    | Confirm, Plus — **Turn on** / **Cancel**                                                      | Turn this trip into an AI trip? The assistant will work here for everyone who can edit it. This can't be undone. | **New** |
 | —    | Confirm, Free — **Turn on** / **Cancel**                                                      | Turn this trip into your 1 free AI trip? The assistant will work here. This can't be undone.    | **New** |
+
+### 6.17 Attraction ratings
+
+Agreed 2026-12-16 (ratings spec §5). [avg] is rounded to one decimal; [n] for the review length comes from PLANS through the server. Reused: M10, M43, "A Wandr user", **Resend verification email**, **Close**, **Try again**.
+
+| ID   | When                                                                                         | Message                                                                                        | Source  |
+| ---- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------- |
+| M68  | Save without stars (`RATING_STARS_INVALID`)                                                   | Choose from 1 to 5 stars                                                                        | **New** |
+| M68a | Review too long (`REVIEW_TOO_LONG`)                                                           | Reviews can be up to [n] characters                                                             | **New** |
+| M69  | Delete confirmation: **Delete your rating?** — **Delete** / **Cancel**                        | Your stars and review will be removed.                                                          | **New** |
+| M70  | Reviews can't load — **Try again**                                                            | Couldn't load reviews.                                                                          | **New** |
+| M71  | Save or delete while offline (once PWA exists)                                                | You're offline. Try again when you're back online.                                              | **New** |
+| M72  | Guest selects Rate — **Log in** / **Register**                                                | Log in to rate this place                                                                       | **New** |
+| —    | Rating line (one decimal)                                                                     | ★ [avg] · [n] ratings · ★ [avg] · 1 rating · No ratings yet                                     | **New** |
+| —    | Rating line, accessible name                                                                  | Rated [avg] out of 5 from [n] ratings. Show reviews · Rated [avg] out of 5 from 1 rating. Show reviews · No ratings yet. Show reviews | **New** |
+| —    | Rate button (hidden for Partners)                                                             | **Rate** · **Your rating: ★ [n]**                                                               | **New** |
+| —    | Search list sort control                                                                      | Sort by · **Default** · **Rating**                                                              | **New** |
+| —    | Reviews panel: own rating, entry, more, empty                                                 | Your rating · (edited) · **Show more** · No reviews yet. Be the first to rate this place.       | **New** |
+| —    | Rating form title and stars (group "Your rating")                                             | Rate [attraction name] · 1 star · [n] stars                                                     | **New** |
+| —    | Review field and counter (from 450)                                                           | Review (optional) · What should other travellers know? · [n] / 500                              | **New** |
+| —    | Form buttons                                                                                  | **Save** · **Saving…** · **Delete rating**                                                      | **New** |
+| —    | Toasts                                                                                        | Rating saved · Rating deleted                                                                   | **New** |
 
 ---
 

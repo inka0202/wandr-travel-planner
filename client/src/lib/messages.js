@@ -222,6 +222,44 @@ export const MESSAGES = Object.freeze({
     "Turn this trip into your 1 free AI trip? The assistant will work here. This can't be undone.",
   AI_TURN_ON: 'Turn on',
 
+  // Attraction ratings
+  M68: 'Choose from 1 to 5 stars',
+  M68a: (n) => `Reviews can be up to ${n} characters`,
+  M69: 'Your stars and review will be removed.',
+  M70: "Couldn't load reviews.",
+  M71: "You're offline. Try again when you're back online.",
+  M72: 'Log in to rate this place',
+  RATING_LINE: (avg, n) => `★ ${avg} · ${n} ratings`,
+  RATING_LINE_ONE: (avg) => `★ ${avg} · 1 rating`,
+  NO_RATINGS: 'No ratings yet',
+  RATING_LABEL: (avg, n) => `Rated ${avg} out of 5 from ${n} ratings. Show reviews`,
+  RATING_LABEL_ONE: (avg) => `Rated ${avg} out of 5 from 1 rating. Show reviews`,
+  NO_RATINGS_LABEL: 'No ratings yet. Show reviews',
+  RATING_ALT: (avg, n) => `Rated ${avg} out of 5 from ${n} ratings`,
+  RATING_ALT_ONE: (avg) => `Rated ${avg} out of 5 from 1 rating`,
+  RATE: 'Rate',
+  YOUR_RATING_BUTTON: (n) => `Your rating: ★ ${n}`,
+  SORT_BY: 'Sort by',
+  SORT_DEFAULT: 'Default',
+  SORT_RATING: 'Rating',
+  YOUR_RATING: 'Your rating',
+  EDITED: '(edited)',
+  SHOW_MORE: 'Show more',
+  REVIEWS_EMPTY: 'No reviews yet. Be the first to rate this place.',
+  RATE_TITLE: (name) => `Rate ${name}`,
+  ONE_STAR: '1 star',
+  STARS: (n) => `${n} stars`,
+  REVIEW_LABEL: 'Review (optional)',
+  REVIEW_PLACEHOLDER: 'What should other travellers know?',
+  REVIEW_COUNTER: (n, max) => `${n} / ${max}`,
+  RATING_SAVE: 'Save',
+  RATING_SAVING: 'Saving…',
+  DELETE_RATING: 'Delete rating',
+  DELETE_RATING_TITLE: 'Delete your rating?',
+  DELETE_RATING_CONFIRM: 'Delete',
+  RATING_SAVED: 'Rating saved',
+  RATING_DELETED: 'Rating deleted',
+
   // Unavailable services and budgets
   M35: 'Attractions are unavailable right now',
   M35a: "Attractions are unavailable right now. They'll be back after midnight (Warsaw time).",
@@ -432,6 +470,9 @@ const BY_CODE = {
   AI_FREE_SCOPE: () => M.M32,
   AI_EDITORS_WITH_PLUS_ONLY: () => M.M33,
   AI_TRIP_REQUIRED: () => M.M67,
+  RATING_STARS_INVALID: () => M.M68,
+  REVIEW_TOO_LONG: (_, { reviewMaxChars }) => M.M68a(reviewMaxChars),
+  PARTNER_NO_RATINGS: () => M.M43,
   ALREADY_AI_TRIP: () => M.M43,
   TRIP_NOT_FOUND: (_, { on }) => NOT_FOUND_BY_PLACE[on] ?? M.M20,
   INVITEE_NOT_FOUND: () => M.M13,
@@ -482,6 +523,7 @@ const BY_CODE = {
  *   'forgotPassword', 'resetPassword', 'changePassword', 'deleteAccount', 'sharedTrip'
  * @param {string} [context.destination]  what the user searched for (M38)
  * @param {boolean} [context.loggedIn]  TOKEN_INVALID: logged-out visitors are told to log in
+ * @param {number} [context.reviewMaxChars]  REVIEW_TOO_LONG: the limit from `/me`
  * @returns {string}
  */
 // For a code that arrives outside an error, e.g. `access.editDeniedCode`.

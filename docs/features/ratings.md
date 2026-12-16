@@ -1,6 +1,6 @@
 # Attraction ratings
 
-**Status:** in progress
+**Status:** done.
 **Priority:** Medium
 **Risk level:** light
 **Uses shared modules:** PLANS (`LIMITS.reviewMaxChars`, `ratingMin`, `ratingMax`, a new `BURST.ratings`); the account-type guards `requireVerified` and `requireAccountType` (architecture §13.2, built in this feature). Not quotaService (no external service, §4), not `can()` (ratings are checked by account type, not by trip), not emailService, not the Stripe webhook.
@@ -269,4 +269,4 @@ Delivered as one branch, two PRs: **server** first; **client** after the server 
 
 - 2026-12-16: spec written (draft).
 - 2026-12-16: server part built: `Rating` model and indexes (in the sync-indexes list), `utils/ratingInput.js`, `ratingService` (guard test), `middleware/requireAccount.js`, `/ratings` routes with `ratingsLimiter`, ratings in `/attractions` after the cache, the `ratings` step in account deletion, the AI `getRatings` tool and prompt rule, `reviewCounterFromChars` in `/me` `plan.fixed`. Architecture (C16, §1.3, §8.3, §9.2, §12, §13.2, §13.5) and CLAUDE.md updated. 674 server tests. A review sent as anything but text is `VALIDATION_ERROR`.
-- Left: client part (after the server is live on Render) with architecture §6.17 and `messages.js`; progress logs of ai-assistant, email-verification, account-settings and search-limits (§7.4) once the client lands; the production index build (the user: mongodump, `npm run indexes`, then `-- --apply`); correct Plan.md ("admin moderation" for ratings no longer applies; not in the repo).
+- 2026-12-16: client part built: `lib/ratings.js` (line, labels, sort, counter, `rateAction`, dates; tested under three `TZ`), `api/ratings.js`, `hooks/useRatingSummaries`, `components/ratings/` (`RatingsProvider` with the Reviews panel, form, M72/M10 prompt and M69 confirm; `RatingControls`, `StarInput`), `Dialog` `sheet` layouts (bottom sheet on phones; side panel or centred box on md+), ratings in the search list, both map popups, the trip page (read-only view; not in the editor or Add attractions), the public link page (text only) and AI cards. Search list sort **Default** · **Rating**. Architecture §6.17 and `messages.js` (M68–M72 and the other texts; `RATING_STARS_INVALID`, `REVIEW_TOO_LONG`, `PARTNER_NO_RATINGS` mapped). An edit can't be saved until the old review text has loaded, so a failed load never wipes it. 271 client tests.

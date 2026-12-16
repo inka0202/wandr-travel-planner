@@ -24,6 +24,7 @@ export default function TripMap({
   favoritedIds,
   numbered = false,
   onMarkerClick,
+  renderPopupExtra,
   zoom = 13,
 }) {
   return (
@@ -55,6 +56,7 @@ export default function TripMap({
               <div className="font-sans">
                 <p className="font-semibold text-navy-900">{a.name}</p>
                 <p className="mt-0.5 text-xs capitalize text-navy-500">{a.kind}</p>
+                {renderPopupExtra?.(a)}
               </div>
             </Popup>
           </Marker>

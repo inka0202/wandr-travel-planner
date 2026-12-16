@@ -334,3 +334,4 @@ users accept at registration.
   1 §6.11 and `messages.js`; tests in `test/account.test.js`. `pages/ProfilePage.jsx` deleted;
   audit §8 Group 5 ("replace the ProfilePage stub") marked fixed.
 - 2026-12-16: the AI cleanup is built by `feature/ai-assistant`: deleting a trip deletes its AI messages through `tripService`, and account deletion keeps the user's questions in others' trips as "Deleted user".
+- 2026-12-16: ratings are built by `feature/ratings`: account deletion deletes the user's ratings (the `ratings` step, retried like the others).

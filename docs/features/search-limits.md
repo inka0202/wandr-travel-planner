@@ -245,3 +245,4 @@ the user runs `npm run indexes` → dry run → `--apply`). No data migration: o
   `placeId` and `timezone` (`tripPayload`, only values the server accepts); trip drafts keep
   `place` (older drafts without it stay valid). Decision 0004 → implemented.
 - 2026-12-16: `usage.aiMessagesToday` in `/me` is built by `feature/ai-assistant`.
+- 2026-12-16: `/attractions` returns each place's rating (average, count, the caller's own stars), added after the cache (`feature/ratings`). Placements still wait.
