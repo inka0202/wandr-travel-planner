@@ -168,6 +168,33 @@ const deleteOwned = async (tripId, ownerId) => {
   return deleted;
 };
 
+// One way: a regular trip becomes an AI trip and moves to the owner's AI count.
+export const makeAi = async ({ ctx }) => {
+  const { trip, actor } = ctx;
+  const plan = planKeyOf(actor);
+  const reserved = await User.updateOne(
+    { _id: actor._id, deletingAt: null, ...(plan === 'plus' ? {} : reserveFilter(plan, 'ai')) },
+    { $inc: { [counter('ai')]: 1 } },
+  );
+  if (!reserved.modifiedCount) throw await limitError(actor._id, plan, 'ai');
+
+  const updated = await Trip.findOneAndUpdate(
+    { _id: trip._id, owner: actor._id, origin: { $ne: 'ai' } },
+    { $set: { origin: 'ai' }, $inc: { version: 1 } },
+    { new: true },
+  );
+  if (!updated) {
+    await release(actor._id, 'ai');
+    if (!(await Trip.exists({ _id: trip._id, owner: actor._id }))) {
+      throw new ApiError(404, 'Trip not found', 'TRIP_NOT_FOUND');
+    }
+    throw new ApiError(403, 'Already an AI trip', 'ALREADY_AI_TRIP');
+  }
+  await release(actor._id, 'manual');
+  realtime.tripUpdated(updated._id, updated.version);
+  return updated;
+};
+
 export const remove = async ({ ctx }) => {
   const deleted = await deleteOwned(ctx.trip._id, ctx.actor._id);
   if (!deleted) throw new ApiError(404, 'Trip not found', 'TRIP_NOT_FOUND');

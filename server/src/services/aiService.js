@@ -38,14 +38,18 @@ export const panelState = async (ctx) => {
 
 // Enough to decide on the tab without loading the conversation.
 export const tripSummary = async (ctx) => {
-  const [allowed, hasConversation] = await Promise.all([
+  const [allowed, hasConversation, turnOn] = await Promise.all([
     can(ctx, 'sendAI'),
     AiMessage.exists({ trip: ctx.trip._id }),
+    can(ctx, 'makeAi'),
   ]);
+  const slots = PLANS[ctx.actorPlan].trips.ai;
+  const slotFree = slots === null || (ctx.actor.ownedTrips?.ai ?? 0) < slots;
   return {
     canSend: allowed.ok,
     deniedCode: allowed.ok ? null : allowed.code,
     hasConversation: Boolean(hasConversation),
+    canTurnOn: turnOn.ok && Boolean(PLANS[ctx.actorPlan].aiScope) && slotFree,
   };
 };
 

@@ -55,14 +55,19 @@ const CHECKS = {
   sendAI: async (c) => {
     if (!isMember(c)) return NOT_FOUND;
     const scope = PLANS[c.actorPlan].aiScope;
-    if (c.role === 'viewer' || (c.role === 'editor' && scope !== 'ownAndEditable')) {
+    if (c.role === 'viewer' || (c.role === 'editor' && scope !== 'aiTrips')) {
       return deny(403, 'AI_EDITORS_WITH_PLUS_ONLY');
     }
     const canEdit = await edit(c);
     if (!canEdit.ok) return canEdit;
-    if (scope === 'ownAndEditable') return ALLOW;
-    if (scope === 'ownAiTrip' && c.role === 'owner' && c.trip.origin === 'ai') return ALLOW;
-    return deny(403, 'AI_FREE_SCOPE');
+    if (c.trip.origin === 'ai' && (scope === 'aiTrips' || scope === 'ownAiTrip')) return ALLOW;
+    return deny(403, scope === 'aiTrips' ? 'AI_TRIP_REQUIRED' : 'AI_FREE_SCOPE');
+  },
+  // The Free AI slot is taken atomically by tripService.makeAi, not checked here.
+  makeAi: async (c) => {
+    if (c.role !== 'owner') return ownerOnly(c);
+    if (c.trip.origin === 'ai') return deny(403, 'ALREADY_AI_TRIP');
+    return edit(c);
   },
   copy: (c) => {
     if (isMember(c)) return deny(403, 'COPY_NOT_ALLOWED');

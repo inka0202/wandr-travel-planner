@@ -58,6 +58,15 @@ const setUsage = (id, count) =>
     { upsert: true },
   );
 const codeOf = (res) => res.body.error?.code;
+const asAiTrip = async (trip) => {
+  await Trip.updateOne({ _id: trip._id }, { $set: { origin: 'ai' } });
+  return trip;
+};
+const sharedAiTrip = async () => {
+  const shared = await sharedTrip();
+  await asAiTrip(shared.trip);
+  return shared;
+};
 const quiet = () => mock.method(console, 'warn', () => {});
 
 describe('POST /trips with origin', () => {
@@ -136,6 +145,7 @@ describe('POST /trips/:id/ai/messages: a conversation', () => {
       ['N2'],
     );
     assert.match(first.body.systemInstruction.parts[0].text, /Destination: Gdansk, Poland/);
+    assert.match(first.body.systemInstruction.parts[0].text, /Nothing is in the trip yet\./);
   });
 
   it('text together with a proposal ends the message without another request', async () => {
@@ -241,7 +251,7 @@ describe('who can send (can(sendAI))', () => {
   });
 
   it('shared Plus trip: owner sends; Free editor and viewer → AI_EDITORS_WITH_PLUS_ONLY', async () => {
-    const { owner, editor, viewer, tripId } = await sharedTrip();
+    const { owner, editor, viewer, tripId } = await sharedAiTrip();
     stubAi({ replies: [reply.text('Sure.')] });
     assert.equal((await send(owner, tripId)).status, 201);
     for (const user of [editor, viewer]) {
@@ -254,7 +264,7 @@ describe('who can send (can(sendAI))', () => {
   it('a Plus editor sends; the message counts against the editor, not the owner', async () => {
     const owner = await plusUser();
     const editor = await plusUser();
-    const trip = await dbTrip(owner, [[editor, 'editor']]);
+    const trip = await asAiTrip(await dbTrip(owner, [[editor, 'editor']]));
     stubAi({ replies: [reply.text('Sure.')] });
     assert.equal((await send(editor, trip._id)).status, 201);
     assert.equal(await used(editor), 1);
@@ -432,7 +442,7 @@ describe('forecast in the prompt', () => {
 
 describe('reading and live updates', () => {
   it('every member reads the conversation with labels; the panel state is per user', async () => {
-    const { owner, viewer, tripId } = await sharedTrip();
+    const { owner, viewer, tripId } = await sharedAiTrip();
     stubAi({ replies: [reply.text('Hi all.')] });
     await send(owner, tripId);
 
@@ -465,6 +475,7 @@ describe('reading and live updates', () => {
       canSend: false,
       deniedCode: 'AI_FREE_SCOPE',
       hasConversation: false,
+      canTurnOn: true,
     });
 
     const { owner: aiOwner, tripId } = await freeAiTrip();
@@ -475,7 +486,7 @@ describe('reading and live updates', () => {
   });
 
   it('an answer reaches every member with the trip open (ai:message)', async () => {
-    const { owner, viewer, tripId } = await sharedTrip();
+    const { owner, viewer, tripId } = await sharedAiTrip();
     const socket = await joined(viewer, tripId);
     const event = nextEvent(socket, 'ai:message');
     stubAi({ replies: [reply.text('Live!')] });
@@ -515,6 +526,81 @@ describe('reading and live updates', () => {
   });
 });
 
+describe('turning a regular trip into an AI trip', () => {
+  const turnOn = (user, tripId) => user.post(`/api/trips/${tripId}/ai`);
+  const counts = async (user) => (await User.findById(user.id).lean()).ownedTrips;
+
+  it('Plus owner: no assistant in a regular trip until it is turned on', async () => {
+    const owner = await plusUser();
+    const trip = await dbTrip(owner);
+    const before = (await owner.get(`/api/trips/${trip._id}`)).body.ai;
+    assert.deepEqual(before, {
+      canSend: false,
+      deniedCode: 'AI_TRIP_REQUIRED',
+      hasConversation: false,
+      canTurnOn: true,
+    });
+    const sent = stubAi({ replies: [reply.text('Hello.')] });
+    const refused = await send(owner, trip._id);
+    assert.equal(codeOf(refused), 'AI_TRIP_REQUIRED');
+    assert.equal(sent.gemini.length, 0);
+
+    const res = await turnOn(owner, trip._id);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.trip.version, trip.version + 1);
+    assert.equal((await Trip.findById(trip._id).lean()).origin, 'ai');
+    assert.deepEqual(await counts(owner), { manual: 0, ai: 1 });
+    assert.equal((await owner.get(`/api/trips/${trip._id}`)).body.ai.canTurnOn, false);
+    assert.equal((await send(owner, trip._id)).status, 201);
+  });
+
+  it('a Plus editor gets the assistant only once the owner turns the trip on', async () => {
+    const owner = await plusUser();
+    const editor = await plusUser();
+    const trip = await dbTrip(owner, [[editor, 'editor']]);
+    stubAi({ replies: [reply.text('Hi.')] });
+    assert.equal(codeOf(await send(editor, trip._id)), 'AI_TRIP_REQUIRED');
+    assert.equal(codeOf(await turnOn(editor, trip._id)), 'NOT_TRIP_OWNER');
+    assert.equal((await editor.get(`/api/trips/${trip._id}`)).body.ai.canTurnOn, false);
+    assert.equal((await turnOn(owner, trip._id)).status, 200);
+    assert.equal((await send(editor, trip._id)).status, 201);
+  });
+
+  it('Free owner: one regular trip can take the free AI slot; a second one gets M6', async () => {
+    const owner = await newUser();
+    const first = await dbTrip(owner);
+    const second = await dbTrip(owner);
+    assert.equal((await owner.get(`/api/trips/${first._id}`)).body.ai.canTurnOn, true);
+    assert.equal((await turnOn(owner, first._id)).status, 200);
+    assert.deepEqual(await counts(owner), { manual: 1, ai: 1 });
+    assert.equal((await owner.get(`/api/trips/${second._id}`)).body.ai.canTurnOn, false);
+    const taken = await turnOn(owner, second._id);
+    assert.equal(taken.status, 403);
+    assert.equal(codeOf(taken), 'TRIP_LIMIT_AI');
+    assert.equal((await Trip.findById(second._id).lean()).origin, 'manual');
+    assert.deepEqual(await counts(owner), { manual: 1, ai: 1 });
+  });
+
+  it('refused: already AI, viewers, non-members', async () => {
+    const { owner, viewer, trip, tripId } = await sharedAiTrip();
+    assert.equal(codeOf(await turnOn(owner, tripId)), 'ALREADY_AI_TRIP');
+    assert.equal(codeOf(await turnOn(viewer, tripId)), 'NOT_TRIP_OWNER');
+    const stranger = await newUser();
+    assert.equal((await turnOn(stranger, tripId)).status, 404);
+    assert.equal((await Trip.findById(trip._id).lean()).version, trip.version);
+  });
+
+  it('other members with the trip open are told to reload (trip:updated)', async () => {
+    const owner = await plusUser();
+    const viewer = await newUser();
+    const trip = await dbTrip(owner, [[viewer, 'viewer']]);
+    const socket = await joined(viewer, String(trip._id));
+    const event = nextEvent(socket, 'trip:updated');
+    await turnOn(owner, trip._id);
+    assert.equal((await event).version, trip.version + 1);
+  });
+});
+
 describe('deleting', () => {
   it('deleting a trip deletes its conversation', async () => {
     const { owner, tripId } = await freeAiTrip();
@@ -527,7 +613,7 @@ describe('deleting', () => {
   it('a deleted account\'s questions stay in others\' trips as "Deleted user"', async () => {
     const owner = await plusUser();
     const editor = await plusUser();
-    const trip = await dbTrip(owner, [[editor, 'editor']]);
+    const trip = await asAiTrip(await dbTrip(owner, [[editor, 'editor']]));
     stubAi({ replies: [reply.text('Hi.')] });
     await send(editor, trip._id);
     mock.restoreAll();

@@ -9,6 +9,7 @@ import {
   getTrip,
   updateTrip,
   deleteTrip,
+  makeAiTrip,
 } from '../controllers/trip.controller.js';
 import {
   createTripValidator,
@@ -74,6 +75,7 @@ router.get(
   requireTripAccess('readChat'),
   getMessages,
 );
+router.post('/:id/ai', tripIdValidator, validate, requireTripAccess('makeAi'), makeAiTrip);
 router.get(
   '/:id/ai/messages',
   aiHistoryValidator,
