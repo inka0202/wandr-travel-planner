@@ -1,6 +1,6 @@
 # Group chat
 
-**Status:** in progress.
+**Status:** done.
 **Priority:** Protect (UC-3, Plan Stage 2 cut list)
 **Risk level:** full
 **Uses shared modules:** PLANS (`LIMITS.chatMessageMaxChars`, `LIMITS.chatCounterFromChars`, the owner's plan) / can() (`readChat`, `sendChat`). Not quotaService (Socket.IO uses no provider quota, architecture §4) and not emailService (no chat emails).
@@ -368,4 +368,6 @@ Delivered as one branch, two PRs: **server** first; **client** after the server 
 
 - 2026-12-15: spec drafted from UC-3, brief 3.14 and architecture §1–§2, §6.7, §9.2, §12, §13, §18, §20.2.
 - 2026-12-16 server: §7.2 built. `socket.io` 4.8 (+ `socket.io-client` as a devDependency for tests); `models/Message.js` (3 indexes, in `sync-indexes`); `members.lastReadId` (set on create and invite); `LIMITS` `chatCounterFromChars`, `chatPageSize`, `chatCatchUpMax`, `chatUnreadMax`, `socketsPerUser`; `services/chatService.js`, `chatView.js`; `GET /trips/:id/messages`; `unread` on `GET /trips`, `chat` on `GET /trips/:id`; `src/socket/` (handshake with the `socketConnect` store, the 5-connection cap, `chat:join|leave|send|read`, in-memory `chatSend` burst, `realtime.js`); hooks in `tripService` (update, delete), `sharingService` (remove, leave), `accountService` (new `sockets` and `messages` steps, `chat:removed` for shared trips) and `billingService.syncCustomer` (`chat:state`). Tests: `api.chat.test.js` (31), `chatRealtime.test.js` (12), `socketBurst.test.js`, Message model guard; `startTestApp({ sockets: true })` and `test/helpers/chat.js`. 595 server tests pass.
-- **Next:** deploy the server PR, run `npm run indexes` (Message), then the client PR (§7.3).
+- 2026-12-16: server PR merged (#35), indexes built on production, Socket.IO answering on Render.
+- 2026-12-16 client: §7.3 built. `socket.io-client` 4.8; `lib/socket.js` (one shared connection while a trip page is open, closed on logout and on an expired session), `hooks/useTripSocket` (joins on every connect, retries a refused handshake after 5 s), `hooks/useChat` (first load at the first unread, pages, catch-up after reconnect, sending with Retry, read marks); pure `lib/chat.js`, `lib/chatState.js`, `lib/linkify.js`; `components/chat/` (`ChatPanel`, `MessageList`, `MessageBubble`, `ChatInput`, `NamePrompt`); `TripTabs` and the trip page (`?tab=chat`, query params kept together, Plan and Chat kept mounted, `trip:updated` / M47, `trip:deleted` M21, `chat:removed` M22, `chat:state` re-reads the trip); My Trips refreshes on focus and shows "[n] new"; `CHAT_READ_ONLY` in `PLAN_CHANGE_CODES`; §6.15 texts in `messages.js`. Tests: `chat.test.js` (3 time zones), `chatState.test.js`, `linkify.test.js`, messages; 239 client tests pass.
+- 2026-12-16: still waiting: **[once AI]** (the Assistant tab), **[once Alerts]** (forecast system messages), **[once PWA]** (coming back to the installed app counts as a reconnect).

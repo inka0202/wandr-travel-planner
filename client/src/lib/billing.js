@@ -7,6 +7,7 @@ export const PLAN_CHANGE_CODES = new Set([
   'TRIP_OVER_FREE_LIMIT',
   'TRIP_LIMIT_OVER_FREE',
   'SHARING_FROZEN',
+  'CHAT_READ_ONLY',
 ]);
 
 export const isPlanChange = (err) =>

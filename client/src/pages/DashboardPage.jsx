@@ -19,6 +19,22 @@ export default function DashboardPage() {
     if (data) setTrips(data);
   }, [data]);
 
+  // Chat counters update when the tab comes back, without the loading skeleton.
+  useEffect(() => {
+    let ignore = false;
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      listTrips()
+        .then((fresh) => !ignore && setTrips(fresh))
+        .catch(() => {});
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      ignore = true;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
   const location = useLocation();
   const navigate = useNavigate();
   const [toast, setToast] = useState(location.state?.toast ?? null);

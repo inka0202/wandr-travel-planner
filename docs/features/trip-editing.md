@@ -420,4 +420,5 @@ delete flow, 2. edit mode; each commit passes lint, format and tests on its own)
   buttons in architecture §6.12. Tests: `tripEdit.test.js` (reducer, dirty, every validation
   message, M45b under 3 time zones, payload), messages. **Deviation:** no "⋯" menu on mobile; Edit
   and Delete sit side by side and wrap (decide on review).
-
+- 2026-12-16: the **[once Socket.IO]** criteria are built by `feature/group-chat`: live `trip:updated` (refetch, or M47 while editing), `trip:deleted` → M21 for every member with the trip open, messages deleted with the trip.
+- 2026-12-16: the **[once Stripe]** criteria were built by `feature/wandr-plus`: **Upgrade to Wandr Plus** under M27, and the trip is editable after upgrading without logging out. Still waiting: **[once AI]**, **[once PWA]**, **[once alerts]**.

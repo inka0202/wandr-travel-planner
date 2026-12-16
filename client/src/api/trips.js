@@ -7,7 +7,7 @@ export const listTrips = async () => {
 
 export const getTrip = async (id) => {
   const { data } = await api.get(`/trips/${id}`);
-  return { trip: data.trip, access: data.access };
+  return { trip: data.trip, access: data.access, chat: data.chat };
 };
 
 export const createTrip = async (payload) => {

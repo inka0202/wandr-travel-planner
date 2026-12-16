@@ -5,9 +5,13 @@ import DeleteTripDialog from '@/components/trips/DeleteTripDialog';
 import { fmtRange } from '@/lib/dates';
 import { MESSAGES } from '@/lib/messages';
 import { roleLabel } from '@/lib/sharing';
+import { unreadLabel } from '@/lib/chat';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function TripCard({ trip, onDeleted }) {
   const [confirming, setConfirming] = useState(false);
+  const { plan } = useAuth();
+  const maxUnread = plan?.fixed.chatUnreadMax;
   const handleDeleted = useCallback(() => onDeleted?.(trip._id), [onDeleted, trip._id]);
 
   return (
@@ -18,11 +22,18 @@ export default function TripCard({ trip, onDeleted }) {
         <div className="relative flex h-full items-end p-4">
           <h3 className="font-serif text-2xl leading-tight text-cream">{trip.destination.name}</h3>
         </div>
-        {trip.isNew && (
-          <span className="absolute right-3 top-3 rounded-full bg-orange-500 px-2 py-0.5 text-xs font-semibold text-navy-900">
-            {MESSAGES.NEW_BADGE}
-          </span>
-        )}
+        <div className="absolute right-3 top-3 flex gap-1.5">
+          {trip.unread > 0 && maxUnread && (
+            <span className="rounded-full bg-cream px-2 py-0.5 text-xs font-semibold text-navy-900">
+              {MESSAGES.CHAT_NEW_BADGE(unreadLabel(trip.unread, maxUnread))}
+            </span>
+          )}
+          {trip.isNew && (
+            <span className="rounded-full bg-orange-500 px-2 py-0.5 text-xs font-semibold text-navy-900">
+              {MESSAGES.NEW_BADGE}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-4">
