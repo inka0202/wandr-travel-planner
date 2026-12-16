@@ -190,7 +190,7 @@ Already settled and **not** reopened here: Stripe test mode only; the webhook (a
 ### 5.4 Banners
 
 - M29 on every page while `past_due` (P4): text + **Update card** + close (×).
-- M27a on My Trips after a downgrade (P10), with close (×). **[once Folders]** M30 above the trip list while folders are hidden.
+- M27a on My Trips after a downgrade (P10), with close (×). **[once Folders]** M30 under M27a in the same banner, closed with its × (folders spec F9).
 
 ### 5.5 Messages
 

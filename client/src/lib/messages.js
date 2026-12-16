@@ -260,6 +260,18 @@ export const MESSAGES = Object.freeze({
   RATING_SAVED: 'Rating saved',
   RATING_DELETED: 'Rating deleted',
 
+  // Trip folders
+  M73: 'Add a name for this folder',
+  M73a: (n) => `Folder names can be up to ${n} characters`,
+  M73b: 'You already have a folder with this name',
+  M73c: 'This name is used for trips outside folders. Choose another name.',
+  M74: 'Folders are a Wandr Plus feature',
+  M75: 'This folder no longer exists.',
+  M76: (n) =>
+    n === 1
+      ? 'Its 1 trip will move to Unsorted. No trips are deleted.'
+      : `Its ${n} trips will move to Unsorted. No trips are deleted.`,
+
   // Unavailable services and budgets
   M35: 'Attractions are unavailable right now',
   M35a: "Attractions are unavailable right now. They'll be back after midnight (Warsaw time).",

@@ -89,10 +89,11 @@ export const create = async ({ user, fields, origin = 'manual', copiedFrom = nul
   }
 };
 
-export const listForUser = async (user) => {
+// folderIds: the caller's folders when their plan has folders, else null (no folderId sent).
+export const listForUser = async (user, { folderIds = null } = {}) => {
   const trips = await Trip.find({ 'members.user': user._id }).sort({ createdAt: -1 }).lean();
   const [summaries, unread] = await Promise.all([
-    tripSummaries(trips, user._id),
+    tripSummaries(trips, user._id, { folderIds }),
     chatService.unreadCounts(trips, user._id),
   ]);
   return summaries.map((t) => ({ ...t, unread: unread.get(String(t._id)) ?? 0 }));
@@ -111,6 +112,20 @@ export const markRead = ({ tripId, userId, messageId }) =>
       },
     },
     { $set: { 'members.$.lastReadId': messageId } },
+  );
+
+// Only the caller's own entry; not a content edit, so `version` stays.
+export const setFolder = ({ ctx, folderId }) =>
+  Trip.updateOne(
+    { _id: ctx.trip._id, 'members.user': ctx.actor._id },
+    { $set: { 'members.$.folder': folderId } },
+  );
+
+export const clearFolder = (userId, folderId) =>
+  Trip.updateMany(
+    { members: { $elemMatch: { user: userId, folder: folderId } } },
+    { $set: { 'members.$[m].folder': null } },
+    { arrayFilters: [{ 'm.user': userId, 'm.folder': folderId }] },
   );
 
 export const sharedOwnedIds = async (ownerId) =>

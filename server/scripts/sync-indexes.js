@@ -32,6 +32,7 @@ import StripeEvent from '../src/models/StripeEvent.js';
 import Message from '../src/models/Message.js';
 import AiMessage from '../src/models/AiMessage.js';
 import Rating from '../src/models/Rating.js';
+import Folder from '../src/models/Folder.js';
 
 const APPLY = process.argv.includes('--apply');
 const MODELS = [
@@ -48,6 +49,7 @@ const MODELS = [
   Message,
   AiMessage,
   Rating,
+  Folder,
 ];
 
 // Same workaround as src/config/db.js: Windows router DNS fails SRV lookups.

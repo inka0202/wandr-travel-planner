@@ -16,6 +16,7 @@ import { messagesToday } from '../services/aiService.js';
 import { dayKey, nextMidnight, WARSAW } from '../utils/days.js';
 import { intervalOf } from '../services/billingService.js';
 import { countSharedOwned } from '../services/tripService.js';
+import { hasAny as hasFolders } from '../services/folderService.js';
 
 const UI_LIMITS = Object.freeze({
   chatMessageMaxChars: LIMITS.chatMessageMaxChars,
@@ -29,6 +30,7 @@ const UI_LIMITS = Object.freeze({
   aiTripPrompt: LIMITS.aiTripPrompt,
   reviewMaxChars: LIMITS.reviewMaxChars,
   reviewCounterFromChars: LIMITS.reviewCounterFromChars,
+  folderNameMaxChars: LIMITS.folderNameMaxChars,
   ratingMin: LIMITS.ratingMin,
   ratingMax: LIMITS.ratingMax,
   tripTitleMaxChars: LIMITS.tripTitleMaxChars,
@@ -103,6 +105,8 @@ export const me = asyncHandler(async (req, res) => {
       ai,
       overFreeLimit: key === 'free' && (manual > free.manual || ai > free.ai),
       sharedOwned: await countSharedOwned(user._id),
+      // On Free too, so M30 shows without sending the folders.
+      hasFolders: await hasFolders(user._id),
     },
     billing: {
       status: stripe.status ?? null,

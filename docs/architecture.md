@@ -141,7 +141,7 @@ The user's access to trips other people own depends on **those owners'** plans, 
 
 - Their roles in other trips don't change. An editor in a Plus owner's trip can still edit and chat.
 - They can no longer send AI messages there (a Free allowance only works in the user's own AI trip).
-- Shared trips leave their folders and comparisons, like everything else.
+- Their folders are hidden with every trip in them, shared ones included; nothing is cleared, so on upgrade shared trips are back in their folders (§2.2, decided 2026-12-16). Shared trips leave their comparisons, like everything else.
 
 ---
 
@@ -608,6 +608,26 @@ Agreed 2026-12-16 (ratings spec §5). [avg] is rounded to one decimal; [n] for t
 | —    | Form buttons                                                                                  | **Save** · **Saving…** · **Delete rating**                                                      | **New** |
 | —    | Toasts                                                                                        | Rating saved · Rating deleted                                                                   | **New** |
 
+### 6.18 Trip folders
+
+Agreed 2026-12-16 (folders spec §5). [n] for the name length comes from PLANS through the server. No message repeats the typed name. Reused: M21, M30, M27a, M43, "Upgrade to Wandr Plus", "You're offline.", "Connection failed. Check your internet and try again.", "Too many requests. Try again in 15 minutes."
+
+| ID   | When                                                                                         | Message                                                                                        | Source  |
+| ---- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------- |
+| M73  | Folder name empty                                                                             | Add a name for this folder                                                                      | **New** |
+| M73a | Folder name too long                                                                          | Folder names can be up to [n] characters                                                        | **New** |
+| M73b | Exact name already used (`FOLDER_NAME_TAKEN`)                                                 | You already have a folder with this name                                                        | **New** |
+| M73c | Name is "Unsorted" in any case (`FOLDER_NAME_RESERVED`)                                       | This name is used for trips outside folders. Choose another name.                               | **New** |
+| M74  | Free user selects New folder — **Upgrade to Wandr Plus** / **Cancel**                         | Folders are a Wandr Plus feature                                                                | **New** |
+| M75  | Folder deleted meanwhile (`FOLDER_NOT_FOUND`)                                                 | This folder no longer exists.                                                                   | **New** |
+| M76  | Delete a folder with trips: **Delete this folder?** — **Delete folder** / **Cancel** (1 trip: "Its 1 trip will move…") | Its [n] trips will move to Unsorted. No trips are deleted.                    | **New** |
+| —    | Buttons and labels                                                                            | **New folder** · Plus · **Move to folder** · **Rename** · **Delete folder**                     | **New** |
+| —    | Sections                                                                                      | Unsorted · [n] trips · 1 trip · No trips in this folder yet.                                    | **New** |
+| —    | New folder dialog                                                                             | New folder · Name · e.g. Summer 2027 · **Create** · **Creating…** · **Cancel**                  | **New** |
+| —    | Rename dialog                                                                                 | Rename folder · **Save** · **Saving…** · **Cancel**                                             | **New** |
+| —    | Move dialog                                                                                   | Move to folder · Unsorted · **New folder…** · **Move** · **Moving…** · **Cancel**               | **New** |
+| —    | Toasts                                                                                        | Folder created · Folder renamed · Folder deleted · Trip moved                                   | **New** |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)
@@ -699,7 +719,7 @@ Prerequisites (built before everything else):
 - **Search:** `GET /geocode?q` (quotaService, returns `placeId`), `GET /attractions?lat&lng&start&end&place&radius` (optionalAuth, counting, ratings, placements; dates follow the trip rules with a past start allowed; a logged-in user's response adds `usage: { searchesToday }`).
 - **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`, `isNew`, `memberCount` and, when shared with them, `ownerName`; no member list or link), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete, canShare, shareDeniedCode, canLeave }` from `can()`, `ai: { canSend, deniedCode, hasConversation, canTurnOn }` and clears the caller's `seenAt`; the trip carries `members: [{ userId, name, role, addedAt, email? }]` and `ownerName`, with emails and `link` only for the owner, never the raw `members`, `formerMembers` or `shareLink`); members: `POST /trips/:id/members { email, role }` (→ `{ member, emailSent }`), `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link` (POST returns the existing link if there is one); `GET /trips/:id/messages`, `POST /trips/:id/ai` (turn into an AI trip), `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
 - **Public:** `GET /public/trips/:token`, `POST /public/trips/:token/copy` (login required).
-- **Folders:** `GET/POST /folders`, `PATCH/DELETE /folders/:id`. **Ratings:** `GET /ratings?xid&before` (reviews panel: own rating, others' reviews 20 a page), `GET /ratings/summary?xids` (averages for up to 50 xids: trip page, public link page, AI cards), `POST /ratings` (create or update own), `DELETE /ratings/:xid`. Reads are public (`optionalAuth`); writes need a verified account of type `user` (`EMAIL_NOT_VERIFIED`, `PARTNER_NO_RATINGS`).
+- **Folders** (Plus only, `PLUS_REQUIRED` otherwise): `GET /folders` (`{ folders: [{ _id, name }] }`), `POST /folders { name }` (201 `{ folder }`), `PATCH /folders/:id { name }`, `DELETE /folders/:id` (its trips go to Unsorted). `PATCH /trips/:id/folder { folderId | null }` (`can(fileInFolder)`, the caller's own entry only, no `version` bump). On Plus `GET /trips` adds the caller's `folderId` per trip (a gone folder reads as `null`); `/me` `trips.hasFolders` on every plan. **Ratings:** `GET /ratings?xid&before` (reviews panel: own rating, others' reviews 20 a page), `GET /ratings/summary?xids` (averages for up to 50 xids: trip page, public link page, AI cards), `POST /ratings` (create or update own), `DELETE /ratings/:xid`. Reads are public (`optionalAuth`); writes need a verified account of type `user` (`EMAIL_NOT_VERIFIED`, `PARTNER_NO_RATINGS`).
 - **Billing:** `POST /billing/checkout`, `/sync`, `/portal` (`trips` limiter → `verifyJWT` → `billing` limiter per user), `/webhook` (in `app.js`). `GET /plans` (public, `public` limiter): `{ free, plus, prices: { month, year } | null, testMode }` from PLANS and the cached Stripe prices, for `/plus` and the plan picker.
 - **Partner:** `GET /placements/availability?place`, `POST /placements/checkout`, `GET /placements`, `POST /placements/:id/click`, `GET /reports?place&name&from&to&format`.
 - **Admin:** `GET /admin/usage`, `GET /admin/placements?status`, `POST /admin/placements/:id/approve|reject|end`.
@@ -800,7 +820,7 @@ The owner is also a member, so "trips I can see" is one query on `members.user`.
 
 **Rating:** `user, xid (≤ 64), rating (1–5), review (≤ 500, trimmed, absent when empty), editedAt (set only when stars or text change), createdAt, updatedAt`. Indexes `{ xid: 1, user: 1 }` unique (brief 3.5), `{ user: 1 }`, `{ xid: 1, _id: -1 }` partial on reviews with text (panel paging). Saved by one upsert. Averages: one aggregation over the xids of a response (≤ 30 from `/attractions`, ≤ 50 from `/ratings/summary`), rounded to one decimal, not cached, so a new rating shows at once.
 
-**Folder:** `user, name (≤ 60)`. Index `{ user: 1, name: 1 }` unique.
+**Folder:** `user, name` (trimmed, ≤ `LIMITS.folderNameMaxChars`; "Unsorted" reserved in any case). Index `{ user: 1, name: 1 }` unique and case-sensitive, so names differing only in case may coexist.
 
 **Placement**
 
@@ -1353,11 +1373,11 @@ The format exists today (Group 1); this makes it the rule.
 
 **Codes** (status → message):
 
-- **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `INVALID_SIGNATURE` (Stripe webhook only); `NAME_REQUIRED` → the name prompt (part 1 §6.7); `TOKEN_INVALID` (verify or reset link expired, used or unknown); `WRONG_PASSWORD` (current password wrong on change password or account deletion, counted by the `login` limiter, never 401).
+- **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `INVALID_SIGNATURE` (Stripe webhook only); `NAME_REQUIRED` → the name prompt (part 1 §6.7); `TOKEN_INVALID` (verify or reset link expired, used or unknown); `WRONG_PASSWORD` (current password wrong on change password or account deletion, counted by the `login` limiter, never 401); `FOLDER_NAME_EMPTY` (M73), `FOLDER_NAME_TOO_LONG` (M73a), `FOLDER_NAME_RESERVED` (M73c).
 - **401:** `NO_TOKEN`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `USER_NOT_FOUND` → the client logs out.
 - **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12 or an upgrade prompt); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33), `AI_TRIP_REQUIRED` (M67), `ALREADY_AI_TRIP` (M43; the UI hides it); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED`, `PARTNER_CANNOT_BUY_PLUS` (M43; the UI hides these actions).
-- **404:** `TRIP_NOT_FOUND` (M20 opening, M21 while editing); `CHECKOUT_SESSION_NOT_FOUND` (the success page goes to `/billing`, no message); `INVITEE_NOT_FOUND` (M13); `GEOCODE_NO_RESULTS` (M38).
-- **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `NO_BILLING_ACCOUNT` (M43; the UI hides the action); `ALREADY_VERIFIED`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`).
+- **404:** `TRIP_NOT_FOUND` (M20 opening, M21 while editing); `CHECKOUT_SESSION_NOT_FOUND` (the success page goes to `/billing`, no message); `INVITEE_NOT_FOUND` (M13); `GEOCODE_NO_RESULTS` (M38); `FOLDER_NOT_FOUND` (M75).
+- **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `NO_BILLING_ACCOUNT` (M43; the UI hides the action); `ALREADY_VERIFIED`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`); `FOLDER_NAME_TAKEN` (M73b).
 - **429:** `RATE_LIMITED` (M3 on search, generic elsewhere); `DAILY_SEARCH_LIMIT` (M1, + M2 for unverified); `AI_DAILY_LIMIT` (M32a/M32b); `AI_RATE_LIMITED` (M65, `ai` burst); `CHAT_RATE_LIMITED` (M62, `chatSend` burst, Socket.IO ack only).
 - **502/504:** `ATTRACTIONS_UPSTREAM`, `GEOCODE_UPSTREAM`, `UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE` → M35 on attractions, M37 on geocoding.
 - **503:** `AI_BUDGET_EXHAUSTED` (M34), `AI_UNAVAILABLE` (M34a), `OPENTRIPMAP_BUDGET_EXHAUSTED` (M35a), `GEOCODE_BUDGET_EXHAUSTED` (M37a), `EMAIL_BUDGET_EXHAUSTED` (M41), `EMAIL_UNAVAILABLE` (Brevo refused), `PAYMENTS_UNAVAILABLE` (M42).

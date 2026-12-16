@@ -1,7 +1,8 @@
 import { ApiError } from '../utils/ApiError.js';
 import { planKeyOf } from '../utils/plan.js';
+import { PLANS } from '../config/plans.js';
 
-// Both run after verifyJWT.
+// All run after verifyJWT.
 
 export const requireVerified = (req, res, next) => {
   if (planKeyOf(req.user) === 'unverified') {
@@ -18,6 +19,14 @@ export const requireAccountType = (type) => (req, res, next) => {
   if ((req.user.accountType ?? 'user') !== type) {
     const { code, message } = DENIED[type];
     return next(new ApiError(403, message, code));
+  }
+  next();
+};
+
+// Plus features not tied to a trip; trip actions go through can().
+export const requireFeature = (feature) => (req, res, next) => {
+  if (!PLANS[planKeyOf(req.user)][feature]) {
+    return next(new ApiError(403, 'Plus required', 'PLUS_REQUIRED'));
   }
   next();
 };

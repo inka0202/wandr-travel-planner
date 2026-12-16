@@ -97,3 +97,17 @@ describe('Rating model guard', () => {
     assert.deepEqual(offenders, []);
   });
 });
+
+describe('Folder model guard', () => {
+  it('only folderService imports or queries the Folder model', () => {
+    const offenders = sourceFiles(src)
+      .map((file) => path.relative(src, file).split(path.sep).join('/'))
+      .filter((rel) => !['services/folderService.js', 'models/Folder.js'].includes(rel))
+      .filter((rel) =>
+        /models\/Folder\.js|\bFolder\.(find|update|delete|count|aggregate|create|insert|exists|bulkWrite)/.test(
+          fs.readFileSync(path.join(src, rel), 'utf8'),
+        ),
+      );
+    assert.deepEqual(offenders, []);
+  });
+});

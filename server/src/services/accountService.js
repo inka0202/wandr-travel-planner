@@ -7,11 +7,12 @@ import { cancelAll } from './billingService.js';
 import { anonymize } from './chatService.js';
 import { anonymize as anonymizeAi } from './aiService.js';
 import { deleteForUser as deleteRatings } from './ratingService.js';
+import { deleteForUser as deleteFolders } from './folderService.js';
 import { disconnectUser, memberRemoved } from '../socket/realtime.js';
 
-// Architecture §9.5 for what exists today. Later features add their steps here (placements,
-// folders). Every step can be repeated without harm,
-// so scripts/finish-deletions.js can run the whole list again.
+// Architecture §9.5 for what exists today. Later features add their steps here (placements).
+// Every step can be repeated without harm, so scripts/finish-deletions.js can run the whole
+// list again.
 const STEPS = [
   // From here on authenticate() and login refuse the user. An earlier date is kept.
   [
@@ -48,6 +49,7 @@ const STEPS = [
   ['messages', (id) => anonymize(id)],
   ['aiMessages', (id) => anonymizeAi(id)],
   ['ratings', (id) => deleteRatings(id)],
+  ['folders', (id) => deleteFolders(id)],
   ['authTokens', (id) => revokeAllForUser(id)],
   ['user', (id) => User.deleteOne({ _id: id })],
 ];
