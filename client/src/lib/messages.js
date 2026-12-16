@@ -271,6 +271,31 @@ export const MESSAGES = Object.freeze({
     n === 1
       ? 'Its 1 trip will move to Unsorted. No trips are deleted.'
       : `Its ${n} trips will move to Unsorted. No trips are deleted.`,
+  NEW_FOLDER: 'New folder',
+  NEW_FOLDER_IN_LIST: 'New folder…',
+  PLUS_LABEL: 'Plus',
+  MOVE_TO_FOLDER: 'Move to folder',
+  RENAME: 'Rename',
+  DELETE_FOLDER: 'Delete folder',
+  DELETE_FOLDER_TITLE: 'Delete this folder?',
+  UNSORTED: 'Unsorted',
+  TRIP_COUNT: (n) => (n === 1 ? '1 trip' : `${n} trips`),
+  FOLDER_EMPTY: 'No trips in this folder yet.',
+  FOLDER_NAME_LABEL: 'Name',
+  FOLDER_NAME_PLACEHOLDER: 'e.g. Summer 2027',
+  RENAME_FOLDER_TITLE: 'Rename folder',
+  CREATE: 'Create',
+  CREATING: 'Creating…',
+  SAVE: 'Save',
+  SAVING: 'Saving…',
+  MOVE: 'Move',
+  MOVING: 'Moving…',
+  FOLDER_CREATED: 'Folder created',
+  FOLDER_RENAMED: 'Folder renamed',
+  FOLDER_DELETED: 'Folder deleted',
+  TRIP_MOVED: 'Trip moved',
+  TRIP_ACTIONS: 'Trip actions',
+  FOLDER_ACTIONS: 'Folder actions',
 
   // Unavailable services and budgets
   M35: 'Attractions are unavailable right now',
@@ -454,7 +479,7 @@ const RATE_LIMITED_BY_PLACE = {
 };
 const UPSTREAM_BY_PLACE = { search: M.M37, attractions: M.M35 };
 // A dead public link looks the same whatever the reason.
-const NOT_FOUND_BY_PLACE = { editTrip: M.M21, sharedTrip: M.M60 };
+const NOT_FOUND_BY_PLACE = { editTrip: M.M21, sharedTrip: M.M60, folders: M.M21 };
 const NOT_VERIFIED_BY_PLACE = {
   rating: M.M10,
   buyPlus: M.M11_PLUS,
@@ -485,6 +510,11 @@ const BY_CODE = {
   RATING_STARS_INVALID: () => M.M68,
   REVIEW_TOO_LONG: (_, { reviewMaxChars }) => M.M68a(reviewMaxChars),
   PARTNER_NO_RATINGS: () => M.M43,
+  FOLDER_NAME_EMPTY: () => M.M73,
+  FOLDER_NAME_TOO_LONG: (_, { folderNameMaxChars }) => M.M73a(folderNameMaxChars),
+  FOLDER_NAME_TAKEN: () => M.M73b,
+  FOLDER_NAME_RESERVED: () => M.M73c,
+  FOLDER_NOT_FOUND: () => M.M75,
   ALREADY_AI_TRIP: () => M.M43,
   TRIP_NOT_FOUND: (_, { on }) => NOT_FOUND_BY_PLACE[on] ?? M.M20,
   INVITEE_NOT_FOUND: () => M.M13,
@@ -532,10 +562,11 @@ const BY_CODE = {
  * @param {object} [context]
  * @param {string} [context.on]  where it happened: 'search', 'attractions', 'login', 'register',
  *   'editTrip', 'rating', 'buyPlus', 'buyPlacement', 'resendVerification', 'authToken',
- *   'forgotPassword', 'resetPassword', 'changePassword', 'deleteAccount', 'sharedTrip'
+ *   'forgotPassword', 'resetPassword', 'changePassword', 'deleteAccount', 'sharedTrip', 'folders'
  * @param {string} [context.destination]  what the user searched for (M38)
  * @param {boolean} [context.loggedIn]  TOKEN_INVALID: logged-out visitors are told to log in
  * @param {number} [context.reviewMaxChars]  REVIEW_TOO_LONG: the limit from `/me`
+ * @param {number} [context.folderNameMaxChars]  FOLDER_NAME_TOO_LONG: the limit from `/me`
  * @returns {string}
  */
 // For a code that arrives outside an error, e.g. `access.editDeniedCode`.

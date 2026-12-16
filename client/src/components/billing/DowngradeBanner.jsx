@@ -9,7 +9,7 @@ import { MESSAGES } from '@/lib/messages';
 const DISMISSED_KEY = 'wandr.downgradeDismissed';
 
 export function DowngradeBanner({ className }) {
-  const { plan, billing } = useAuth();
+  const { plan, billing, trips } = useAuth();
   const key = downgradeKey(plan?.key, billing);
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISSED_KEY));
 
@@ -29,6 +29,7 @@ export function DowngradeBanner({ className }) {
     >
       <div className="flex-1 text-sm text-navy-900">
         <p>{MESSAGES.M27a}</p>
+        {trips?.hasFolders && <p className="mt-2">{MESSAGES.M30}</p>}
         <UpgradeButton size="sm" className="mt-3" />
       </div>
       <button

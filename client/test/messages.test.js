@@ -94,6 +94,7 @@ describe('messages match the architecture doc word for word', () => {
       RATE_TITLE: M.RATE_TITLE('[attraction name]'),
       STARS: M.STARS('[n]'),
       REVIEW_COUNTER: M.REVIEW_COUNTER('[n]', 500),
+      TRIP_COUNT: M.TRIP_COUNT('[n]'),
     };
     for (const [key, value] of named) {
       const text = samples[key] ?? value;
@@ -179,6 +180,10 @@ describe('errorMessage', () => {
       ['ACCOUNT_DELETION_INCOMPLETE', M.ACCOUNT_DELETION_INCOMPLETE],
       ['RATING_STARS_INVALID', M.M68],
       ['PARTNER_NO_RATINGS', M.M43],
+      ['FOLDER_NAME_EMPTY', M.M73],
+      ['FOLDER_NAME_TAKEN', M.M73b],
+      ['FOLDER_NAME_RESERVED', M.M73c],
+      ['FOLDER_NOT_FOUND', M.M75],
     ];
     for (const [code, text] of expected) assert.equal(errorMessage(failed(code)), text, code);
   });
@@ -189,6 +194,14 @@ describe('errorMessage', () => {
       'Reviews can be up to 500 characters',
     );
     assert.equal(errorMessage(failed('EMAIL_NOT_VERIFIED'), { on: 'rating' }), M.M10);
+  });
+
+  it('folders: M73a with the limit from /me, M21 for a trip that is gone', () => {
+    assert.equal(
+      errorMessage(failed('FOLDER_NAME_TOO_LONG'), { on: 'folders', folderNameMaxChars: 60 }),
+      'Folder names can be up to 60 characters',
+    );
+    assert.equal(errorMessage(failed('TRIP_NOT_FOUND'), { on: 'folders' }), M.M21);
   });
 
   it('picks the text by where it happened', () => {

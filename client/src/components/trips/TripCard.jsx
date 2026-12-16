@@ -1,23 +1,30 @@
 import { Link } from 'react-router-dom';
-import { MapPin, Calendar, Trash2 } from 'lucide-react';
+import { MapPin, Calendar } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import DeleteTripDialog from '@/components/trips/DeleteTripDialog';
+import { Menu } from '@/components/ui/Menu';
 import { fmtRange } from '@/lib/dates';
 import { MESSAGES } from '@/lib/messages';
 import { roleLabel } from '@/lib/sharing';
 import { unreadLabel } from '@/lib/chat';
 import { useAuth } from '@/contexts/AuthContext';
 
-export default function TripCard({ trip, onDeleted }) {
+// onMove only when the page offers folders.
+export default function TripCard({ trip, onDeleted, onMove, offline }) {
   const [confirming, setConfirming] = useState(false);
   const { plan } = useAuth();
   const maxUnread = plan?.fixed.chatUnreadMax;
   const handleDeleted = useCallback(() => onDeleted?.(trip._id), [onDeleted, trip._id]);
+  const isOwner = trip.role === 'owner';
+  const menuItems = [
+    onMove && { label: MESSAGES.MOVE_TO_FOLDER, onSelect: () => onMove(trip), disabled: offline },
+    isOwner && { label: MESSAGES.DELETE_TRIP, onSelect: () => setConfirming(true), danger: true },
+  ].filter(Boolean);
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-2xl bg-white shadow-card">
+    <article className="flex flex-col rounded-2xl bg-white shadow-card">
       {/* Visual band — gradient placeholder */}
-      <div className="relative h-32 bg-gradient-to-br from-navy-700 to-navy-900">
+      <div className="relative h-32 overflow-hidden rounded-t-2xl bg-gradient-to-br from-navy-700 to-navy-900">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_30%,_rgba(230,126,34,0.4),_transparent_60%)]" />
         <div className="relative flex h-full items-end p-4">
           <h3 className="font-serif text-2xl leading-tight text-cream">{trip.destination.name}</h3>
@@ -63,19 +70,12 @@ export default function TripCard({ trip, onDeleted }) {
           >
             View trip →
           </Link>
-          {trip.role === 'owner' && (
-            <button
-              type="button"
-              onClick={() => setConfirming(true)}
-              aria-label={MESSAGES.DELETE_TRIP}
-              className="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-full text-navy-400 hover:bg-red-50 hover:text-red-700"
-            >
-              <Trash2 size={18} />
-            </button>
+          {menuItems.length > 0 && (
+            <Menu label={MESSAGES.TRIP_ACTIONS} items={menuItems} className="-mr-2" />
           )}
         </div>
       </div>
-      {trip.role === 'owner' && (
+      {isOwner && (
         <DeleteTripDialog
           trip={trip}
           open={confirming}
