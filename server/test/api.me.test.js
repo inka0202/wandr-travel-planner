@@ -79,6 +79,7 @@ describe('GET /api/auth/me', () => {
     assert.equal(body.plan.fixed.aiMessageMaxChars, 2000);
     assert.equal(body.plan.fixed.chatCounterFromChars, 900);
     assert.equal(body.plan.fixed.aiCounterFromChars, 1800);
+    assert.equal(body.plan.fixed.reviewCounterFromChars, 450);
     assert.equal(body.plan.fixed.aiClientWaitMs, 75_000);
     assert.deepEqual(body.plan.fixed.aiTripPrompt, { perSearch: 1, notNowPerSession: 2 });
     assert.equal(body.plan.fixed.tripTitleMaxChars, 100);

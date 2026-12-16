@@ -83,3 +83,17 @@ describe('Gemini guard', () => {
     assert.deepEqual(offenders, []);
   });
 });
+
+describe('Rating model guard', () => {
+  it('only ratingService imports or queries the Rating model', () => {
+    const offenders = sourceFiles(src)
+      .map((file) => path.relative(src, file).split(path.sep).join('/'))
+      .filter((rel) => !['services/ratingService.js', 'models/Rating.js'].includes(rel))
+      .filter((rel) =>
+        /models\/Rating\.js|\bRating\.(find|update|delete|count|aggregate|create|insert|exists|bulkWrite)/.test(
+          fs.readFileSync(path.join(src, rel), 'utf8'),
+        ),
+      );
+    assert.deepEqual(offenders, []);
+  });
+});

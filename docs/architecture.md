@@ -82,7 +82,7 @@ This table is for a trip whose owner has Plus. §2.2 shows what changes when the
 
 | Action                                         | Owner                   | Editor                         | Viewer                   | Link visitor                                            |
 | ---------------------------------------------- | ----------------------- | ------------------------------ | ------------------------ | ------------------------------------------------------- |
-| View the trip                                  | ✓ everything            | ✓ everything                   | ✓ everything             | ✓ title, dates, attractions and forecast only (C16)    |
+| View the trip                                  | ✓ everything            | ✓ everything                   | ✓ everything             | ✓ title, dates, attractions, forecast and rating averages only (C16) |
 | Edit title, dates, notes, attractions, order   | ✓                       | ✓                              | — (M23)                  | —                                                       |
 | Search to add attractions                      | ✓ own search limit      | ✓ own search limit             | —                        | —                                                       |
 | Delete the trip                                | ✓                       | —                              | —                        | —                                                       |
@@ -98,7 +98,7 @@ This table is for a trip whose owner has Plus. §2.2 shows what changes when the
 | Save a copy                                    | —                       | — (C17)                        | — (C17)                  | ✓ after login, verified, within own limit               |
 | "New" badge in My Trips until first opened     | —                       | ✓                              | ✓                        | —                                                       |
 
-**The public link page** shows the trip as if it were a Free trip created by hand: title, dates, the ordered attractions and the forecast. No notes, no members, no chat, no AI conversation, no sharing controls. "Save a copy" copies exactly what the page shows (C16).
+**The public link page** shows the trip as if it were a Free trip created by hand: title, dates, the ordered attractions and the forecast, plus each attraction's rating average and count (public data, not part of the trip). No reviews, no rating, no notes, no members, no chat, no AI conversation, no sharing controls. "Save a copy" copies exactly what the page shows (C16).
 
 **Actions `can()` decides** (the list specs and tests refer to): `view`, `edit`, `delete`, `share` (invite, change role, create link), `removeMember`, `revokeLink`, `leave`, `readChat`, `sendChat`, `readAI`, `sendAI`, `makeAi`, `copy`, `toggleAlerts`, `fileInFolder`, `compare`. Ratings, placements, reports and the admin panel are checked by account type (§1.2), not by trip.
 
@@ -607,7 +607,7 @@ Agreed 2026-12-16 (AI assistant spec §5). [destination] and [n] come from the t
 | C13 | A placement not reviewed within 7 days of payment is refunded automatically, and its place frees up.                                                                 |
 | C14 | A rejected placement is refunded.                                                                                                                |
 | C15 | An admin can end a live placement early. It is not refunded.                                                                                                     |
-| C16 | The public link shows only title, dates, attractions and forecast, as if the trip were a Free trip created by hand. "Save a copy" copies exactly that.          |
+| C16 | The public link shows only title, dates, attractions and forecast, as if the trip were a Free trip created by hand. "Save a copy" copies exactly that. Rating averages of the attractions are shown too (widened 2026-12-16, ratings spec); they are not trip data and are not copied. |
 | C17 | Only link visitors can save a copy. Editors and viewers can't.                                                                                                   |
 | C18 | When a budget is used up, the message says when the service is back (midnight Warsaw time; for Gemini, the time Google's day starts); when the provider is down, it doesn't. |
 | C19 | When a Partner deletes their account, all their placements end at once with no refund, including those waiting for approval.                                    |
@@ -677,7 +677,7 @@ Prerequisites (built before everything else):
 - **Search:** `GET /geocode?q` (quotaService, returns `placeId`), `GET /attractions?lat&lng&start&end&place&radius` (optionalAuth, counting, ratings, placements; dates follow the trip rules with a past start allowed; a logged-in user's response adds `usage: { searchesToday }`).
 - **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`, `isNew`, `memberCount` and, when shared with them, `ownerName`; no member list or link), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete, canShare, shareDeniedCode, canLeave }` from `can()`, `ai: { canSend, deniedCode, hasConversation, canTurnOn }` and clears the caller's `seenAt`; the trip carries `members: [{ userId, name, role, addedAt, email? }]` and `ownerName`, with emails and `link` only for the owner, never the raw `members`, `formerMembers` or `shareLink`); members: `POST /trips/:id/members { email, role }` (→ `{ member, emailSent }`), `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link` (POST returns the existing link if there is one); `GET /trips/:id/messages`, `POST /trips/:id/ai` (turn into an AI trip), `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
 - **Public:** `GET /public/trips/:token`, `POST /public/trips/:token/copy` (login required).
-- **Folders:** `GET/POST /folders`, `PATCH/DELETE /folders/:id`. **Ratings:** `GET /ratings?xid`, `POST /ratings` (create or update own), `DELETE /ratings/:xid`.
+- **Folders:** `GET/POST /folders`, `PATCH/DELETE /folders/:id`. **Ratings:** `GET /ratings?xid&before` (reviews panel: own rating, others' reviews 20 a page), `GET /ratings/summary?xids` (averages for up to 50 xids: trip page, public link page, AI cards), `POST /ratings` (create or update own), `DELETE /ratings/:xid`. Reads are public (`optionalAuth`); writes need a verified account of type `user` (`EMAIL_NOT_VERIFIED`, `PARTNER_NO_RATINGS`).
 - **Billing:** `POST /billing/checkout`, `/sync`, `/portal` (`trips` limiter → `verifyJWT` → `billing` limiter per user), `/webhook` (in `app.js`). `GET /plans` (public, `public` limiter): `{ free, plus, prices: { month, year } | null, testMode }` from PLANS and the cached Stripe prices, for `/plus` and the plan picker.
 - **Partner:** `GET /placements/availability?place`, `POST /placements/checkout`, `GET /placements`, `POST /placements/:id/click`, `GET /reports?place&name&from&to&format`.
 - **Admin:** `GET /admin/usage`, `GET /admin/placements?status`, `POST /admin/placements/:id/approve|reject|end`.
@@ -776,7 +776,7 @@ The owner is also a member, so "trips I can see" is one query on `members.user`.
 
 **AiMessage:** `trip, author (User | null), role 'user'|'assistant', text (user ≤ 2,000), suggestions [{ xid, name, latitude, longitude, kind }] ≤ 10, clientId (≤ 64, user messages only, makes a retry idempotent), createdAt`. Indexes `{ trip: 1, _id: 1 }`, `{ trip: 1, author: 1, clientId: 1 }` unique, and `{ author: 1 }` (account deletion), both partial on `author` being an ObjectId. An assistant message has `author: null`; a user message with `author: null` shows "Deleted user". Other names are resolved on read as for **Message**.
 
-**Rating:** `user, xid (≤ 64), rating (1–5), review (≤ 500)`. Indexes `{ xid: 1, user: 1 }` unique (brief 3.5), `{ user: 1 }`. Averages: one aggregation over the ≤ 30 xids of a response, not cached, so a new rating shows at once.
+**Rating:** `user, xid (≤ 64), rating (1–5), review (≤ 500, trimmed, absent when empty), editedAt (set only when stars or text change), createdAt, updatedAt`. Indexes `{ xid: 1, user: 1 }` unique (brief 3.5), `{ user: 1 }`, `{ xid: 1, _id: -1 }` partial on reviews with text (panel paging). Saved by one upsert. Averages: one aggregation over the xids of a response (≤ 30 from `/attractions`, ≤ 50 from `/ratings/summary`), rounded to one decimal, not cached, so a new rating shows at once.
 
 **Folder:** `user, name (≤ 60)`. Index `{ user: 1, name: 1 }` unique.
 
@@ -1018,6 +1018,7 @@ Today's `MemoryStore` resets on every Render restart (audit §5). `middleware/ra
 | `geocode`            | IP        | 30 / 15 min                            | `/geocode`                                |
 | `search`             | IP        | 30 / 15 min (M3)                       | `/attractions`                            |
 | `trips`              | IP        | 200 / 15 min (today 100)               | `/trips`, `/folders`, `/ratings` writes, `/account` |
+| `ratings`            | IP        | 120 / 15 min                           | `/ratings` reads (reviews, summary)       |
 | `public`             | IP        | 60 / 15 min                            | `/public/*`, placement clicks             |
 | `invites`            | user      | 20 / 15 min                            | `POST /trips/:id/members`                 |
 | `ai`                 | user      | 10 / 5 min                             | `POST /trips/:id/ai/messages`             |
@@ -1060,7 +1061,7 @@ Tests keep a fresh IP per test and the real limits; `trips` and `register` get t
 | `toggleAlerts`                | owner, owner on Plus                                                                   | 403 `PLUS_REQUIRED`                                                                                      |
 | `fileInFolder`, `compare`     | any member, actor on Plus                                                        | 403 `PLUS_REQUIRED`                                                                                      |
 
-Ratings, placements, reports and admin are checked by account type in small guards (`requireVerified`, `requireAccountType('partner')`, `requireAdmin`), not by `can()`.
+Ratings, placements, reports and admin are checked by account type in small guards (`middleware/requireAccount.js`: `requireVerified`, `requireAccountType(type)`; later `requireAdmin`), not by `can()`. Ratings use `requireVerified` + `requireAccountType('user')`.
 
 ### 13.3 Rules
 
@@ -1077,7 +1078,7 @@ Ratings, placements, reports and admin are checked by account type in small guar
 
 `routes/public.routes.js` uses `optionalAuth` and the `public` limiter.
 
-- `GET /public/trips/:token` returns only what C16 allows: `title`, dates, `destination`, `savedAttractions`. The page sets `referrerPolicy: no-referrer`.
+- `GET /public/trips/:token` returns only what C16 allows: `title`, dates, `destination`, `savedAttractions`; the page reads rating averages from `GET /ratings/summary`. The page sets `referrerPolicy: no-referrer`.
 - `POST /public/trips/:token/copy` needs a login and `can(copy)`, and saves through `tripService.create({ origin: 'copy' })` (§15), copying exactly what the page shows.
 - Tokens: 32 random bytes, base64url. A link created after revoking has a new token (C5); revoking sets `shareLink: null`.
 

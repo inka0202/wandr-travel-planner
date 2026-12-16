@@ -88,6 +88,8 @@ export const LIMITS = deepFreeze({
   chatClientIdMaxChars: 64,
   aiMessageMaxChars: 2000,
   reviewMaxChars: 500,
+  reviewCounterFromChars: 450,
+  reviewsPageSize: 20,
   ratingMin: 1,
   ratingMax: 5,
   tripTitleMaxChars: 100,
@@ -157,6 +159,8 @@ export const BURST = deepFreeze({
   invites: { limit: 20, windowMs: 15 * MINUTE },
   public: { limit: 60, windowMs: 15 * MINUTE },
   ai: { limit: 10, windowMs: 5 * MINUTE },
+  // Reads only; rating writes use `trips`.
+  ratings: { limit: 120, windowMs: 15 * MINUTE },
   billing: { limit: 10, windowMs: 15 * MINUTE },
   socketConnect: { limit: 20, windowMs: MINUTE },
   jobs: { limit: 30, windowMs: 60 * MINUTE },

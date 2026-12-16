@@ -3,6 +3,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { parseCoord } from '../utils/parseCoord.js';
 import { countSearch, searchesToday } from '../services/searchCounter.js';
 import { nearby } from '../services/attractionsLookup.js';
+import { summaries } from '../services/ratingService.js';
 import { LIMITS } from '../config/plans.js';
 
 export const attractions = asyncHandler(async (req, res) => {
@@ -24,6 +25,13 @@ export const attractions = asyncHandler(async (req, res) => {
     throw err;
   }
 
-  if (!req.user) return res.json({ attractions: results });
-  res.json({ attractions: results, usage: { searchesToday: await searchesToday(req.user) } });
+  // After the cache, so cached lists never hold ratings.
+  const ratings = await summaries(
+    results.map((a) => a.xid),
+    req.user,
+  );
+  const withRatings = results.map((a) => ({ ...a, rating: ratings.get(a.xid) ?? null }));
+
+  if (!req.user) return res.json({ attractions: withRatings });
+  res.json({ attractions: withRatings, usage: { searchesToday: await searchesToday(req.user) } });
 });

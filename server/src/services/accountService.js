@@ -6,10 +6,11 @@ import { removeAllOwned } from './tripService.js';
 import { cancelAll } from './billingService.js';
 import { anonymize } from './chatService.js';
 import { anonymize as anonymizeAi } from './aiService.js';
+import { deleteForUser as deleteRatings } from './ratingService.js';
 import { disconnectUser, memberRemoved } from '../socket/realtime.js';
 
 // Architecture §9.5 for what exists today. Later features add their steps here (placements,
-// ratings, folders). Every step can be repeated without harm,
+// folders). Every step can be repeated without harm,
 // so scripts/finish-deletions.js can run the whole list again.
 const STEPS = [
   // From here on authenticate() and login refuse the user. An earlier date is kept.
@@ -46,6 +47,7 @@ const STEPS = [
   // Their messages in other people's trips stay and show "Deleted user".
   ['messages', (id) => anonymize(id)],
   ['aiMessages', (id) => anonymizeAi(id)],
+  ['ratings', (id) => deleteRatings(id)],
   ['authTokens', (id) => revokeAllForUser(id)],
   ['user', (id) => User.deleteOne({ _id: id })],
 ];

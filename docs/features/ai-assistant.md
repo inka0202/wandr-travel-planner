@@ -1,6 +1,6 @@
 # AI assistant
 
-**Status:** draft.
+**Status:** done.
 **Priority:** Next (Plan Stage 2 cut list: after UC-1–UC-4, Stripe and Wandr Plus)
 **Risk level:** full
 **Uses shared modules:** PLANS (`aiMessagesPerDay`, `aiScope`, `aiTripPrompt`, `LIMITS.aiMessageMaxChars`, `aiToolRoundsMax`, `aiHistoryMessages`) / quotaService (`aiMessage` per Gemini request, `aiLookup` on the OpenTripMap budget) / can() (`readAI`, `sendAI`, `edit` for adding suggestions).

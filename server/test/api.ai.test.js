@@ -1,7 +1,9 @@
 import { describe, it, after, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import Trip from '../src/models/Trip.js';
+import Rating from '../src/models/Rating.js';
 import User from '../src/models/User.js';
 import Usage from '../src/models/Usage.js';
 import AiMessage from '../src/models/AiMessage.js';
@@ -132,7 +134,7 @@ describe('POST /trips/:id/ai/messages: a conversation', () => {
     assert.equal(first.headers['x-goog-api-key'], TEST_GEMINI.key);
     assert.deepEqual(
       first.body.tools[0].functionDeclarations.map((t) => t.name),
-      ['searchAttractions', 'proposeAttractions'],
+      ['searchAttractions', 'getRatings', 'proposeAttractions'],
     );
     assert.equal(first.body.toolConfig.functionCallingConfig.mode, 'AUTO');
     const echoed = second.body.contents.at(-2);
@@ -146,6 +148,48 @@ describe('POST /trips/:id/ai/messages: a conversation', () => {
     );
     assert.match(first.body.systemInstruction.parts[0].text, /Destination: Gdansk, Poland/);
     assert.match(first.body.systemInstruction.parts[0].text, /Nothing is in the trip yet\./);
+  });
+
+  it('getRatings answers Wandr averages for looked-up and saved places only', async () => {
+    const { owner, tripId } = await freeAiTrip();
+    await Trip.updateOne(
+      { _id: tripId },
+      {
+        $set: {
+          savedAttractions: [
+            { xid: 'SAVED1', name: 'Saved place', latitude: 54.3, longitude: 18.6 },
+          ],
+        },
+      },
+    );
+    const raters = [new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId()];
+    await Rating.create([
+      { user: raters[0], xid: 'N1', rating: 5 },
+      { user: raters[1], xid: 'N1', rating: 4 },
+      { user: raters[0], xid: 'SAVED1', rating: 3 },
+      { user: raters[0], xid: 'ELSEWHERE', rating: 5 },
+    ]);
+    const sent = stubAi({
+      replies: [
+        reply.call('searchAttractions'),
+        reply.call('getRatings', { xids: ['N1', 'N2', 'SAVED1', 'ELSEWHERE'] }),
+        reply.text('**Old Town** is the best rated.'),
+      ],
+    });
+
+    const res = await send(owner, tripId, { text: 'Show the best-rated places' });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const toolTurn = sent.gemini[2].body.contents.at(-1);
+    assert.equal(toolTurn.parts[0].functionResponse.name, 'getRatings');
+    const { ratings } = toolTurn.parts[0].functionResponse.response;
+    assert.deepEqual(
+      [...ratings].sort((a, b) => a.xid.localeCompare(b.xid)),
+      [
+        { xid: 'N1', average: 4.5, count: 2 },
+        { xid: 'SAVED1', average: 3, count: 1 },
+      ],
+    );
+    assert.match(sent.gemini[0].body.systemInstruction.parts[0].text, /never invent a rating/);
   });
 
   it('text together with a proposal ends the message without another request', async () => {
