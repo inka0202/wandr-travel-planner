@@ -24,6 +24,7 @@ const filled = {
   M45a: M.M45a('[n]'),
   M45c: M.M45c('[years]'),
   M46: M.M46('[n]'),
+  M68a: M.M68a('[n]'),
 };
 
 describe('messages match the architecture doc word for word', () => {
@@ -81,6 +82,16 @@ describe('messages match the architecture doc word for word', () => {
       AI_ASKED: M.AI_ASKED('[Name]'),
       AI_ADD_ALL: M.AI_ADD_ALL('[n]'),
       AI_ADDED_MANY_TOAST: M.AI_ADDED_MANY_TOAST('[n]'),
+      RATING_LINE: M.RATING_LINE('[avg]', '[n]'),
+      RATING_LINE_ONE: M.RATING_LINE_ONE('[avg]'),
+      RATING_LABEL: M.RATING_LABEL('[avg]', '[n]'),
+      RATING_LABEL_ONE: M.RATING_LABEL_ONE('[avg]'),
+      RATING_ALT: M.RATING_ALT('[avg]', '[n]'),
+      RATING_ALT_ONE: M.RATING_ALT_ONE('[avg]'),
+      YOUR_RATING_BUTTON: M.YOUR_RATING_BUTTON('[n]'),
+      RATE_TITLE: M.RATE_TITLE('[attraction name]'),
+      STARS: M.STARS('[n]'),
+      REVIEW_COUNTER: M.REVIEW_COUNTER('[n]', 500),
     };
     for (const [key, value] of named) {
       const text = samples[key] ?? value;
@@ -164,8 +175,18 @@ describe('errorMessage', () => {
       ['EMAIL_UNAVAILABLE', M.EMAIL_UNAVAILABLE],
       ['WRONG_PASSWORD', M.WRONG_PASSWORD],
       ['ACCOUNT_DELETION_INCOMPLETE', M.ACCOUNT_DELETION_INCOMPLETE],
+      ['RATING_STARS_INVALID', M.M68],
+      ['PARTNER_NO_RATINGS', M.M43],
     ];
     for (const [code, text] of expected) assert.equal(errorMessage(failed(code)), text, code);
+  });
+
+  it('rating: M68a with the limit from /me, M10 for an unverified user', () => {
+    assert.equal(
+      errorMessage(failed('REVIEW_TOO_LONG'), { on: 'rating', reviewMaxChars: 500 }),
+      'Reviews can be up to 500 characters',
+    );
+    assert.equal(errorMessage(failed('EMAIL_NOT_VERIFIED'), { on: 'rating' }), M.M10);
   });
 
   it('picks the text by where it happened', () => {

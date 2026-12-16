@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { Check, MapPin, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { useRatingSummaries } from '@/hooks/useRatingSummaries';
 import { notAdded } from '@/lib/assistant';
+import { cardRating } from '@/lib/ratings';
 import { MESSAGES } from '@/lib/messages';
 
 export function SuggestionCards({ suggestions, addedXids, canAdd, onAdd }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const remaining = notAdded(suggestions, addedXids);
+  // Current averages, not stored with the answer; nothing shown if they can't load.
+  const ratings = useRatingSummaries(suggestions.map((s) => s.xid));
 
   const add = async (places) => {
     if (busy) return;
@@ -34,6 +38,7 @@ export function SuggestionCards({ suggestions, addedXids, canAdd, onAdd }) {
       <ul className="space-y-2">
         {suggestions.map((place) => {
           const added = addedXids.has(place.xid);
+          const rating = cardRating(ratings?.get(place.xid));
           return (
             <li
               key={place.xid}
@@ -43,6 +48,7 @@ export function SuggestionCards({ suggestions, addedXids, canAdd, onAdd }) {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-navy-900">{place.name}</p>
                 {place.kind && <p className="truncate text-xs text-navy-500">{place.kind}</p>}
+                {rating && <p className="text-xs text-navy-700">{rating}</p>}
               </div>
               {canAdd &&
                 (added ? (

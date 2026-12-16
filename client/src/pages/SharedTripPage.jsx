@@ -8,6 +8,9 @@ import { useOnline } from '@/hooks/useOnline';
 import { useTripForecast } from '@/hooks/useTripForecast';
 import { copySharedTrip, getSharedTrip } from '@/api/sharing';
 import TripMap from '@/components/map/TripMap';
+import { RatingsProvider } from '@/components/ratings/RatingsProvider';
+import { RatingControls } from '@/components/ratings/RatingControls';
+import { useRatingSummaries } from '@/hooks/useRatingSummaries';
 import { ForecastArea } from '@/components/trips/ForecastArea';
 import { AttractionList } from '@/components/trips/AttractionList';
 import { ResendVerification } from '@/components/auth/ResendVerification';
@@ -27,6 +30,7 @@ export default function SharedTripPage() {
   const online = useOnline();
   const { data: trip, isLoading, error } = useFetch(() => getSharedTrip(token), [token]);
   const forecast = useTripForecast(trip);
+  const ratingSummaries = useRatingSummaries((trip?.savedAttractions ?? []).map((a) => a.xid));
 
   const [toast, setToast] = useState(null);
   const hideToast = useCallback(() => setToast(null), []);
@@ -130,27 +134,30 @@ export default function SharedTripPage() {
         )}
       </header>
 
-      <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
-        <div className="order-2 space-y-6 lg:order-1">
-          <ForecastArea state={forecast.state} weather={forecast.weather} />
-          <AttractionList attractions={trip.savedAttractions} />
-        </div>
-        <div className="order-1 lg:order-2">
-          <div className="h-[40vh] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]">
-            {online ? (
-              <TripMap
-                center={[trip.destination.latitude, trip.destination.longitude]}
-                attractions={trip.savedAttractions}
-                numbered
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center rounded-2xl bg-white shadow-card">
-                <p className="text-navy-500">{MESSAGES.M39}</p>
-              </div>
-            )}
+      <RatingsProvider summaries={ratingSummaries} readOnly>
+        <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
+          <div className="order-2 space-y-6 lg:order-1">
+            <ForecastArea state={forecast.state} weather={forecast.weather} />
+            <AttractionList attractions={trip.savedAttractions} />
+          </div>
+          <div className="order-1 lg:order-2">
+            <div className="h-[40vh] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]">
+              {online ? (
+                <TripMap
+                  center={[trip.destination.latitude, trip.destination.longitude]}
+                  attractions={trip.savedAttractions}
+                  numbered
+                  renderPopupExtra={(a) => <RatingControls attraction={a} />}
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center rounded-2xl bg-white shadow-card">
+                  <p className="text-navy-500">{MESSAGES.M39}</p>
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </RatingsProvider>
 
       {guest && (
         <footer className="container flex flex-wrap items-center gap-3 pb-10">

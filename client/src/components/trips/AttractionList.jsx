@@ -1,3 +1,4 @@
+import { RatingControls } from '@/components/ratings/RatingControls';
 import { MESSAGES } from '@/lib/messages';
 
 export function AttractionList({ attractions }) {
@@ -19,6 +20,7 @@ export function AttractionList({ attractions }) {
               <div className="min-w-0">
                 <h3 className="font-serif text-lg text-navy-900">{a.name}</h3>
                 {a.kind && <p className="text-sm capitalize text-navy-500">{a.kind}</p>}
+                <RatingControls attraction={a} />
               </div>
             </li>
           ))}

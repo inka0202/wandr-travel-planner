@@ -1,5 +1,6 @@
 import { MapPin, Heart } from 'lucide-react';
 import clsx from 'clsx';
+import { RatingControls } from '@/components/ratings/RatingControls';
 
 export default function AttractionCard({ attraction, isFavorited, onToggleFavorite }) {
   const km = (attraction.distance / 1000).toFixed(1);
@@ -33,6 +34,7 @@ export default function AttractionCard({ attraction, isFavorited, onToggleFavori
       <p className="flex items-center gap-1 text-xs text-navy-500">
         <MapPin size={12} /> {km} km away
       </p>
+      <RatingControls attraction={attraction} className="mt-1" />
     </article>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { Heart, ArrowLeft } from 'lucide-react';
 import clsx from 'clsx';
@@ -13,6 +13,10 @@ import WeatherAttribution from '@/components/weather/WeatherAttribution';
 import AttractionList from '@/components/attractions/AttractionList';
 import TripMap from '@/components/map/TripMap';
 import { Button } from '@/components/ui/Button';
+import { Toast } from '@/components/ui/Toast';
+import { RatingsProvider } from '@/components/ratings/RatingsProvider';
+import { RatingControls } from '@/components/ratings/RatingControls';
+import { NO_SUMMARY } from '@/lib/ratings';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { ResendVerification } from '@/components/auth/ResendVerification';
 import { UpgradeButton } from '@/components/billing/UpgradeButton';
@@ -77,6 +81,12 @@ function SearchResults() {
     { skip: !hasValidParams || phase !== 'ready' },
   );
   const attractions = attractionsState.data?.attractions;
+  const ratingSummaries = useMemo(
+    () => attractions && new Map(attractions.map((a) => [a.xid, a.rating ?? NO_SUMMARY])),
+    [attractions],
+  );
+  const [toast, setToast] = useState(null);
+  const hideToast = useCallback(() => setToast(null), []);
   const searchLimit = LIMIT_CODES.has(codeOf(attractionsState.error));
   // Weather and map wait for the attractions, so a search over the limit never flashes.
   const waiting = phase !== 'ready' || attractionsState.isLoading;
@@ -317,50 +327,57 @@ function SearchResults() {
       ) : searchLimit ? (
         <SearchLimitNotice error={attractionsState.error} next={next} />
       ) : (
-        <div
-          className={clsx(
-            'container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]',
-            askingAi &&
-              'rounded-2xl shadow-[0_0_0_4px_rgba(251,146,60,0.6),0_0_40px_rgba(234,88,12,0.45)]',
-          )}
-        >
-          {/* LEFT column — weather + attractions */}
-          <div className="order-2 space-y-6 lg:order-1">
-            {!waiting && weatherState.error && <p className="text-red-700">{MESSAGES.M36}</p>}
-            {(waiting || weatherState.isLoading) && (
-              <div className="h-40 animate-pulse rounded-2xl bg-white p-6 shadow-card" />
+        <RatingsProvider summaries={ratingSummaries} onToast={setToast}>
+          <div
+            className={clsx(
+              'container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]',
+              askingAi &&
+                'rounded-2xl shadow-[0_0_0_4px_rgba(251,146,60,0.6),0_0_40px_rgba(234,88,12,0.45)]',
             )}
-            {!waiting && weatherState.data && (
-              <>
-                <WeatherCard data={weatherState.data} />
-                <ForecastStrip daily={weatherState.data.daily} />
-                <WeatherAttribution />
-              </>
-            )}
-
-            <div>
-              <h2 className="mb-3 font-serif text-2xl text-navy-900">Nearby attractions</h2>
-              <AttractionList
-                attractions={attractions}
-                favoritedIds={likedIds}
-                onToggleFavorite={toggleFavorite}
-                isLoading={waiting}
-                error={attractionsState.error}
-              />
-            </div>
-          </div>
-
-          {/* RIGHT column — sticky map */}
-          <div className="order-1 lg:order-2">
-            <div className="h-[40vh] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]">
-              {waiting ? (
-                <div className="h-full animate-pulse rounded-2xl bg-white shadow-card" />
-              ) : (
-                <TripMap center={[lat, lng]} attractions={attractions} favoritedIds={likedIds} />
+          >
+            {/* LEFT column — weather + attractions */}
+            <div className="order-2 space-y-6 lg:order-1">
+              {!waiting && weatherState.error && <p className="text-red-700">{MESSAGES.M36}</p>}
+              {(waiting || weatherState.isLoading) && (
+                <div className="h-40 animate-pulse rounded-2xl bg-white p-6 shadow-card" />
               )}
+              {!waiting && weatherState.data && (
+                <>
+                  <WeatherCard data={weatherState.data} />
+                  <ForecastStrip daily={weatherState.data.daily} />
+                  <WeatherAttribution />
+                </>
+              )}
+
+              <div>
+                <h2 className="mb-3 font-serif text-2xl text-navy-900">Nearby attractions</h2>
+                <AttractionList
+                  attractions={attractions}
+                  favoritedIds={likedIds}
+                  onToggleFavorite={toggleFavorite}
+                  isLoading={waiting}
+                  error={attractionsState.error}
+                />
+              </div>
+            </div>
+
+            {/* RIGHT column — sticky map */}
+            <div className="order-1 lg:order-2">
+              <div className="h-[40vh] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]">
+                {waiting ? (
+                  <div className="h-full animate-pulse rounded-2xl bg-white shadow-card" />
+                ) : (
+                  <TripMap
+                    center={[lat, lng]}
+                    attractions={attractions}
+                    favoritedIds={likedIds}
+                    renderPopupExtra={(a) => <RatingControls attraction={a} />}
+                  />
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        </RatingsProvider>
       )}
       {askingAi && (
         <PlanWithAiPrompt
@@ -371,6 +388,7 @@ function SearchResults() {
           onCancel={() => setAskingAi(false)}
         />
       )}
+      <Toast message={toast} onDone={hideToast} />
     </>
   );
 }
