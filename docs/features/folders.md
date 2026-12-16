@@ -1,6 +1,6 @@
 # Trip folders
 
-**Status:** in progress.
+**Status:** done.
 **Priority:** Cut first
 **Risk level:** minimal (Plan Stage 3: the brief's bullets are the spec; this short spec only settles the gaps)
 **Uses shared modules:** PLANS / can()
@@ -250,4 +250,4 @@ Group 5 audit items touched here: none found in `DashboardPage`/`TripCard` (the 
 
 - 2026-12-16: spec drafted from brief 3.10 and architecture §1–§3, §8.3, §9.2.
 - 2026-12-16: server part built: `Folder` model and index (in the sync-indexes list), `utils/folderName.js`, `folderService` (guard test), `requireFeature('folders')`, `/folders` routes, `PATCH /trips/:id/folder`, `folderId` in `GET /trips` (Plus only), `/me` `trips.hasFolders` and `plan.fixed.folderNameMaxChars`, the `folders` step in account deletion. Architecture §8.3, §9.2, §21 and the repo guide updated. 702 server tests.
-- **Next:** client part, after the server is live on Render.
+- 2026-12-16: client part built: `lib/folders.js` (+ tests), `api/folders.js`, `ui/Menu`, `components/folders/` (name dialog, move dialog, section, New folder with the Plus label and M74), the trip card "⋯" menu (F12), sections on My Trips, M30 in the downgrade banner, folder error codes in `errorMessage`. Two more texts added to architecture §6.18: the delete confirm title and the "⋯" accessible names.

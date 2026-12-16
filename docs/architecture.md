@@ -627,6 +627,8 @@ Agreed 2026-12-16 (folders spec §5). [n] for the name length comes from PLANS t
 | —    | Rename dialog                                                                                 | Rename folder · **Save** · **Saving…** · **Cancel**                                             | **New** |
 | —    | Move dialog                                                                                   | Move to folder · Unsorted · **New folder…** · **Move** · **Moving…** · **Cancel**               | **New** |
 | —    | Toasts                                                                                        | Folder created · Folder renamed · Folder deleted · Trip moved                                   | **New** |
+| —    | Delete folder confirm title                                                                   | Delete this folder?                                                                             | **New** |
+| —    | "⋯" menu buttons, accessible names                                                            | Trip actions · Folder actions                                                                   | **New** |
 
 ---
 
