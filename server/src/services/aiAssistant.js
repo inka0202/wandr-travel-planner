@@ -4,6 +4,7 @@ import * as quota from './quotaService.js';
 import * as gemini from './geminiProvider.js';
 import * as aiService from './aiService.js';
 import { nearby } from './attractionsLookup.js';
+import { summaries } from './ratingService.js';
 import { forecastStateOf, historyContents, systemInstruction, TOOLS } from './aiPrompt.js';
 import { aiMessageViews } from './aiView.js';
 import * as realtime from '../socket/realtime.js';
@@ -43,6 +44,25 @@ const TOOL_RUNNERS = {
         ? { note: `Nothing matched "${wanted}"; all places listed.` }
         : {}),
     };
+  },
+  // The trip's own places too, not only the lookup's.
+  getRatings: async ({ xids } = {}, state) => {
+    const found = await state.lookup();
+    const known = new Set([
+      ...(found.unavailable ? [] : found.list.map((a) => a.xid)),
+      ...(state.trip.savedAttractions ?? []).map((a) => a.xid),
+    ]);
+    const wanted = [...new Set(Array.isArray(xids) ? xids : [])]
+      .filter((xid) => known.has(xid))
+      .slice(0, LOOKUP_ITEMS);
+    try {
+      const rated = await summaries(wanted);
+      return {
+        ratings: [...rated].map(([xid, { average, count }]) => ({ xid, average, count })),
+      };
+    } catch {
+      return { unavailable: true };
+    }
   },
   // Only places the lookup returned, with the lookup's data, never the model's.
   proposeAttractions: async ({ xids } = {}, state) => {
@@ -116,7 +136,7 @@ export const ask = async ({ ctx, text, clientId, forecast }) => {
   let result;
   try {
     const earlier = await aiService.recent(trip._id);
-    const state = { lookup: lookupOnce(trip), suggestions: [] };
+    const state = { lookup: lookupOnce(trip), trip, suggestions: [] };
     const answer = await converse({
       trip,
       forecast: forecastStateOf(trip, forecast),

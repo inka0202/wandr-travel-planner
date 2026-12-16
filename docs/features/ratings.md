@@ -222,14 +222,14 @@ Delivered as one branch, two PRs: **server** first; **client** after the server 
 **Routes (`routes/ratings.routes.js`,** mounted at `/ratings`):
 
 - `GET /ratings?xid&before` — `ratingsLimiter` → `optionalAuth` → validator → `{ own, reviews, hasMore, summary }`.
-- `GET /ratings/summary?xids=a,b,…` — `ratingsLimiter` → `optionalAuth` → validator (1–50 unique, each ≤ 64) → `{ summaries: { [xid]: { average, count, mine } } }`. Used by the trip page, the public link page and the AI cards. Public on purpose (averages only, no names); `mine` only for a logged-in caller.
+- `GET /ratings/summary?xids=a,b,…` — `ratingsLimiter` → `optionalAuth` → validator (up to 50, duplicates merged; xids that aren't letters, digits, `_` or `-` up to 64 are skipped, not refused, since a trip may hold any xid string) → `{ summaries: { [xid]: { average, count, mine } } }`. Used by the trip page, the public link page and the AI cards. Public on purpose (averages only, no names); `mine` only for a logged-in caller.
 - `POST /ratings { xid, rating, review? }` — `tripLimiter` → `verifyJWT` → `requireVerified` → `requireAccountType('user')` → validator → `{ mine, summary }`.
 - `DELETE /ratings/:xid` — the same chain → `{ summary }`.
 - No new HTTP methods or headers, so CORS stays as it is.
 
 **`/attractions`.** After `nearby`, the controller adds `rating: { average, count, mine } | null` to each item from `ratingService.summaries` (with `req.user`). It runs after the `otm:` cache, so the cached list never holds ratings.
 
-**AI (`aiPrompt.js`, `aiAssistant.js`).** New tool `getRatings({ xids })`: only xids from the trip's lookup list (others dropped, at most 30), answered from `ratingService.summaries` as `{ ratings: [{ xid, average, count }] }`, unrated places left out. A database error answers `{ unavailable: true }`, like `searchAttractions`. System prompt: the ratings come from Wandr users, use `getRatings` when asked for good or best-rated places, say when places have no ratings, never invent one. `aiToolRoundsMax` (3) stays, and the Gemini test helper gets a three-step script (search → ratings → propose). Suggestion cards get their ratings on the client (below), so stored suggestions carry none and always show current averages.
+**AI (`aiPrompt.js`, `aiAssistant.js`).** New tool `getRatings({ xids })`: only xids from the trip's lookup list or its saved attractions (others dropped, at most 30), so "which of my places is best rated?" works too, answered from `ratingService.summaries` as `{ ratings: [{ xid, average, count }] }`, unrated places left out. A database error answers `{ unavailable: true }`, like `searchAttractions`. System prompt: the ratings come from Wandr users, use `getRatings` when asked for good or best-rated places, say when places have no ratings, never invent one. `aiToolRoundsMax` (3) stays, and the test scripts a search → ratings → answer conversation. Suggestion cards get their ratings on the client (below), so stored suggestions carry none and always show current averages.
 
 **Errors.** `RATING_STARS_INVALID`, `REVIEW_TOO_LONG`, `PARTNER_NO_RATINGS` are new codes; no new `DETAIL_KEYS` (M68a's [n] comes from `plan.fixed`).
 
@@ -268,4 +268,5 @@ Delivered as one branch, two PRs: **server** first; **client** after the server 
 ## 9. Progress log ← what's done, what's left
 
 - 2026-12-16: spec written (draft).
-- Left: implementation (server PR, then client PR), architecture and CLAUDE.md updates (§7.4), correct Plan.md ("admin moderation" for ratings no longer applies; not in the repo).
+- 2026-12-16: server part built: `Rating` model and indexes (in the sync-indexes list), `utils/ratingInput.js`, `ratingService` (guard test), `middleware/requireAccount.js`, `/ratings` routes with `ratingsLimiter`, ratings in `/attractions` after the cache, the `ratings` step in account deletion, the AI `getRatings` tool and prompt rule, `reviewCounterFromChars` in `/me` `plan.fixed`. Architecture (C16, §1.3, §8.3, §9.2, §12, §13.2, §13.5) and CLAUDE.md updated. 674 server tests. A review sent as anything but text is `VALIDATION_ERROR`.
+- Left: client part (after the server is live on Render) with architecture §6.17 and `messages.js`; progress logs of ai-assistant, email-verification, account-settings and search-limits (§7.4) once the client lands; the production index build (the user: mongodump, `npm run indexes`, then `-- --apply`); correct Plan.md ("admin moderation" for ratings no longer applies; not in the repo).

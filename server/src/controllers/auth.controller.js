@@ -28,6 +28,7 @@ const UI_LIMITS = Object.freeze({
   aiSuggestionsMax: LIMITS.aiSuggestionsMax,
   aiTripPrompt: LIMITS.aiTripPrompt,
   reviewMaxChars: LIMITS.reviewMaxChars,
+  reviewCounterFromChars: LIMITS.reviewCounterFromChars,
   ratingMin: LIMITS.ratingMin,
   ratingMax: LIMITS.ratingMax,
   tripTitleMaxChars: LIMITS.tripTitleMaxChars,

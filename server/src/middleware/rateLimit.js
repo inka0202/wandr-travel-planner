@@ -44,6 +44,12 @@ export const publicTripLimiter = rateLimit({
   ...common('public'),
 });
 
+export const ratingsLimiter = rateLimit({
+  ...BURST.ratings,
+  message: limited('Too many requests. Try again in 15 minutes.'),
+  ...common('ratings'),
+});
+
 export const geocodeLimiter = rateLimit({
   ...BURST.geocode,
   message: limited('Too many requests. Try again in 15 minutes.'),

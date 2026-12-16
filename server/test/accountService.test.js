@@ -4,6 +4,7 @@ import Trip from '../src/models/Trip.js';
 import User from '../src/models/User.js';
 import AuthToken from '../src/models/AuthToken.js';
 import AiMessage from '../src/models/AiMessage.js';
+import Rating from '../src/models/Rating.js';
 import { startTestApp } from './helpers/testApp.js';
 
 const ctx = await startTestApp();
@@ -42,7 +43,7 @@ const newTrip = (owner, { origin = 'manual', members = [] } = {}) =>
   });
 
 // A user who owns a manual and an AI trip, is an editor in another user's trip and has
-// both kinds of auth token. The other owner has a token of their own.
+// both kinds of auth token. Both rated the same place. The other owner has a token of their own.
 const scenario = async () => {
   const user = await newUser({ ownedTrips: { manual: 1, ai: 1 } });
   const other = await newUser({ ownedTrips: { manual: 1, ai: 0 } });
@@ -51,6 +52,10 @@ const scenario = async () => {
   await issue(user._id, 'verify', HOUR);
   await issue(user._id, 'reset', HOUR);
   await issue(other._id, 'reset', HOUR);
+  await Rating.create([
+    { user: user._id, xid: 'N1', rating: 5, review: 'Great' },
+    { user: other._id, xid: 'N1', rating: 3 },
+  ]);
   return { user, other, owned, shared };
 };
 
@@ -70,7 +75,7 @@ const failTimes = (Model, method, failures) =>
 const isIncomplete = (err) => err.statusCode === 500 && err.code === 'ACCOUNT_DELETION_INCOMPLETE';
 
 describe('deleteAccount', () => {
-  it('deletes owned trips, leaves shared ones, deletes tokens and the user', async () => {
+  it('deletes owned trips, leaves shared ones, deletes ratings, tokens and the user', async () => {
     const { user, other, owned, shared } = await scenario();
     await deleteAccount(user._id);
 
@@ -87,6 +92,8 @@ describe('deleteAccount', () => {
 
     assert.equal(await AuthToken.countDocuments({ user: user._id }), 0);
     assert.equal(await AuthToken.countDocuments({ user: other._id }), 1);
+    assert.equal(await Rating.countDocuments({ user: user._id }), 0);
+    assert.equal(await Rating.countDocuments({ user: other._id }), 1);
     const otherAfter = await User.findById(other._id).lean();
     assert.deepEqual(otherAfter.ownedTrips, { manual: 1, ai: 0 });
   });
@@ -122,6 +129,7 @@ describe('deleteAccount', () => {
     [Trip, 'find', 'ownedTrips'],
     [Trip, 'updateMany', 'sharedTrips'],
     [AiMessage, 'updateMany', 'aiMessages'],
+    [Rating, 'deleteMany', 'ratings'],
     [AuthToken, 'deleteMany', 'authTokens'],
     [User, 'deleteOne', 'user'],
   ]) {

@@ -7,6 +7,7 @@ import publicRoutes from './public.routes.js';
 import accountRoutes from './account.routes.js';
 import billingRoutes from './billing.routes.js';
 import plansRoutes from './plans.routes.js';
+import ratingsRoutes from './ratings.routes.js';
 
 // The health check is GET /health in app.js (Render health check + UptimeRobot), not under /api.
 const router = Router();
@@ -19,5 +20,6 @@ router.use('/public', publicRoutes);
 router.use('/account', accountRoutes);
 router.use('/billing', billingRoutes);
 router.use('/plans', plansRoutes);
+router.use('/ratings', ratingsRoutes);
 
 export default router;
