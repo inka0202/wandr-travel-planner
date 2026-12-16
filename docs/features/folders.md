@@ -1,7 +1,7 @@
 # Trip folders
 
-**Status:** draft (v4, 2026-12-16). Decisions F1–F12 and copy agreed; technical plan next
-**Priority:** Cut first (Plan Stage 2 cut list)
+**Status:** in progress.
+**Priority:** Cut first
 **Risk level:** minimal (Plan Stage 3: the brief's bullets are the spec; this short spec only settles the gaps)
 **Uses shared modules:** PLANS / can()
 
@@ -180,7 +180,7 @@ New (agreed 2026-12-16; added to architecture §6.18, to `messages.js` with the 
 
 - **Model** `models/Folder.js`: `{ user, name }`, timestamps, unique index `{ user: 1, name: 1 }` (case-sensitive, Q3 b). Added to `scripts/sync-indexes.js` MODELS; the PR lists the new index.
 - **Name rules** `utils/folderName.js#checkFolderName(raw)` → trimmed name or `ApiError`: empty → 400 `FOLDER_NAME_EMPTY` (M73); over `folderNameMaxChars` → 400 `FOLDER_NAME_TOO_LONG` (M73a); `unsorted` in any case → 400 `FOLDER_NAME_RESERVED` (M73c). Non-string → `VALIDATION_ERROR`. Length counted the same way as `reviewMaxChars`.
-- **Service** `services/folderService.js` is the only user of the `Folder` model (guard test, like `ratingService`): `list(userId)` (`[{ id, name }]`), `create`, `rename` (duplicate key 11000 → 409 `FOLDER_NAME_TAKEN`, M73b; not the caller's or missing → 404 `FOLDER_NOT_FOUND`, M75), `remove` (deletes the folder, then `tripService.clearFolder`), `exists(userId, id)`, `deleteForUser(userId)`.
+- **Service** `services/folderService.js` is the only user of the `Folder` model (guard test, like `ratingService`): `list(userId)` (`[{ _id, name }]`), `create`, `rename` (duplicate key 11000 → 409 `FOLDER_NAME_TAKEN`, M73b; not the caller's or missing → 404 `FOLDER_NOT_FOUND`, M75), `remove` (deletes the folder, then `tripService.clearFolder`), `exists(userId, id)`, `deleteForUser(userId)`.
 - **Trip side** stays in `tripService` (Trip model rule): `setFolder({ ctx, folderId })` = one `updateOne` on the caller's member entry (`members.$.folder`), no `version` bump; `clearFolder(userId, folderId)` = one `updateMany` with `arrayFilters` on `{ m.user, m.folder }`. A folder ID that no longer exists reads as Unsorted, so a move racing a delete can't hide a trip.
 - **Plan gate** `middleware/requireAccount.js#requireFeature('folders')` → 403 `PLUS_REQUIRED` unless `PLANS[planKeyOf(user)].folders` (Free, unverified, Partner refused).
 - **Routes** `routes/folders.routes.js` (`tripLimiter` → `verifyJWT` → `requireFeature('folders')`): `GET /folders`, `POST /folders { name }` (201 `{ folder }`), `PATCH /folders/:id { name }`, `DELETE /folders/:id` (`{}`; trips go to Unsorted). `PATCH /trips/:id/folder { folderId | null }` in `trip.routes.js` → `requireTripAccess('fileInFolder')` → folder must be the caller's (`exists`) or 404 `FOLDER_NOT_FOUND` → `setFolder`. Another user's trip or folder → 404, never 401. CORS already allows PATCH and DELETE.
@@ -248,9 +248,6 @@ Group 5 audit items touched here: none found in `DashboardPage`/`TripCard` (the 
 
 ## 9. Progress log ← what's done, what's left
 
-- 2026-12-16 v1: spec drafted from brief 3.10, decisions A6/B12/C6 and architecture §1–§3, §8.3, §9.2. Proposed F1–F11, open Q1–Q4, new copy M68–M71.
-- 2026-12-16 v2: answers Q1 a (sections), Q2 a (Plus label for Free), Q3 b (only exact duplicates refused; the existing index stays), Q4 a (My Trips only). F1–F11 agreed.
-- 2026-12-16 v3: copy agreed as M68–M71.
-- 2026-12-16 v4: ratings took M68–M72 and §6.17, so the folder messages are renumbered M73–M76 and go into architecture §6.18 (they weren't there yet). The trip card has no "⋯" menu today, so F12 settles it (Q5). Copied to `docs/features/folders.md` on `feature/folders`.
-- 2026-12-16 v5: Q6 (M30 closes with M27a) and Q7 (shared trips stay filed while hidden) answered; architecture §2.3 and wandr-plus §5 aligned; §7.3 lists the [once Folders] criteria from wandr-plus.
-- **Next:** implementation, server first.
+- 2026-12-16: spec drafted from brief 3.10 and architecture §1–§3, §8.3, §9.2.
+- 2026-12-16: server part built: `Folder` model and index (in the sync-indexes list), `utils/folderName.js`, `folderService` (guard test), `requireFeature('folders')`, `/folders` routes, `PATCH /trips/:id/folder`, `folderId` in `GET /trips` (Plus only), `/me` `trips.hasFolders` and `plan.fixed.folderNameMaxChars`, the `folders` step in account deletion. Architecture §8.3, §9.2, §21 and the repo guide updated. 702 server tests.
+- **Next:** client part, after the server is live on Render.

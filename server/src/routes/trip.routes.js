@@ -33,6 +33,8 @@ import { getMessages } from '../controllers/chat.controller.js';
 import { messagesValidator } from '../validators/chat.validators.js';
 import { getAiMessages, sendAiMessage } from '../controllers/ai.controller.js';
 import { aiHistoryValidator, aiSendValidator } from '../validators/ai.validators.js';
+import { fileTrip } from '../controllers/folder.controller.js';
+import { fileTripValidator } from '../validators/folder.validators.js';
 
 const router = Router();
 
@@ -45,6 +47,13 @@ router.post('/', createTripValidator, validate, createTrip);
 router.get('/:id', tripIdValidator, validate, requireTripAccess('view'), getTrip);
 router.patch('/:id', updateTripValidator, validate, requireTripAccess('edit'), updateTrip);
 router.delete('/:id', tripIdValidator, validate, requireTripAccess('delete'), deleteTrip);
+router.patch(
+  '/:id/folder',
+  fileTripValidator,
+  validate,
+  requireTripAccess('fileInFolder'),
+  fileTrip,
+);
 
 router.post(
   '/:id/members',

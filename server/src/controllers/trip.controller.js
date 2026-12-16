@@ -4,6 +4,9 @@ import { accessSummary } from '../access/can.js';
 import { tripDetails } from '../services/tripView.js';
 import { chatSummary } from '../services/chatService.js';
 import { tripSummary as aiSummary } from '../services/aiService.js';
+import { ids as folderIdsOf } from '../services/folderService.js';
+import { PLANS } from '../config/plans.js';
+import { planKeyOf } from '../utils/plan.js';
 
 const pickAttractions = (savedAttractions = []) =>
   savedAttractions.map(({ xid, name, latitude, longitude, kind, address }) => ({
@@ -57,7 +60,8 @@ export const createTrip = asyncHandler(async (req, res) => {
 });
 
 export const listTrips = asyncHandler(async (req, res) => {
-  const trips = await tripService.listForUser(req.user);
+  const folderIds = PLANS[planKeyOf(req.user)].folders ? await folderIdsOf(req.user._id) : null;
+  const trips = await tripService.listForUser(req.user, { folderIds });
   res.json({ trips });
 });
 

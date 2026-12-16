@@ -83,7 +83,13 @@ describe('GET /api/auth/me', () => {
     assert.equal(body.plan.fixed.aiClientWaitMs, 75_000);
     assert.deepEqual(body.plan.fixed.aiTripPrompt, { perSearch: 1, notNowPerSession: 2 });
     assert.equal(body.plan.fixed.tripTitleMaxChars, 100);
-    assert.deepEqual(body.trips, { manual: 0, ai: 0, overFreeLimit: false, sharedOwned: 0 });
+    assert.deepEqual(body.trips, {
+      manual: 0,
+      ai: 0,
+      overFreeLimit: false,
+      sharedOwned: 0,
+      hasFolders: false,
+    });
     assert.deepEqual(body.billing, {
       status: null,
       currentPeriodEnd: null,
@@ -148,6 +154,7 @@ describe('GET /api/auth/me', () => {
       ai: 1,
       overFreeLimit: false,
       sharedOwned: 0,
+      hasFolders: false,
     });
 
     await setUser(id, { ownedTrips: { manual: 3, ai: 0 } });

@@ -88,6 +88,7 @@ export const LIMITS = deepFreeze({
   chatClientIdMaxChars: 64,
   aiMessageMaxChars: 2000,
   reviewMaxChars: 500,
+  folderNameMaxChars: 60,
   reviewCounterFromChars: 450,
   reviewsPageSize: 20,
   ratingMin: 1,

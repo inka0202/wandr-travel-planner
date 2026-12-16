@@ -59,7 +59,11 @@ export const tripDetails = async (trip, role) => {
   };
 };
 
-export const tripSummaries = async (trips, userId) => {
+// A folder that no longer exists (a move raced its deletion) reads as Unsorted.
+const folderOf = (me, folderIds) =>
+  me?.folder && folderIds.has(String(me.folder)) ? String(me.folder) : null;
+
+export const tripSummaries = async (trips, userId, { folderIds = null } = {}) => {
   const mine = (t) => t.members.find((m) => sameId(m.user, userId));
   const sharedOwners = trips.filter((t) => mine(t)?.role !== 'owner').map((t) => t.owner);
   const owners = await usersById(sharedOwners, 'displayName');
@@ -71,6 +75,7 @@ export const tripSummaries = async (trips, userId) => {
       role,
       isNew: me ? me.seenAt == null : false,
       memberCount: t.members.length,
+      ...(folderIds && { folderId: folderOf(me, folderIds) }),
       ...(role !== 'owner' && { ownerName: owners.get(String(t.owner))?.displayName ?? null }),
     };
   });
