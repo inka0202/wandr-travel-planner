@@ -25,6 +25,8 @@ const filled = {
   M45c: M.M45c('[years]'),
   M46: M.M46('[n]'),
   M68a: M.M68a('[n]'),
+  M73a: M.M73a('[n]'),
+  M76: M.M76('[n]'),
 };
 
 describe('messages match the architecture doc word for word', () => {

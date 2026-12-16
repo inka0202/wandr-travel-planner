@@ -141,7 +141,7 @@ The user's access to trips other people own depends on **those owners'** plans, 
 
 - Their roles in other trips don't change. An editor in a Plus owner's trip can still edit and chat.
 - They can no longer send AI messages there (a Free allowance only works in the user's own AI trip).
-- Shared trips leave their folders and comparisons, like everything else.
+- Their folders are hidden with every trip in them, shared ones included; nothing is cleared, so on upgrade shared trips are back in their folders (§2.2, decided 2026-12-16). Shared trips leave their comparisons, like everything else.
 
 ---
 
@@ -607,6 +607,26 @@ Agreed 2026-12-16 (ratings spec §5). [avg] is rounded to one decimal; [n] for t
 | —    | Review field and counter (from 450)                                                           | Review (optional) · What should other travellers know? · [n] / 500                              | **New** |
 | —    | Form buttons                                                                                  | **Save** · **Saving…** · **Delete rating**                                                      | **New** |
 | —    | Toasts                                                                                        | Rating saved · Rating deleted                                                                   | **New** |
+
+### 6.18 Trip folders
+
+Agreed 2026-12-16 (folders spec §5). [n] for the name length comes from PLANS through the server. No message repeats the typed name. Reused: M21, M30, M27a, M43, "Upgrade to Wandr Plus", "You're offline.", "Connection failed. Check your internet and try again.", "Too many requests. Try again in 15 minutes."
+
+| ID   | When                                                                                         | Message                                                                                        | Source  |
+| ---- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------- |
+| M73  | Folder name empty                                                                             | Add a name for this folder                                                                      | **New** |
+| M73a | Folder name too long                                                                          | Folder names can be up to [n] characters                                                        | **New** |
+| M73b | Exact name already used (`FOLDER_NAME_TAKEN`)                                                 | You already have a folder with this name                                                        | **New** |
+| M73c | Name is "Unsorted" in any case (`FOLDER_NAME_RESERVED`)                                       | This name is used for trips outside folders. Choose another name.                               | **New** |
+| M74  | Free user selects New folder — **Upgrade to Wandr Plus** / **Cancel**                         | Folders are a Wandr Plus feature                                                                | **New** |
+| M75  | Folder deleted meanwhile (`FOLDER_NOT_FOUND`)                                                 | This folder no longer exists.                                                                   | **New** |
+| M76  | Delete a folder with trips: **Delete this folder?** — **Delete folder** / **Cancel** (1 trip: "Its 1 trip will move…") | Its [n] trips will move to Unsorted. No trips are deleted.                    | **New** |
+| —    | Buttons and labels                                                                            | **New folder** · Plus · **Move to folder** · **Rename** · **Delete folder**                     | **New** |
+| —    | Sections                                                                                      | Unsorted · [n] trips · 1 trip · No trips in this folder yet.                                    | **New** |
+| —    | New folder dialog                                                                             | New folder · Name · e.g. Summer 2027 · **Create** · **Creating…** · **Cancel**                  | **New** |
+| —    | Rename dialog                                                                                 | Rename folder · **Save** · **Saving…** · **Cancel**                                             | **New** |
+| —    | Move dialog                                                                                   | Move to folder · Unsorted · **New folder…** · **Move** · **Moving…** · **Cancel**               | **New** |
+| —    | Toasts                                                                                        | Folder created · Folder renamed · Folder deleted · Trip moved                                   | **New** |
 
 ---
 
