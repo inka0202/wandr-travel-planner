@@ -75,6 +75,17 @@ export const PLANS = deepFreeze({
 
 export const LIMITS = deepFreeze({
   chatMessageMaxChars: 1000,
+  // The chat input shows its counter from here on.
+  chatCounterFromChars: 900,
+  chatPageSize: 50,
+  // Most messages one catch-up request returns after a reconnect.
+  chatCatchUpMax: 200,
+  // Unread counters show "99+" above this.
+  chatUnreadMax: 99,
+  // Open Socket.IO connections per user; a newer one stops the oldest.
+  socketsPerUser: 5,
+  socketFrameMaxBytes: 16 * 1024,
+  chatClientIdMaxChars: 64,
   aiMessageMaxChars: 2000,
   reviewMaxChars: 500,
   ratingMin: 1,
@@ -136,5 +147,6 @@ export const BURST = deepFreeze({
   billing: { limit: 10, windowMs: 15 * MINUTE },
   socketConnect: { limit: 20, windowMs: MINUTE },
   jobs: { limit: 30, windowMs: 60 * MINUTE },
-  chatSend: { limit: 10, windowMs: 10 * 1000 },
+  // In memory; idle users are dropped once more than pruneAbove are tracked.
+  chatSend: { limit: 10, windowMs: 10 * 1000, pruneAbove: 10_000 },
 });

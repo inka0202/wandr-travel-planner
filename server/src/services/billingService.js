@@ -14,6 +14,8 @@ import {
 } from '../utils/subscription.js';
 import * as cacheStore from './cacheStore.js';
 import { callStripe, paymentsUnavailable, stripe } from './stripeClient.js';
+import { sharedOwnedIds } from './tripService.js';
+import { chatState } from '../socket/realtime.js';
 
 const MINUTE = 60 * 1000;
 const PRICES_KEY = 'stripe:prices';
@@ -35,12 +37,26 @@ export const syncCustomer = async (customerId) => {
     s.subscriptions.list({ customer: customerId, status: 'all', limit: 100 }),
   );
   const fields = { ...subscriptionFields(pickSubscription(data)), syncedAt: new Date() };
-  const user = await User.findOneAndUpdate(
+  const before = await User.findOneAndUpdate(
     { 'stripe.customerId': customerId },
     { $set: withPrefix(fields) },
-    { new: true },
+    { new: false },
   ).lean();
-  return user ? planKeyOf(user) : null;
+  if (!before) return null;
+  const key = planKeyOf({ ...before, stripe: { ...before.stripe, ...fields } });
+  if ((planKeyOf(before) === 'plus') !== (key === 'plus')) {
+    await announceChatState(before._id, key !== 'plus');
+  }
+  return key;
+};
+
+// The plan is already saved; a failure here only delays open chats until their next event.
+const announceChatState = async (ownerId, readOnly) => {
+  try {
+    for (const tripId of await sharedOwnedIds(ownerId)) chatState(tripId, readOnly);
+  } catch {
+    console.error('[socket] event=chatState');
+  }
 };
 
 // No email: Checkout asks for it.

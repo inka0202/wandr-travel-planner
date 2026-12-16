@@ -28,6 +28,8 @@ import {
   createLink,
   revokeLink,
 } from '../controllers/sharing.controller.js';
+import { getMessages } from '../controllers/chat.controller.js';
+import { messagesValidator } from '../validators/chat.validators.js';
 
 const router = Router();
 
@@ -62,6 +64,13 @@ router.delete(
   validate,
   requireTripAccess('removeMember'),
   removeMember,
+);
+router.get(
+  '/:id/messages',
+  messagesValidator,
+  validate,
+  requireTripAccess('readChat'),
+  getMessages,
 );
 router.post('/:id/leave', tripIdValidator, validate, requireTripAccess('leave'), leaveTrip);
 router.post('/:id/link', tripIdValidator, validate, requireTripAccess('share'), createLink);

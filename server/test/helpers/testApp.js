@@ -13,6 +13,7 @@
 //   rate-limit counters. The limiters stay exactly as in production.
 // - fetch is replaced by a guard. Stub it per test with
 //   mock.method(globalThis, 'fetch', impl) and call mock.restoreAll() in afterEach.
+// - { sockets: true } adds Socket.IO on a free port; connect({ token, ip }) opens a client.
 
 import crypto from 'node:crypto';
 import path from 'node:path';
@@ -54,8 +55,9 @@ export const assertNoRealFetch = () => {
  * @param {object} [options]
  * @param {string} [options.nodeEnv='test']  NODE_ENV for this test process
  * @param {Record<string,string>} [options.env]  extra env vars (override the defaults)
+ * @param {boolean} [options.sockets=false]  listen on a free port with Socket.IO attached
  */
-export const startTestApp = async ({ nodeEnv = 'test', env = {} } = {}) => {
+export const startTestApp = async ({ nodeEnv = 'test', env = {}, sockets = false } = {}) => {
   // Never load server/.env (it has the dev database URI and real API keys).
   // dotenv/config reads these options from the environment.
   process.env.DOTENV_CONFIG_PATH = path.join(here, 'no-such-file.env');
@@ -110,16 +112,49 @@ export const startTestApp = async ({ nodeEnv = 'test', env = {} } = {}) => {
     };
   };
 
+  let io = null;
+  let socketUrl = null;
+  if (sockets) {
+    const http = await import('node:http');
+    const { attachSocket } = await import('../../src/socket/index.js');
+    const server = http.createServer(app);
+    io = attachSocket(server);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    socketUrl = `http://127.0.0.1:${server.address().port}`;
+  }
+  const openClients = new Set();
+
+  /** Resolves with the connected client; rejects with the handshake error's message. */
+  const connect = async ({ token, ip = '10.255.255.1' }) => {
+    const { io: client } = await import('socket.io-client');
+    const socket = client(socketUrl, {
+      path: '/socket.io',
+      transports: ['websocket'],
+      auth: { token },
+      extraHeaders: { 'X-Forwarded-For': ip },
+      reconnection: false,
+      forceNew: true,
+    });
+    openClients.add(socket);
+    await new Promise((resolve, reject) => {
+      socket.once('connect', resolve);
+      socket.once('connect_error', (err) => reject(new Error(err.message)));
+    });
+    return socket;
+  };
+
   const clearDb = async () => {
     await Promise.all(Object.values(mongoose.connection.collections).map((c) => c.deleteMany({})));
   };
 
   const stop = async () => {
+    for (const socket of openClients) socket.close();
+    if (io) await new Promise((resolve) => io.close(() => resolve()));
     await disconnectDB();
     await mongod.stop();
   };
 
-  return { app, api, clearDb, stop, env: process.env };
+  return { app, api, clearDb, stop, connect, env: process.env };
 };
 
 /** A fresh fake client IP per call, so each test gets its own rate-limit counters. */

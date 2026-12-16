@@ -18,6 +18,8 @@ import { countSharedOwned } from '../services/tripService.js';
 
 const UI_LIMITS = Object.freeze({
   chatMessageMaxChars: LIMITS.chatMessageMaxChars,
+  chatCounterFromChars: LIMITS.chatCounterFromChars,
+  chatUnreadMax: LIMITS.chatUnreadMax,
   aiMessageMaxChars: LIMITS.aiMessageMaxChars,
   reviewMaxChars: LIMITS.reviewMaxChars,
   ratingMin: LIMITS.ratingMin,

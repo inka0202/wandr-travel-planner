@@ -76,6 +76,7 @@ describe('GET /api/auth/me', () => {
     assert.equal(body.plan.key, 'free');
     assert.deepEqual(body.plan.limits, PLANS.free);
     assert.equal(body.plan.fixed.aiMessageMaxChars, 2000);
+    assert.equal(body.plan.fixed.chatCounterFromChars, 900);
     assert.equal(body.plan.fixed.tripTitleMaxChars, 100);
     assert.deepEqual(body.trips, { manual: 0, ai: 0, overFreeLimit: false, sharedOwned: 0 });
     assert.deepEqual(body.billing, {

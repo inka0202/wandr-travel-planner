@@ -8,6 +8,8 @@ import { ApiError } from '../utils/ApiError.js';
 import { planKeyOf } from '../utils/plan.js';
 import { send } from './emailService.js';
 import { memberViews } from './tripView.js';
+import * as realtime from '../socket/realtime.js';
+import { objectIdAt } from '../utils/objectIdAt.js';
 
 const sameId = (a, b) => String(a) === String(b);
 const objectId = (id) => new mongoose.Types.ObjectId(String(id));
@@ -60,7 +62,9 @@ export const invite = async ({ ctx, email, role }) => {
   }
   checkInvitee(invitee);
 
-  const entry = { user: invitee._id, role, addedAt: new Date(), seenAt: null };
+  const addedAt = new Date();
+  // Earlier chat history is visible but not unread.
+  const entry = { user: invitee._id, role, addedAt, seenAt: null, lastReadId: objectIdAt(addedAt) };
   const added = await Trip.updateOne(
     {
       _id: trip._id,
@@ -120,7 +124,9 @@ const dropMember = async ({ tripId, userId, reason }) => {
       },
     ],
   );
-  return res.modifiedCount === 1;
+  if (res.modifiedCount !== 1) return false;
+  realtime.memberRemoved(tripId, userId);
+  return true;
 };
 
 export const removeMember = async ({ ctx, userId }) => {

@@ -360,7 +360,7 @@ When a **budget** is the cause, the message says when the service is back; when 
 | Message over 1,000 characters | Messages can be up to 1,000 characters                                 | UC-3 E3  |
 | Message not stored            | Not sent (with **Retry**)                                              | UC-3 E2  |
 | Connection lost               | Reconnecting…                                                          | UC-3 1.1 |
-| Forecast change (system)      | Forecast update: rain is now expected on Sat 14 Dec.                   | **New** |
+| Forecast change (system)      | Forecast update: rain is now expected on Sat, Dec 14.                   | **New** |
 | Former members                | [Name] (removed from the trip) / [Name] (left the trip) / Deleted user | **New** |
 | First chat, user has no name  | Add your name so others in this trip know who's writing. — [Name] field, **Save** / **Cancel** | **New** |
 | Owner has no name (sharing panel, share email) | A Wandr user                                          | **New**  |
@@ -466,6 +466,7 @@ Agreed 2026-12-14 (trip editing spec §5). Titles and buttons are in **bold** in
 | M45b | Start date moved into the past                                                                          | The start date can't be in the past                                                                      | **New** |
 | M45c | Start date too far ahead                                                                                | The start date can be up to [years] years ahead                                                          | **New** |
 | M46  | Attraction limit reached                                                                                | A trip can have up to [n] attractions. Remove one to add another.                                        | **New** |
+| M47  | Another member saved while the user is editing (live, E2) — **Reload**                                 | Someone else just saved changes to this trip. Reload to see them before you save.                        | **New** |
 | M48  | Cancel or Reload with unsaved changes: **Discard your changes?** — **Discard** / **Keep editing**       | Your changes to this trip won't be saved.                                                                | **New** |
 | M48a | Leaving the page with unsaved changes: **Leave without saving?** — **Leave** / **Keep editing**         | Your changes to this trip won't be saved.                                                                | **New** |
 | M49  | Deleting a trip failed                                                                            | Couldn't delete this trip. Try again in a moment.                                                        | **New** |
@@ -540,6 +541,27 @@ Agreed 2026-12-15 (trip sharing spec §5). [email] is the account's own stored a
 | —    | Sharing email subject                                                                         | [Owner name] shared "[Trip title]" with you                                                     | UC-2 step 9 |
 | —    | Sharing email body — **Open trip**                                                            | [Owner name] added you to "[Trip title]" on Wandr as an editor. (or "as a viewer.") · [start date] – [end date] · You can leave this trip at any time from the trip page. | **New** |
 
+### 6.15 Group chat
+
+Agreed 2026-12-15 (group chat spec §5). Dates in the chat are en-US, in the device's time zone. Titles and buttons are in **bold** in the "When" column.
+
+| ID   | When                                                                                          | Message                                                                                         | Source  |
+| ---- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------- |
+| M62  | Too many chat messages in a short time (`CHAT_RATE_LIMITED`)                                  | You're sending messages too fast. Wait a moment and try again.                                  | **New** |
+| M63  | Chat history can't load — **Try again**                                                       | Couldn't load messages.                                                                         | **New** |
+| M64  | Connection stopped because the chat is open in more than 5 places — **Reload**                | This chat is open in too many places. Reload to use it here.                                    | **New** |
+| —    | Empty chat                                                                                    | No messages yet. Start the conversation.                                                        | **New** |
+| —    | No collaborators, Plus owner — **Share** (Free owner: M12 — **Upgrade to Wandr Plus**)        | Share this trip to chat with the people you plan it with.                                       | **New** |
+| —    | Input placeholder and button                                                                  | Write a message… · **Send**                                                                     | **New** |
+| —    | Character counter (from `chatCounterFromChars`)                                               | [n] / 1,000                                                                                     | **New** |
+| —    | Own message being sent                                                                        | Sending…                                                                                        | **New** |
+| —    | Unread divider; jump button when scrolled up                                                  | New messages · [n] new messages                                                                 | **New** |
+| —    | Top of the history                                                                            | Start of the chat                                                                               | **New** |
+| —    | Day separators                                                                                | Today · Yesterday · Mon, Dec 14                                                                 | **New** |
+| —    | No name, prompt cancelled                                                                     | **Add your name to write**                                                                      | **New** |
+| —    | Trip page tabs; Chat tab with unread; My Trips card badge                                     | **Plan** · **Chat** · Chat · [n] · [n] new · 99+                                                | **New** |
+| —    | Sender who is no longer a member or a listed former member, or has no name                    | A Wandr user                                                                                    | **New** |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)
@@ -602,7 +624,8 @@ Each module is the **only** place that does its job. Features call it and never 
 | Email            | `services/emailService.js`, `emails/*.js`                                 | Every email (§16)                                                       |
 | Billing          | `services/billingService.js`, `services/stripeClient.js`                  | Stripe. `syncCustomer()` is the only writer of the plan fields of `user.stripe` (§17) |
 | Placement status | `utils/placementStatus.js`                                                | The status a placement really has right now (§17.4)                     |
-| Realtime         | `realtime/socket.js`, `realtime/chat.handlers.js`                         | Socket.IO (§18)                                                         |
+| Realtime         | `socket/index.js`, `socket/chatHandlers.js`, `socket/realtime.js`         | Socket.IO (§18). Services reach open pages only through `realtime.js`   |
+| Chat             | `services/chatService.js`, `services/chatView.js`                         | The only users of the `Message` model; sender labels as status + name   |
 | AI               | `services/aiService.js`, `services/geminiProvider.js`                     | The assistant; the provider sits behind one module (brief 3.6)          |
 | Jobs             | `routes/jobs.routes.js`, `services/alertService.js`, `services/placementJobs.js` | Endpoints called by GitHub Actions (§20)                          |
 | Auth core        | `utils/authenticate.js`                                                   | Token → user, for `verifyJWT`, `optionalAuth` and Socket.IO             |
@@ -705,10 +728,10 @@ destination      { name, country, latitude, longitude, timezone, placeId }. time
 startDate, endDate, notes, savedAttractions (≤ 50, array order = the user's order)   today
 members          [{ user, role: 'owner'|'editor'|'viewer', addedAt,
                     seenAt,      // null = "New" badge (UC-2 step 7)
-                    lastReadAt,  // chat unread counter
+                    lastReadId,  // chat: last read message _id; on add, an id made from addedAt
                     folder }]    // this member's folder (C6)
                  At most 8; exactly one 'owner', the same user as `owner`
-formerMembers    [{ user, name, reason: 'removed'|'left', at }] ≤ 50. Chat labels
+formerMembers    [{ user, name, reason: 'removed'|'left', at }] ≤ 50. Chat labels; `name` is the name at the time they left
 shareLink        { token, createdAt } | null. One per trip (C5)
 version          Number. Content version for 409 (§14)
 alerts           { enabled, lastDaily: [{ date, tempMax, tempMin, precipitationProb, weatherCode }], lastCheckedAt }
@@ -725,7 +748,7 @@ The owner is also a member, so "trips I can see" is one query on `members.user`.
 | `{ 'alerts.enabled': 1, endDate: 1 }` partial            | Alert job                                        |
 | `user`, `{ user: 1, createdAt: -1 }`                     | Today's; dropped by hand in the contract step    |
 
-**Message:** `trip, sender (User | null), kind 'user'|'system', text (1–1,000), clientId (≤ 64, makes Retry idempotent, UC-3 E2), createdAt`. Indexes `{ trip: 1, _id: 1 }` and `{ trip: 1, sender: 1, clientId: 1 }` unique, partial. Sender names are resolved on read: a member's `displayName`; a former member's `formerMembers.name` with "(removed from the trip)" or "(left the trip)"; `sender: null` on a user message shows "Deleted user".
+**Message:** `trip, sender (User | null), kind 'user'|'system', text (1–1,000), clientId (≤ 64, makes Retry idempotent, UC-3 E2), createdAt`. Indexes `{ trip: 1, _id: 1 }`, `{ trip: 1, sender: 1, clientId: 1 }` unique, and `{ sender: 1 }` (account deletion), both partial on `sender` being an ObjectId. Sender names are resolved on read: a member's `displayName`; a former member's `formerMembers.name` with "(removed from the trip)" or "(left the trip)"; no name, or a sender in neither list, shows "A Wandr user"; `sender: null` on a user message shows "Deleted user".
 
 **AiMessage:** `trip, author (null = assistant), role 'user'|'assistant', text (user ≤ 2,000), suggestions [{ xid, name, latitude, longitude, kind }] ≤ 10, createdAt`. Index `{ trip: 1, _id: 1 }`.
 
@@ -821,7 +844,7 @@ export const PLANS = Object.freeze({
 });
 
 export const LIMITS = Object.freeze({
-  chatMessageMaxChars: 1000, aiMessageMaxChars: 2000, reviewMaxChars: 500, ratingMin: 1, ratingMax: 5,
+  chatMessageMaxChars: 1000, chatCounterFromChars: 900, chatPageSize: 50, chatCatchUpMax: 200, chatUnreadMax: 99, socketsPerUser: 5, socketFrameMaxBytes: 16 * 1024, chatClientIdMaxChars: 64, aiMessageMaxChars: 2000, reviewMaxChars: 500, ratingMin: 1, ratingMax: 5,
   tripTitleMaxChars: 100, attractionsPerTrip: 50, verifyTokenHours: 24, resetTokenMinutes: 30,
   placement: { days: 30, placesPerCity: 3, reviewDays: 7, reminderDaysBefore: 3, checkoutHoldMinutes: 30 },
   alertEmailsPerDay: 1, aiTripPrompt: { perSearch: 1, notNowPerSession: 2 },
@@ -1040,7 +1063,7 @@ Ratings, placements, reports and admin are checked by account type in small guar
 - `GET /trips/:id` returns `version`. **"Save changes"** sends the whole editable state with it: `PATCH /trips/:id { version, title, startDate, endDate, notes, savedAttractions }`.
 - The update is conditional: `findOneAndUpdate({ _id, 'members.user': me, version }, { $set: picked, $inc: { version: 1 } })`.
 - If nothing matched, the trip is reloaded to find why: gone or not a member → 404 `TRIP_NOT_FOUND` (M21); `can(edit)` now false → its 403; otherwise someone saved first → **409 `TRIP_VERSION_CONFLICT`** (M23a), nothing overwritten.
-- Only content edits bump `version`. Member, link, alert, folder, `seenAt` and `lastReadAt` changes are separate atomic updates, so they never cause a false conflict.
+- Only content edits bump `version`. Member, link, alert, folder, `seenAt` and `lastReadId` changes are separate atomic updates, so they never cause a false conflict.
 - Not Mongoose `optimisticConcurrency`/`__v`: those work only with `save()`, and `__v` also changes on array operations.
 - After a save, `trip:updated { tripId, version }` goes to the room, so other open pages can warn before their user saves.
 
@@ -1161,10 +1184,10 @@ The rules sit in one function with a unit test per row, so readers and the job c
 
 ## 18. Socket.IO
 
-- **Server:** `new Server(httpServer, { path: '/socket.io', cors: { origin: env.CLIENT_ORIGINS }, maxHttpBufferSize: 16 * 1024 })`. One Render instance (NFR-F5), so no adapter.
+- **Server:** `new Server(httpServer, { path: '/socket.io', cors: { origin: env.CLIENT_ORIGINS }, maxHttpBufferSize: LIMITS.socketFrameMaxBytes })` (16 KB). One Render instance (NFR-F5), so no adapter.
 - **Client:** `client/src/lib/socket.js`. URL = `VITE_API_BASE_URL` without `/api`; in development the Vite proxy gets `'/socket.io': { target, ws: true }`. `auth: (cb) => cb({ token })` reads localStorage on every (re)connect.
-- **Handshake (`io.use`):** `socketConnect` limiter → `authenticate(token)` → `userId` and the token's `exp` into `socket.data`. On failure `next(new Error('UNAUTHORIZED'))`; the client doesn't log out on that, it calls `/auth/me`, which returns 401 only if the token really is invalid.
-- **On connect** the socket joins `user:<id>`; at most 5 sockets per user (oldest dropped).
+- **Handshake (`io.use`):** `socketConnect` limiter → `authenticate(token)` → `userId` and the token's `exp` into `socket.data`. On failure `next(new Error('UNAUTHORIZED'))` (`RATE_LIMITED` over the limit, `INTERNAL` if the limiter store or the database fails; never fail-open); the client doesn't log out on that, it calls `/auth/me`, which returns 401 only if the token really is invalid.
+- **On connect** the socket joins `user:<id>`; at most 5 sockets per user: the oldest gets `session:replaced` (M64) and is disconnected by the server, so it doesn't reconnect by itself.
 - **Name before chat (decided 2026-12-02):** `displayName` stays optional. When a user without one opens a chat for the first time, the client asks for a name with the part 1 §6.7 prompt (`PATCH /account { displayName }`) before joining. The server enforces it: `chat:send` from a user without a name gets `NAME_REQUIRED`.
 
 | Client → server | Payload                      | Checks on **every** event                                                                     | Result                                                                                   |
@@ -1172,14 +1195,15 @@ The rules sit in one function with a unit test per row, so readers and the job c
 | `chat:join`     | `{ tripId }`                 | `loadTripAccess` + `can(readChat)`                                                            | Joins `trip:<id>`; ack `{ ok, readOnly }`                                               |
 | `chat:leave`    | `{ tripId }`                 | —                                                                                             | Leaves the room                                                                          |
 | `chat:send`     | `{ tripId, text, clientId }` | token not expired; user reloaded; has a name; `can(sendChat)`; text 1–1,000; UUID `clientId`; `chatSend` burst | Insert (idempotent by `clientId`) → `chat:message` to the room → ack `{ message }`. Failure → ack `{ error }`, "Not sent" + Retry with the same `clientId` |
-| `chat:read`     | `{ tripId, messageId }`      | `can(readChat)`                                                                               | Sets that member's `lastReadAt`                                                          |
+| `chat:read`     | `{ tripId, messageId }`      | `can(readChat)`                                                                               | Moves that member's `lastReadId` forward (never back)                                    |
 
-Server → client: `chat:message` (also forecast system messages), `ai:message`, `chat:removed { tripId }` (M22, close the chat), `chat:state { tripId, readOnly }` (owner's plan changed, M25), `trip:updated { tripId, version }`, `trip:deleted { tripId }` (M21).
+Server → client: `chat:message` (also forecast system messages), `ai:message`, `chat:removed { tripId }` (M22, close the chat), `chat:state { tripId, readOnly }` (owner's plan changed, M25), `trip:updated { tripId, version }`, `trip:deleted { tripId }` (M21), `session:replaced` (M64). `syncCustomer` emits `chat:state` to every room of the owner's trips when the plan key changes.
 
+- **The trip page joins `trip:<id>` on mount**, whatever tab is open, so the Chat tab counter, `trip:updated`, `trip:deleted` and `chat:removed` (M22 on every tab) reach it.
 - **`can()` runs on every event**, so removal and the owner's downgrade apply to the next message on an open connection. On remove, leave, trip deletion and account deletion: `io.in('user:<id>').socketsLeave('trip:<id>')`, then `chat:removed`.
-- **Missed messages:** the client keeps the last message `_id`; on `connect` (also after a server restart) it re-joins and calls `GET /trips/:id/messages?after=<lastId>` (≤ 200), merging by `_id`. The first load uses `?before=` pages of 50.
-- **Unread counters:** `GET /trips` counts other senders' messages newer than `lastReadAt`, shared trips only, capped at 99.
-- **Limits:** 1,000 characters plus a 16 KB frame cap; `chatSend` is an in-memory bucket per user (it protects a live connection, which ends with the process anyway); unknown events are ignored.
+- **Missed messages:** the client keeps the last message `_id`; on `connect` (also after a server restart) it re-joins and calls `GET /trips/:id/messages?after=<lastId>` (≤ 200, with `hasMore`), repeating while `hasMore` is true, merging by `_id`. The first load uses `?before=` pages of 50; with unread messages it starts at `after=<lastReadId>` and the page loads older ones with `before=`.
+- **Unread counters:** `GET /trips` counts messages with `_id > lastReadId` and `sender` ≠ the reader (system and deleted users' messages count), shared trips only; counting stops at `chatUnreadMax + 1`, shown as "99+". `GET /trips/:id` adds the caller's `lastReadId` and unread count.
+- **Limits:** 1,000 characters (trimmed UTF-16 length, the same count on the client) plus a 16 KB frame cap; `chatSend` is an in-memory bucket per user (it protects a live connection, which ends with the process anyway); unknown events are ignored.
 
 ---
 
@@ -1248,7 +1272,7 @@ GitHub may also delay or skip runs, so alerts are best effort (brief 3.12).
 2. **The runner** fetches one forecast per location from Open-Meteo (`FORECAST_PARAMS`, ~1 request/s), skipping failures. Why the runner and not the server: decision 0005.
 3. **`POST /jobs/alerts/forecasts { forecasts: [{ key, daily }] }`** (≤ 500, each validated like §19.1). For every trip at that key, `alertService`:
    1. Compares each trip day with `alerts.lastDaily`. The first check only stores a baseline.
-   2. On a **significant change** (agreed 2026-12-02), builds a text such as "Forecast update: rain is now expected on Sat 14 Dec." A change is significant when, on a trip day, the rain probability crosses 50% (either way), the max temperature moves by 5 °C or more, or the weather turns to or from snow or storm.
+   2. On a **significant change** (agreed 2026-12-02), builds a text such as "Forecast update: rain is now expected on Sat, Dec 14." A change is significant when, on a trip day, the rain probability crosses 50% (either way), the max temperature moves by 5 °C or more, or the weather turns to or from snow or storm.
    3. Sends web push to the owner's subscriptions (404/410 removes that subscription); without subscriptions, the alert email (priority 3, 1 a day).
    4. On a shared trip, adds a system chat message (`sender: null`, `kind: 'system'`) and emits it.
    5. Stores the new `lastDaily` and `lastCheckedAt`, so a second run the same day sends nothing new.
@@ -1284,7 +1308,7 @@ The format exists today (Group 1); this makes it the rule.
 - **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12 or an upgrade prompt); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED`, `PARTNER_CANNOT_BUY_PLUS` (M43; the UI hides these actions).
 - **404:** `TRIP_NOT_FOUND` (M20 opening, M21 while editing); `CHECKOUT_SESSION_NOT_FOUND` (the success page goes to `/billing`, no message); `INVITEE_NOT_FOUND` (M13); `GEOCODE_NO_RESULTS` (M38).
 - **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `NO_BILLING_ACCOUNT` (M43; the UI hides the action); `ALREADY_VERIFIED`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`).
-- **429:** `RATE_LIMITED` (M3 on search, generic elsewhere); `DAILY_SEARCH_LIMIT` (M1, + M2 for unverified); `AI_DAILY_LIMIT` (M32a/M32b).
+- **429:** `RATE_LIMITED` (M3 on search, generic elsewhere); `DAILY_SEARCH_LIMIT` (M1, + M2 for unverified); `AI_DAILY_LIMIT` (M32a/M32b); `CHAT_RATE_LIMITED` (M62, `chatSend` burst, Socket.IO ack only).
 - **502/504:** `ATTRACTIONS_UPSTREAM`, `GEOCODE_UPSTREAM`, `UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE` → M35 on attractions, M37 on geocoding.
 - **503:** `AI_BUDGET_EXHAUSTED` (M34), `AI_UNAVAILABLE` (M34a), `OPENTRIPMAP_BUDGET_EXHAUSTED` (M35a), `GEOCODE_BUDGET_EXHAUSTED` (M37a), `EMAIL_BUDGET_EXHAUSTED` (M41), `EMAIL_UNAVAILABLE` (Brevo refused), `PAYMENTS_UNAVAILABLE` (M42).
 - **500:** `INTERNAL` → M43; `ACCOUNT_DELETION_INCOMPLETE` (account deletion stopped after `deletingAt` was set: the user stays locked out, the rest is finished by hand with `scripts/finish-deletions.js`) → the account settings spec's "closed, but not fully removed" text.

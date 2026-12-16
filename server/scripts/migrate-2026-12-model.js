@@ -16,7 +16,7 @@ const tripBackfill = [
           role: 'owner',
           addedAt: '$createdAt',
           seenAt: '$createdAt',
-          lastReadAt: null,
+          lastReadId: null,
           folder: null,
         },
       ],

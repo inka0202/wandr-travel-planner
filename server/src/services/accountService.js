@@ -4,9 +4,11 @@ import { ApiError } from '../utils/ApiError.js';
 import { revokeAllForUser } from '../utils/authTokens.js';
 import { removeAllOwned } from './tripService.js';
 import { cancelAll } from './billingService.js';
+import { anonymize } from './chatService.js';
+import { disconnectUser, memberRemoved } from '../socket/realtime.js';
 
 // Architecture §9.5 for what exists today. Later features add their steps here (placements,
-// chat "Deleted user", ratings, folders). Every step can be repeated without harm,
+// ratings, folders). Every step can be repeated without harm,
 // so scripts/finish-deletions.js can run the whole list again.
 const STEPS = [
   // From here on authenticate() and login refuse the user. An earlier date is kept.
@@ -14,6 +16,8 @@ const STEPS = [
     'lock',
     (id) => User.updateOne({ _id: id, deletingAt: null }, { $set: { deletingAt: new Date() } }),
   ],
+  // Closes open connections; authenticate() already refuses new ones.
+  ['sockets', (id) => disconnectUser(id)],
   // Before any data goes, so a Stripe failure can still be undone.
   [
     'stripe',
@@ -27,12 +31,19 @@ const STEPS = [
   // A membership change, not an access decision (§13.3). Not added to formerMembers.
   [
     'sharedTrips',
-    (id) =>
-      Trip.updateMany(
+    async (id) => {
+      const shared = await Trip.find({ 'members.user': id, owner: { $ne: id } })
+        .select('_id')
+        .lean();
+      await Trip.updateMany(
         { 'members.user': id, owner: { $ne: id } },
         { $pull: { members: { user: id } } },
-      ),
+      );
+      for (const { _id } of shared) memberRemoved(_id, id);
+    },
   ],
+  // Their messages in other people's trips stay and show "Deleted user".
+  ['messages', (id) => anonymize(id)],
   ['authTokens', (id) => revokeAllForUser(id)],
   ['user', (id) => User.deleteOne({ _id: id })],
 ];

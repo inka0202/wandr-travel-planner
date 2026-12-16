@@ -215,7 +215,7 @@ describe('migrate-2026-12-model', () => {
           role: 'owner',
           addedAt: createdAt,
           seenAt: createdAt,
-          lastReadAt: null,
+          lastReadId: null,
           folder: null,
         },
       ]);
