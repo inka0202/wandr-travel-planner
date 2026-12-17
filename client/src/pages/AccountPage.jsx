@@ -10,6 +10,7 @@ import DeleteAccountDialog from '@/components/account/DeleteAccountDialog';
 import { UpgradeButton } from '@/components/billing/UpgradeButton';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { displayNameChanged, normalizeDisplayName } from '@/lib/account';
+import { InstallButton } from '@/components/install/InstallButton';
 import { MESSAGES, errorMessage } from '@/lib/messages';
 
 function Section({ title, children }) {
@@ -198,7 +199,10 @@ function DeleteSection() {
 export default function AccountPage() {
   return (
     <div className="container max-w-2xl space-y-6 py-12">
-      <h1 className="font-serif text-4xl text-navy-900">{MESSAGES.ACCOUNT_TITLE}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-serif text-4xl text-navy-900">{MESSAGES.ACCOUNT_TITLE}</h1>
+        <InstallButton className="min-h-11" />
+      </div>
       <ProfileSection />
       <PlanSection />
       <PasswordSection />

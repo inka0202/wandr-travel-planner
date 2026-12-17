@@ -5,13 +5,7 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/fraunces';
 
-// 2. Leaflet CSS — must come BEFORE leaflet-fix.js
-import 'leaflet/dist/leaflet.css';
-
-// 3. Leaflet marker fix — must come AFTER the CSS import and BEFORE any component uses L.*
-import './lib/leaflet-fix';
-
-// 4. App CSS last — so Tailwind overrides take effect
+// 2. App CSS last — so Tailwind overrides take effect (Leaflet's CSS loads with the map)
 import './index.css';
 
 import App from './App.jsx';

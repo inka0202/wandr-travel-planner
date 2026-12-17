@@ -1,10 +1,12 @@
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
-import { useState, useEffect, useCallback, useId } from 'react';
+import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { useFetch } from '@/hooks/useFetch';
 import { useOnline } from '@/hooks/useOnline';
 import { listTrips } from '@/api/trips';
-import { deleteFolder, listFolders } from '@/api/folders';
+import { deleteFolder } from '@/api/folders';
+import { loadFolders, loadTrips } from '@/api/offline';
+import { formatDateTime } from '@/lib/dates';
 import { useAuth } from '@/contexts/AuthContext';
 import TripCard from '@/components/trips/TripCard';
 import { DraftBanner } from '@/components/trips/DraftBanner';
@@ -25,7 +27,7 @@ import { selectionFrom } from '@/lib/compare';
 
 const noFolders = async () => [];
 
-function TripGrid({ trips, onDeleted, onMove, offline, selectFor }) {
+function TripGrid({ trips, onDeleted, onMove, offline, selectFor, savedIds }) {
   return (
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {trips.map((trip) => (
@@ -36,6 +38,7 @@ function TripGrid({ trips, onDeleted, onMove, offline, selectFor }) {
           onMove={onMove}
           offline={offline}
           select={selectFor?.(trip)}
+          unavailable={Boolean(savedIds && !savedIds.has(trip._id))}
         />
       ))}
     </div>
@@ -48,15 +51,24 @@ export default function DashboardPage() {
   const online = useOnline();
 
   // A plan change (upgrade, downgrade) reloads both, so folders come and go without a logout.
-  const { data, isLoading, error, refetch } = useFetch(listTrips, [foldersOn]);
-  const folderFetch = useFetch(foldersOn ? listFolders : noFolders, [foldersOn]);
+  const userId = user?._id;
+  const { data, isLoading, error, refetch } = useFetch(
+    () => loadTrips(userId),
+    [foldersOn, userId],
+  );
+  const folderFetch = useFetch(foldersOn ? () => loadFolders(userId) : noFolders, [
+    foldersOn,
+    userId,
+  ]);
   const refetchFolders = folderFetch.refetch;
   const [trips, setTrips] = useState([]);
   const [folders, setFolders] = useState([]);
 
   useEffect(() => {
-    if (data) setTrips(data);
+    if (data) setTrips(data.trips);
   }, [data]);
+  const savedAt = data?.savedAt ?? null;
+  const savedIds = data?.savedIds ?? null;
   useEffect(() => {
     if (folderFetch.data) setFolders(folderFetch.data);
   }, [folderFetch.data]);
@@ -187,7 +199,16 @@ export default function DashboardPage() {
     });
   const showSections = foldersOn && folders.length > 0;
   const { sections, unsorted } = groupTrips(trips, showSections ? folders : []);
-  const offline = !online;
+  const offline = !online || Boolean(savedAt);
+  const wasOnline = useRef(online);
+  useEffect(() => {
+    if (online && !wasOnline.current) {
+      refetch();
+      refetchFolders();
+    }
+    wasOnline.current = online;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online]);
 
   return (
     <div className={selected ? 'container pb-36 pt-10' : 'container py-10'}>
@@ -198,6 +219,7 @@ export default function DashboardPage() {
             <CompareButton
               tripCount={ready ? trips.length : 0}
               onStart={() => navigate('?select=1')}
+              disabled={offline}
             />
           )}
           <NewFolderButton onCreate={() => setDialog({ kind: 'create' })} disabled={offline} />
@@ -206,6 +228,11 @@ export default function DashboardPage() {
           </Link>
         </div>
       </div>
+      {savedAt && (
+        <p className="-mt-6 mb-6 text-sm text-navy-700">
+          {MESSAGES.SAVED_ON_DEVICE(formatDateTime(savedAt))}
+        </p>
+      )}
       {foldersOn && offline && (
         <p role="status" className="-mt-4 mb-6 text-sm text-navy-700">
           {MESSAGES.OFFLINE}
@@ -251,6 +278,7 @@ export default function DashboardPage() {
           onMove={foldersOn ? openMove : undefined}
           offline={offline}
           selectFor={selectFor}
+          savedIds={savedIds}
         />
       )}
 
@@ -284,6 +312,7 @@ export default function DashboardPage() {
                   onMove={openMove}
                   offline={offline}
                   selectFor={selectFor}
+                  savedIds={savedIds}
                 />
               ) : (
                 <p className="text-navy-500">{MESSAGES.FOLDER_EMPTY}</p>
@@ -303,6 +332,7 @@ export default function DashboardPage() {
                 onMove={openMove}
                 offline={offline}
                 selectFor={selectFor}
+                savedIds={savedIds}
               />
             </FolderSection>
           )}

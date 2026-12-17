@@ -214,7 +214,7 @@ one trip draft on the device (`lib/tripDraft.js`), kept through login, registrat
 - **Dates show one day early in timezones west of UTC.** `new Date('2026-11-20')` is UTC midnight, so `toLocaleDateString` in the Americas shows Nov 19. This affects `fmtRange` (3 places) and `ForecastStrip`'s `formatDay`/`formatDate`. `SearchBar`'s `today()` uses `toISOString()` (a UTC date), so around midnight the date picker's minimum is off by one day. Fixed by chore/cleanup (§8 Group 3): `client/src/lib/dates.js`, also TripPage's "trip has passed" check.
 - On `TripPage`, weather loading and errors are not shown (just empty space). Delete failures in `TripPage` and `TripCard` are silent. _Fixed by `feature/trip-editing`: the forecast area always shows a state (loading, M36, M40, M40a); a failed delete shows M49 on the page and the card._
 - The router has no `errorElement`, so any render error shows React Router's default developer error screen. Fixed by chore/cleanup (§8 Group 3): `pages/ErrorPage.jsx`.
-- No code splitting: Leaflet and every page are in the main bundle. Open → Group 5. _The Assistant tab (`feature/ai-assistant`) and the comparison page (`feature/comparison`) are loaded only when opened; the rest is still open._
+- No code splitting: Leaflet and every page are in the main bundle. Open → Group 5. _Fixed by `feature/pwa`: every page but Home is a lazy route, and Leaflet (JS and CSS) loads with the first map; the Assistant tab and the comparison page were already lazy. The service worker precaches every chunk, so lazy pages still open offline._
 - Upstream failures were logged without the upstream status or reason (only `WEATHER_UPSTREAM` etc.), so production 502s couldn't be diagnosed. Fixed by fix/weather-upstream (§8, Phase 1).
 - Privacy: morgan `combined` logs the full request URL in production, so the search query (`q`), destination coords, `tz` and the client IP end up in the Render log. Separate from the upstream logging, which redacts these. Open → Group 5.
 - `TripPage` creates a new `Set` on every render, and `orangeMarker()` creates a new `divIcon` per marker per render, so all markers are re-created on every re-render. _Fixed by `feature/trip-editing`: icons built once, numbered markers cached per number, no `Set` per render._
@@ -266,7 +266,7 @@ one trip draft on the device (`lib/tripDraft.js`), kept through login, registrat
 
 - Express 5, React 19 + react-leaflet 5, Vite 6+/plugin-react, Tailwind 4, ESLint 10. Do them one at a time, each with CI green. _→ Group 5._
 - Consider httpOnly cookie auth plus token revocation, and a persistent cache or rate-limit store (Mongo TTL collection, or Upstash Redis free tier) if restarts become a real quota problem. _→ Group 4._
-- Lazy-load the map and pages with `React.lazy` to shrink the first bundle. _→ Group 5._
+- Lazy-load the map and pages with `React.lazy` to shrink the first bundle. _→ Group 5. Fixed by `feature/pwa` (lazy routes, Leaflet with the map)._
 
 ## 8. Fix plan
 
@@ -462,7 +462,6 @@ on 8 Dec (`docs/requirements.md` D3).
 - When touching those pages, before 6 Dec (`docs/requirements.md` NFR-D1, NFR-A5): responsive
   and accessibility fixes (ForecastStrip, sticky header, buttons inside links, 44 px touch
   targets, map catching touch scroll).
-- With the PWA: code splitting / React.lazy.
 - With the Vite major upgrade: move client tests to Vitest ≥ 4.1.12 (lifts the no-`@/`/no-JSX
   rule for tested code).
 - At the end: README. Say that VITE_API_BASE_URL must end with /api, and document the Render

@@ -59,8 +59,15 @@ export function useTripSocket(tripId, handlers) {
     for (const [event, fn] of Object.entries(listeners)) socket.on(event, fn);
     if (socket.connected) join();
 
+    // Back in an app the phone had paused: reconnect now, not at the next retry.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && !socket.connected) socket.connect();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
     return () => {
       alive = false;
+      document.removeEventListener('visibilitychange', onVisible);
       clearTimeout(retry);
       for (const [event, fn] of Object.entries(listeners)) socket.off(event, fn);
       if (socket.connected) socket.emit('chat:leave', { tripId });

@@ -352,3 +352,4 @@ Validators: `email` with the same chain as login (`isEmail().normalizeEmail()`, 
 - 2026-12-16: the **[once Chat]** / **[once Socket.IO]** criteria are built by `feature/group-chat`: new members are in the chat at once, remove/leave send `chat:removed` (M22 on the open page), former members' labels, "Deleted user" after account deletion, chat read-only on downgrade (M25).
 - 2026-12-16: still waiting: **[once AI]** (AI input closed for a Free collaborator, M33). The mobile "⋯" menu (§5.1) is still not built (with PWA).
 - 2026-12-16: the **[once AI]** criterion is built by `feature/ai-assistant`: a Free collaborator's AI input is closed with M33 (with **Upgrade to Wandr Plus** for an editor).
+- 2026-12-17: the mobile "⋯" menu (§5.1) is built by `feature/pwa`: below `sm` the trip page shows **Edit** (and **Plan with AI**) as buttons and puts **Share**, **Delete trip** and **Leave trip** in `ui/Menu`; offline these are disabled with "You're offline.".

@@ -23,7 +23,8 @@ reads the same token, which is simple with a Bearer token and awkward with a cro
 
 - **Keep the JWT in `localStorage`**, sent only in the `Authorization` header. No cookies, so no
   CSRF surface.
-- **Nothing else sensitive goes into browser storage** (NFR-S9).
+- **Nothing else sensitive goes into browser storage** (NFR-S9). One exception, with its own
+  rules: offline copies of trips in IndexedDB (decision 0007).
 - **Keep the XSS surface small**, which is what actually protects the token:
   - React escapes all rendered text; the client uses no `innerHTML`,
     `dangerouslySetInnerHTML` or `eval`.

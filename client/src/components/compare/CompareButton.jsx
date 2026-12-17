@@ -6,7 +6,7 @@ import { UpgradeButton } from '@/components/billing/UpgradeButton';
 import { useAuth } from '@/contexts/AuthContext';
 import { MESSAGES } from '@/lib/messages';
 
-export function CompareButton({ tripCount, onStart }) {
+export function CompareButton({ tripCount, onStart, disabled = false }) {
   const { plan } = useAuth();
   const [upsell, setUpsell] = useState(false);
   const hintId = useId();
@@ -21,7 +21,7 @@ export function CompareButton({ tripCount, onStart }) {
           variant="secondary"
           className="min-h-11"
           onClick={onStart}
-          disabled={tooFew}
+          disabled={tooFew || disabled}
           aria-describedby={tooFew ? hintId : undefined}
         >
           <Columns3 size={16} aria-hidden="true" /> {MESSAGES.COMPARE}

@@ -52,6 +52,11 @@ export function RatingsProvider({ summaries, readOnly = false, onToast, children
   );
 
   const confirmDelete = async () => {
+    if (!navigator.onLine) {
+      setActionError({ xid: deleting.xid, text: MESSAGES.M71 });
+      setDeleting(null);
+      return;
+    }
     setDeleteBusy(true);
     try {
       const { summary } = await deleteRating(deleting.xid);

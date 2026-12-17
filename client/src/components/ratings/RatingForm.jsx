@@ -38,6 +38,10 @@ export function RatingForm({ attraction, onClose }) {
 
   const save = async (event) => {
     event.preventDefault();
+    if (!navigator.onLine) {
+      setError(MESSAGES.M71);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {

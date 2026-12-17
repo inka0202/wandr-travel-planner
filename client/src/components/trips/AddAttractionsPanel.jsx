@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Plus, Check } from 'lucide-react';
 import { useFetch } from '@/hooks/useFetch';
+import { useOnline } from '@/hooks/useOnline';
 import { useAuth } from '@/contexts/AuthContext';
 import { getAttractions } from '@/api/attractions';
 import { Button } from '@/components/ui/Button';
@@ -22,6 +23,7 @@ export default function AddAttractionsPanel({
   const { plan, usage, setSearchesToday } = useAuth();
   // Dates are taken when the panel opens: every date change would otherwise be a new search.
   const [search, setSearch] = useState(null);
+  const online = useOnline();
 
   const results = useFetch(
     () =>
@@ -43,15 +45,18 @@ export default function AddAttractionsPanel({
 
   if (!search) {
     return (
-      <Button
-        type="button"
-        variant="secondary"
-        className="min-h-11"
-        disabled={!datesValid}
-        onClick={() => setSearch({ start, end })}
-      >
-        <Plus size={16} /> {MESSAGES.ADD_ATTRACTIONS}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          variant="secondary"
+          className="min-h-11"
+          disabled={!datesValid || !online}
+          onClick={() => setSearch({ start, end })}
+        >
+          <Plus size={16} /> {MESSAGES.ADD_ATTRACTIONS}
+        </Button>
+        {!online && <p className="text-sm text-navy-700">{MESSAGES.OFFLINE}</p>}
+      </div>
     );
   }
 

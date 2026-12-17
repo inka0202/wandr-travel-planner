@@ -267,4 +267,42 @@ describe('useFetch', () => {
     assert.equal(result.current.data, null);
     assert.equal(result.current.isLoading, false);
   });
+
+  it('a failed request runs again when the browser comes back online', async () => {
+    let calls = 0;
+    const { result } = renderHook(() =>
+      useFetch(async () => {
+        calls++;
+        if (calls === 1) throw new Error('Network Error');
+        return 'fresh';
+      }, []),
+    );
+    await flush();
+    assert.ok(result.current.error);
+    await act(async () => window.dispatchEvent(new window.Event('online')));
+    await flush();
+    assert.equal(calls, 2);
+    assert.equal(result.current.data, 'fresh');
+    assert.equal(result.current.error, null);
+    // Once it worked, coming online again doesn't fetch again.
+    await act(async () => window.dispatchEvent(new window.Event('online')));
+    await flush();
+    assert.equal(calls, 2);
+  });
+
+  it('a skipped fetch is not run by coming online', async () => {
+    let calls = 0;
+    renderHook(() =>
+      useFetch(
+        async () => {
+          calls++;
+        },
+        [],
+        { skip: true },
+      ),
+    );
+    await act(async () => window.dispatchEvent(new window.Event('online')));
+    await flush();
+    assert.equal(calls, 0);
+  });
 });

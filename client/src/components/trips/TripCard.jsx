@@ -11,7 +11,8 @@ import { unreadLabel } from '@/lib/chat';
 import { useAuth } from '@/contexts/AuthContext';
 
 // onMove only when the page offers folders; select only while picking trips to compare.
-export default function TripCard({ trip, onDeleted, onMove, offline, select }) {
+// unavailable: offline and no copy on this device.
+export default function TripCard({ trip, onDeleted, onMove, offline, select, unavailable }) {
   const [confirming, setConfirming] = useState(false);
   const { plan } = useAuth();
   const maxUnread = plan?.fixed.chatUnreadMax;
@@ -19,13 +20,19 @@ export default function TripCard({ trip, onDeleted, onMove, offline, select }) {
   const isOwner = trip.role === 'owner';
   const menuItems = [
     onMove && { label: MESSAGES.MOVE_TO_FOLDER, onSelect: () => onMove(trip), disabled: offline },
-    isOwner && { label: MESSAGES.DELETE_TRIP, onSelect: () => setConfirming(true), danger: true },
+    isOwner && {
+      label: MESSAGES.DELETE_TRIP,
+      onSelect: () => setConfirming(true),
+      disabled: offline,
+      danger: true,
+    },
   ].filter(Boolean);
 
   return (
     <article
       className={clsx(
         'flex flex-col rounded-2xl bg-white shadow-card',
+        unavailable && 'opacity-60',
         select?.checked && 'ring-2 ring-orange-600',
       )}
     >
@@ -83,12 +90,16 @@ export default function TripCard({ trip, onDeleted, onMove, offline, select }) {
         </p>
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-3">
-          <Link
-            to={`/trips/${trip._id}`}
-            className="text-sm font-medium text-orange-700 hover:text-orange-800"
-          >
-            View trip →
-          </Link>
+          {unavailable ? (
+            <p className="text-sm text-navy-700">{MESSAGES.M82a}</p>
+          ) : (
+            <Link
+              to={`/trips/${trip._id}`}
+              className="text-sm font-medium text-orange-700 hover:text-orange-800"
+            >
+              View trip →
+            </Link>
+          )}
           {menuItems.length > 0 && (
             <Menu label={MESSAGES.TRIP_ACTIONS} items={menuItems} className="-mr-2" />
           )}
