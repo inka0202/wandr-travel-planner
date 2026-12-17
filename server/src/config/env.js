@@ -52,4 +52,6 @@ export const env = {
   STRIPE_PRICE_PLUS_MONTHLY: process.env.STRIPE_PRICE_PLUS_MONTHLY,
   STRIPE_PRICE_PLUS_YEARLY: process.env.STRIPE_PRICE_PLUS_YEARLY,
   STRIPE_TEST_MODE: (process.env.STRIPE_SECRET_KEY ?? '').startsWith('sk_test_'),
+  // Lazy: without it GET /push/key answers PUSH_UNAVAILABLE.
+  VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
 };

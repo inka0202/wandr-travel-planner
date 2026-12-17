@@ -29,6 +29,8 @@ export const TEST_OTM_KEY = 'test-opentripmap-key';
 export const TEST_BREVO_KEY = 'test-brevo-key';
 export const TEST_GEMINI = Object.freeze({ key: 'test-gemini-key', model: 'gemini-test-model' });
 export const TEST_EMAIL_FROM = 'noreply@wandr.test';
+// A real P-256 public key shape: 65 bytes, base64url without padding.
+export const TEST_VAPID_PUBLIC_KEY = Buffer.alloc(65, 4).toString('base64url');
 export const TEST_STRIPE = Object.freeze({
   secretKey: 'sk_test_wandr_fake_key',
   webhookSecret: 'whsec_wandr_test_secret',
@@ -82,6 +84,7 @@ export const startTestApp = async ({ nodeEnv = 'test', env = {}, sockets = false
     STRIPE_WEBHOOK_SECRET: TEST_STRIPE.webhookSecret,
     STRIPE_PRICE_PLUS_MONTHLY: TEST_STRIPE.priceMonthly,
     STRIPE_PRICE_PLUS_YEARLY: TEST_STRIPE.priceYearly,
+    VAPID_PUBLIC_KEY: TEST_VAPID_PUBLIC_KEY,
     ...env,
   });
 

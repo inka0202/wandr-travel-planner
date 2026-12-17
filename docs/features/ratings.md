@@ -250,7 +250,7 @@ Delivered as one branch, two PRs: **server** first; **client** after the server 
   - `email-verification.md`: unverified users are blocked from rating with M10 and get **Resend verification email** next to it.
   - `account-settings.md`: account deletion deletes ratings (the `ratings` step).
   - `search-limits.md`: `/attractions` returns rating averages (architecture §11.3 step 6; placements still wait).
-- `CLAUDE.md`: a Ratings line in the server and client architecture.
+- Project notes: a Ratings line in the server and client architecture.
 
 ### 7.5 Left for later
 
@@ -268,5 +268,5 @@ Delivered as one branch, two PRs: **server** first; **client** after the server 
 ## 9. Progress log ← what's done, what's left
 
 - 2026-12-16: spec written (draft).
-- 2026-12-16: server part built: `Rating` model and indexes (in the sync-indexes list), `utils/ratingInput.js`, `ratingService` (guard test), `middleware/requireAccount.js`, `/ratings` routes with `ratingsLimiter`, ratings in `/attractions` after the cache, the `ratings` step in account deletion, the AI `getRatings` tool and prompt rule, `reviewCounterFromChars` in `/me` `plan.fixed`. Architecture (C16, §1.3, §8.3, §9.2, §12, §13.2, §13.5) and CLAUDE.md updated. 674 server tests. A review sent as anything but text is `VALIDATION_ERROR`.
+- 2026-12-16: server part built: `Rating` model and indexes (in the sync-indexes list), `utils/ratingInput.js`, `ratingService` (guard test), `middleware/requireAccount.js`, `/ratings` routes with `ratingsLimiter`, ratings in `/attractions` after the cache, the `ratings` step in account deletion, the AI `getRatings` tool and prompt rule, `reviewCounterFromChars` in `/me` `plan.fixed`. Architecture (C16, §1.3, §8.3, §9.2, §12, §13.2, §13.5) and the project notes updated. 674 server tests. A review sent as anything but text is `VALIDATION_ERROR`.
 - 2026-12-16: client part built: `lib/ratings.js` (line, labels, sort, counter, `rateAction`, dates; tested under three `TZ`), `api/ratings.js`, `hooks/useRatingSummaries`, `components/ratings/` (`RatingsProvider` with the Reviews panel, form, M72/M10 prompt and M69 confirm; `RatingControls`, `StarInput`), `Dialog` `sheet` layouts (bottom sheet on phones; side panel or centred box on md+), ratings in the search list, both map popups, the trip page (read-only view; not in the editor or Add attractions), the public link page (text only) and AI cards. Search list sort **Default** · **Rating**. Architecture §6.17 and `messages.js` (M68–M72 and the other texts; `RATING_STARS_INVALID`, `REVIEW_TOO_LONG`, `PARTNER_NO_RATINGS` mapped). An edit can't be saved until the old review text has loaded, so a failed load never wipes it. 271 client tests.

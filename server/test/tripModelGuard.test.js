@@ -111,3 +111,13 @@ describe('Folder model guard', () => {
     assert.deepEqual(offenders, []);
   });
 });
+
+describe('Push subscription guard', () => {
+  it('only pushService reads or writes pushSubscriptions', () => {
+    const offenders = sourceFiles(src)
+      .map((file) => path.relative(src, file).split(path.sep).join('/'))
+      .filter((rel) => !['services/pushService.js', 'models/User.js'].includes(rel))
+      .filter((rel) => /\bpushSubscriptions\b/.test(fs.readFileSync(path.join(src, rel), 'utf8')));
+    assert.deepEqual(offenders, []);
+  });
+});

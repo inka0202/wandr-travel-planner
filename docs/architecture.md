@@ -187,6 +187,8 @@ Only **owned** trips count; trips shared with the user never do. How a trip was 
 | Trip length                     | up to 30 days (start and end day both counted); start at most 2 years ahead                  | Existing   |
 | Attractions per trip            | 50                                                                                           | Existing   |
 | Comparison comfort range        | 18–24 °C: the average daily high closest to it is best (0 inside the range)                  | **New**    |
+| Trips saved on a device         | 10, the least recently opened is dropped first (PWA, offline reading)                        | **New**    |
+| Push subscriptions              | 5 devices per user; a new one replaces the oldest                                            | **New**    |
 
 Burst limits (too many requests in 15 minutes, login and registration attempts, resending verification) protect against abuse. They are the same for every plan, don't use up daily limits, and are set in the technical part (§12), not per plan. (Where §3.2 lives is decided in §10.1.)
 
@@ -906,7 +908,7 @@ The budgets bound the largest collections: geocoding cache ≤ ~56,000 entries u
 `DELETE /account` needs the password. Every step is idempotent, so a failed deletion can be retried:
 
 1. Set `deletingAt`. `authenticate()` now rejects the user (no login, no socket).
-2. **Stripe:** cancel an active subscription at once, no proration or refund. If Stripe fails: clear `deletingAt`, 503 `PAYMENTS_UNAVAILABLE` (M42).
+2. **Stripe:** cancel an active subscription at once, no proration or refund. If Stripe fails: clear `deletingAt`, 503 `PAYMENTS_UNAVAILABLE` (M42), `PUSH_UNAVAILABLE` (`GET /push/key` without VAPID settings; the alerts switch falls back to email).
 3. **Placements** holding a place become `ended_early`, no refund (C19, M31b).
 4. **Owned trips:** emit `trip:deleted` (M21), delete their messages and AI messages, then the trip.
 5. **Shared trips:** remove the user from `members`; their messages get `sender: null` and their AI questions `author: null` ("Deleted user"). Not added to `formerMembers`.
@@ -946,7 +948,7 @@ export const PLANS = Object.freeze({
 
 export const LIMITS = Object.freeze({
   chatMessageMaxChars: 1000, chatCounterFromChars: 900, chatPageSize: 50, chatCatchUpMax: 200, chatUnreadMax: 99, socketsPerUser: 5, socketFrameMaxBytes: 16 * 1024, chatClientIdMaxChars: 64, aiMessageMaxChars: 2000, reviewMaxChars: 500, ratingMin: 1, ratingMax: 5,
-  tripTitleMaxChars: 100, attractionsPerTrip: 50, compareComfortC: { min: 18, max: 24 }, verifyTokenHours: 24, resetTokenMinutes: 30,
+  tripTitleMaxChars: 100, attractionsPerTrip: 50, compareComfortC: { min: 18, max: 24 }, offlineTrips: 10, pushSubscriptionsPerUser: 5, verifyTokenHours: 24, resetTokenMinutes: 30,
   placement: { days: 30, placesPerCity: 3, reviewDays: 7, reminderDaysBefore: 3, checkoutHoldMinutes: 30 },
   alertEmailsPerDay: 1, aiTripPrompt: { perSearch: 1, notNowPerSession: 2 },
   aiToolRoundsMax: 3, aiHistoryMessages: 10, geocodeNotFoundTtlHours: 24,
@@ -1440,7 +1442,7 @@ A client test checks that every code the server can raise has a text in `message
 | `STRIPE_WEBHOOK_SECRET`                          | lazy     | CLI secret in development, Dashboard endpoint secret on Render                            |
 | `STRIPE_PRICE_PLUS_MONTHLY`, `STRIPE_PRICE_PLUS_YEARLY`, `STRIPE_PRICE_PLACEMENT` | lazy | Test-mode price IDs                                          |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`                 | lazy     | The exact Gemini 3.5 Flash Lite model ID (C21)                                            |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | lazy | `VAPID_SUBJECT` = `CLIENT_ORIGIN` (no published contact email, D5)                          |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | lazy | Public key: without it `GET /push/key` answers 503 `PUSH_UNAVAILABLE`. The private key and subject come with sending (forecast alerts). `VAPID_SUBJECT` = `CLIENT_ORIGIN` (no published contact email, D5) |
 | `JOBS_TOKEN`                                     | lazy     | ≥ 32 chars; unset → job routes 404                                                        |
 
 **Client** (Vercel): only `VITE_API_BASE_URL`, unchanged. The Socket.IO origin derives from it; the VAPID public key comes from `GET /api/push/key`; Stripe URLs come from the server.

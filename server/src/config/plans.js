@@ -101,6 +101,10 @@ export const LIMITS = deepFreeze({
   attractionsPerTrip: 50,
   // Comparison: the best average daily high is the one closest to this.
   compareComfortC: { min: 18, max: 24 },
+  // Trips the app keeps on a device for offline reading; the least recently opened goes first.
+  offlineTrips: 10,
+  // A new device past this replaces the oldest.
+  pushSubscriptionsPerUser: 5,
   formerMembersPerTrip: 50,
   verifyTokenHours: 24,
   resetTokenMinutes: 30,

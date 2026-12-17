@@ -39,6 +39,19 @@ const userSchema = new mongoose.Schema(
       endedAt: Date,
       syncedAt: Date,
     },
+    // Written only by services/pushService.js.
+    pushSubscriptions: {
+      type: [
+        {
+          _id: false,
+          endpoint: { type: String, required: true },
+          p256dh: { type: String, required: true },
+          auth: { type: String, required: true },
+          createdAt: { type: Date, required: true },
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,
@@ -47,6 +60,7 @@ const userSchema = new mongoose.Schema(
         delete ret.passwordHash;
         delete ret.tokenVersion;
         delete ret.stripe;
+        delete ret.pushSubscriptions;
         delete ret.__v;
         return ret;
       },
