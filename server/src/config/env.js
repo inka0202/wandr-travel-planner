@@ -54,4 +54,8 @@ export const env = {
   STRIPE_TEST_MODE: (process.env.STRIPE_SECRET_KEY ?? '').startsWith('sk_test_'),
   // Lazy: without it GET /push/key answers PUSH_UNAVAILABLE.
   VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
+  // Lazy: without it (or the public key) alerts go by email.
+  VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
+  // Lazy: unset or shorter than 32 characters, the job routes answer 404.
+  JOBS_TOKEN: process.env.JOBS_TOKEN,
 };

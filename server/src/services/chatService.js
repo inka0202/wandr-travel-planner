@@ -22,6 +22,9 @@ export const send = async ({ tripId, userId, text, clientId }) => {
   }
 };
 
+export const postSystem = async ({ tripId, text }) =>
+  (await Message.create({ trip: tripId, sender: null, kind: 'system', text })).toObject();
+
 const page = async (filter, sort, limit) => {
   const found = await Message.find(filter)
     .sort({ _id: sort })

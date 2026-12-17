@@ -49,6 +49,26 @@ const shareLinkSchema = new mongoose.Schema(
   { _id: false },
 );
 
+// What the owner and the chat last heard about a trip day; null = no reference yet.
+const alertReferenceSchema = new mongoose.Schema(
+  {
+    rain: { type: Boolean, default: null },
+    tempMax: { type: Number, default: null },
+    snow: { type: Boolean, default: null },
+    storm: { type: Boolean, default: null },
+  },
+  { _id: false },
+);
+
+const alertDaySchema = new mongoose.Schema(
+  {
+    date: { type: String, required: true },
+    owner: { type: alertReferenceSchema, default: null },
+    chat: { type: alertReferenceSchema, default: null },
+  },
+  { _id: false },
+);
+
 const tripSchema = new mongoose.Schema(
   {
     // Replaced by owner + members; written until the contract step.
@@ -112,6 +132,12 @@ const tripSchema = new mongoose.Schema(
     version: { type: Number, default: 0, min: 0 },
     alerts: {
       enabled: { type: Boolean, default: false },
+      // Set on every turn on; the job saves only if it is still the same.
+      since: { type: Date, default: null },
+      // The owner's subscription at the last run; another one starts a new baseline.
+      planRef: { type: String, default: null },
+      days: { type: [alertDaySchema], default: [] },
+      lastCheckedAt: { type: Date, default: null },
     },
     copiedFrom: { type: ObjectId, ref: 'Trip', default: null },
   },

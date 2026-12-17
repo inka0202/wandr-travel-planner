@@ -116,6 +116,16 @@ export const LIMITS = deepFreeze({
     checkoutHoldMinutes: 30,
   },
   alertEmailsPerDay: 1,
+  alerts: {
+    rainExpectedPct: 60,
+    rainNotExpectedPct: 40,
+    // Only for a first reference between the two thresholds.
+    rainBaselineSplitPct: 50,
+    tempDeltaC: 5,
+    maxLocations: 500,
+    changesInWords: 2,
+    pushTtlHours: 24,
+  },
   aiTripPrompt: { perSearch: 1, notNowPerSession: 2 },
   aiToolRoundsMax: 3,
   aiHistoryMessages: 10,

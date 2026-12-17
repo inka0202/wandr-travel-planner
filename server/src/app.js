@@ -26,6 +26,8 @@ app.post(
   express.raw({ type: 'application/json', limit: '512kb' }),
   stripeWebhook,
 );
+// Up to 500 forecasts from the alert job; the parser below skips a parsed body.
+app.use('/api/jobs', express.json({ limit: '512kb' }));
 app.use(express.json({ limit: '100kb' }));
 app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 

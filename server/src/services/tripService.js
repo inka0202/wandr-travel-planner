@@ -169,6 +169,42 @@ export const update = async ({ ctx, version, fields }) => {
   throw new ApiError(409, 'Trip was changed by someone else', 'TRIP_VERSION_CONFLICT');
 };
 
+// On: a new `since` and no references, so the next run only stores a baseline.
+export const setAlerts = async ({ ctx, enabled }) => {
+  const set = enabled
+    ? { 'alerts.enabled': true, 'alerts.since': new Date(), 'alerts.planRef': null }
+    : { 'alerts.enabled': false };
+  const updated = await Trip.findOneAndUpdate(
+    { _id: ctx.trip._id, owner: ctx.actor._id },
+    { $set: { ...set, 'alerts.days': [] } },
+    { new: true },
+  );
+  if (!updated) throw new ApiError(404, 'Trip not found', 'TRIP_NOT_FOUND');
+  return updated;
+};
+
+const ALERT_FIELDS = 'owner title destination startDate endDate members.user alerts';
+
+// Loose UTC dates; the forecast decides which days are checked.
+export const alertCandidates = ({ from, to }) =>
+  Trip.find({ 'alerts.enabled': true, endDate: { $gte: from }, startDate: { $lte: to } })
+    .select(ALERT_FIELDS)
+    .lean();
+
+// Skipped when alerts were turned off or on again since the trip was loaded.
+export const saveAlertState = (trip, { days, planRef, checkedAt }) =>
+  Trip.updateOne(
+    { _id: trip._id, 'alerts.enabled': true, 'alerts.since': trip.alerts.since ?? null },
+    { $set: { 'alerts.days': days, 'alerts.planRef': planRef, 'alerts.lastCheckedAt': checkedAt } },
+  );
+
+const liveAlerts = (from) => ({ 'alerts.enabled': true, endDate: { $gte: from } });
+
+export const hasLiveAlerts = async (ownerId, from) =>
+  Boolean(await Trip.exists({ owner: ownerId, ...liveAlerts(from) }));
+
+export const ownersWithLiveAlerts = (from) => Trip.distinct('owner', liveAlerts(from));
+
 // The one path that deletes a trip, so later cascades (folders) are added here once and
 // apply to both "Delete trip" and account deletion. Null if it was already gone.
 // Messages go first, so a failure in between never leaves messages without their trip.

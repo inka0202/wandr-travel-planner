@@ -118,3 +118,10 @@ export const aiLimiter = rateLimit({
   },
   ...common('ai'),
 });
+
+// Before the token check, so guessing the token is counted too.
+export const jobsLimiter = rateLimit({
+  ...BURST.jobs,
+  message: limited('Too many requests. Try again later.'),
+  ...common('jobs'),
+});

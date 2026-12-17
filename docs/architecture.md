@@ -1131,7 +1131,7 @@ Today's `MemoryStore` resets on every Render restart (audit §5). `middleware/ra
 | `ai`                 | user      | 10 / 5 min                             | `POST /trips/:id/ai/messages`             |
 | `billing`            | user      | 10 / 15 min                            | checkout, sync, portal                    |
 | `socketConnect`      | IP        | 20 / min                               | Socket.IO handshake                       |
-| `jobs`               | token     | 30 / h                                 | `/jobs/*`                                 |
+| `jobs`               | IP        | 30 / h, before the token check         | `/jobs/*`                                 |
 | `chatSend`           | user      | 10 / 10 s (memory, §18)                | `chat:send`                               |
 
 Tests keep a fresh IP per test and the real limits; `trips` and `register` get tests when they move to the store (audit §8 Group 4).
@@ -1383,7 +1383,7 @@ There are no drafts. "Plan with AI" saves an AI trip at once: `POST /trips { …
 
 ## 20. Background jobs
 
-Render's free plan has no cron, so GitHub Actions calls protected endpoints. Scripts live in `scripts/jobs/` (Node 22 `fetch`, no dependencies).
+Render's free plan has no cron, so GitHub Actions calls protected endpoints. Scripts live in `server/scripts/jobs/` (Node 22 `fetch`, no dependencies; the alerts runner reuses the pure `FORECAST_PARAMS`).
 
 | Workflow                            | Schedule                                                   | Calls                                                                   |
 | ----------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -1475,7 +1475,7 @@ A client test checks that every code the server can raise has a text in `message
 | `STRIPE_WEBHOOK_SECRET`                          | lazy     | CLI secret in development, Dashboard endpoint secret on Render                            |
 | `STRIPE_PRICE_PLUS_MONTHLY`, `STRIPE_PRICE_PLUS_YEARLY`, `STRIPE_PRICE_PLACEMENT` | lazy | Test-mode price IDs                                          |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`                 | lazy     | The exact Gemini 3.5 Flash Lite model ID (C21)                                            |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | lazy | One pair per environment (`npx web-push generate-vapid-keys`). Without the public key `GET /push/key` answers 503 `PUSH_UNAVAILABLE`; without either, the alert job sends no push and falls back to the digest email. The VAPID subject is `CLIENT_ORIGIN` (no published contact email, D5), so it has no variable of its own |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | lazy | One pair per environment (`npx web-push generate-vapid-keys`). Without the public key `GET /push/key` answers 503 `PUSH_UNAVAILABLE`; without either, the alert job sends no push and falls back to the digest email. The VAPID subject is the first `https://` origin in `CLIENT_ORIGIN` (no published contact email, D5), so it has no variable of its own; without one (local development) push is off |
 | `JOBS_TOKEN`                                     | lazy     | ≥ 32 chars; unset → job routes 404                                                        |
 
 **Client** (Vercel): only `VITE_API_BASE_URL`, unchanged. The Socket.IO origin derives from it; the VAPID public key comes from `GET /api/push/key`; Stripe URLs come from the server.
