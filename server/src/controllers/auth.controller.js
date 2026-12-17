@@ -39,6 +39,7 @@ const UI_LIMITS = Object.freeze({
   tripMaxYearsAhead: LIMITS.tripMaxYearsAhead,
   attractionsPerTrip: LIMITS.attractionsPerTrip,
   compareComfortC: LIMITS.compareComfortC,
+  offlineTrips: LIMITS.offlineTrips,
 });
 
 export const register = asyncHandler(async (req, res) => {

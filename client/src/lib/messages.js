@@ -278,6 +278,12 @@ export const MESSAGES = Object.freeze({
   M79: (min, max) =>
     `Some of these trips are no longer available. Pick ${min} or ${max} trips to compare.`,
   M80: "Couldn't load the comparison.",
+
+  // Installable app (PWA)
+  M81: "You're offline. You can still open trips you've viewed on this device.",
+  M82: "This trip isn't saved on this device. Open it once while you're online to read it offline.",
+  M82a: 'Not saved on this device',
+  M83: 'A new version of Wandr is available.',
   COMPARE: 'Compare',
   COMPARE_TRIPS: 'Compare trips',
   CHANGE_TRIPS: 'Change trips',
