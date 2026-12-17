@@ -166,6 +166,23 @@ describe('PATCH /trips/:id/alerts', () => {
     assert.equal(off.body.alerts.window, 'ended');
   });
 
+  it("the stored alert state never leaves the server, only the owner's switch", async () => {
+    const owner = await plusUser();
+    const editor = await newUser();
+    const trip = await dbTrip(owner, { members: [[editor, 'editor']] });
+    await Trip.updateOne(
+      { _id: trip._id },
+      { $set: { 'alerts.planRef': 'sub_secret', 'alerts.days': [{ date: isoDay(1) }] } },
+    );
+    for (const user of [owner, editor]) {
+      const one = await user.get(`/api/trips/${trip._id}`);
+      const list = await user.get('/api/trips');
+      assert.equal(one.body.trip.alerts, undefined);
+      assert.equal(list.body.trips[0].alerts, undefined);
+      assert.ok(!JSON.stringify([one.body, list.body]).includes('sub_secret'));
+    }
+  });
+
   it('only a real boolean is accepted', async () => {
     const owner = await plusUser();
     const trip = await dbTrip(owner, { alerts: false });
