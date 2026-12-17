@@ -28,3 +28,8 @@ export const makeAiTrip = async (id) => {
   const { data } = await api.post(`/trips/${id}/ai`);
   return data.trip;
 };
+
+export const compareTrips = async (ids) => {
+  const { data } = await api.get('/trips/compare', { params: { ids: ids.join(',') } });
+  return data.trips;
+};

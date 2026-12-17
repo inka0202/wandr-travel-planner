@@ -97,6 +97,18 @@ describe('messages match the architecture doc word for word', () => {
       STARS: M.STARS('[n]'),
       REVIEW_COUNTER: M.REVIEW_COUNTER('[n]', 500),
       TRIP_COUNT: M.TRIP_COUNT('[n]'),
+      COMPARE_SELECT: M.COMPARE_SELECT('[min]', '[max]'),
+      COMPARE_SELECTED: M.COMPARE_SELECTED('[n]', '[max]'),
+      COMPARE_MAX: M.COMPARE_MAX('[max]'),
+      COMPARE_NEED: M.COMPARE_NEED('[min]'),
+      COMPARE_COMFORT: M.COMPARE_COMFORT('[min]', '[max]'),
+      FORECAST_PART: M.FORECAST_PART('[n]', '[m]'),
+      TEMP_CELL: M.TEMP_CELL('[high]', '[low]'),
+      TEMP_LABEL: M.TEMP_LABEL('[high]', '[low]'),
+      RAIN_CELL: M.RAIN_CELL('[n]'),
+      WIND_CELL: M.WIND_CELL('[n]'),
+      PLACES: M.PLACES('[n]'),
+      RATED_PLACES: M.RATED_PLACES('[k]', '[n]'),
     };
     for (const [key, value] of named) {
       const text = samples[key] ?? value;

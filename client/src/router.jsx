@@ -45,6 +45,10 @@ export const router = createBrowserRouter([
             children: [
               { path: 'trips', element: <DashboardPage /> },
               { path: 'trips/:id', element: <TripPage /> },
+              {
+                path: 'compare',
+                lazy: async () => ({ Component: (await import('@/pages/ComparePage')).default }),
+              },
               { path: 'account', element: <AccountPage /> },
               { path: 'billing', element: <BillingPage /> },
               { path: 'billing/success', element: <BillingSuccessPage /> },
