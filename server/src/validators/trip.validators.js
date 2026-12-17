@@ -1,8 +1,9 @@
-import { body, param } from 'express-validator';
+import { body, param, query } from 'express-validator';
 import { checkStartDate, checkEndDate } from '../utils/tripDates.js';
 import { rule } from './rule.js';
 import { isValidTimeZone } from '../utils/timezone.js';
-import { LIMITS } from '../config/plans.js';
+import { LIMITS, PLANS } from '../config/plans.js';
+import { planKeyOf } from '../utils/plan.js';
 
 const MAX_ATTRACTIONS = LIMITS.attractionsPerTrip;
 
@@ -124,4 +125,26 @@ export const updateTripValidator = [
     .custom(uniqueXids)
     .withMessage('Each attraction can be in a trip only once'),
   ...tripContent,
+];
+
+const OBJECT_ID = /^[a-f\d]{24}$/i;
+
+// Runs after requireFeature('compare'), so the plan has a range.
+export const compareValidator = [
+  query('ids')
+    .isString()
+    .withMessage('ids is required')
+    .bail()
+    .customSanitizer((v) => v.split(','))
+    .custom((ids) => ids.every((id) => OBJECT_ID.test(id)))
+    .withMessage('Invalid trip id')
+    .bail()
+    .custom((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length)
+    .withMessage('Each trip can be compared only once')
+    .bail()
+    .custom((ids, { req }) => {
+      const { min, max } = PLANS[planKeyOf(req.user)].compare;
+      return ids.length >= min && ids.length <= max;
+    })
+    .withMessage('Wrong number of trips'),
 ];

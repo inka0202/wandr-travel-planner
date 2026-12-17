@@ -27,6 +27,8 @@ const filled = {
   M68a: M.M68a('[n]'),
   M73a: M.M73a('[n]'),
   M76: M.M76('[n]'),
+  M78: M.M78('[min]', '[max]'),
+  M79: M.M79('[min]', '[max]'),
 };
 
 describe('messages match the architecture doc word for word', () => {

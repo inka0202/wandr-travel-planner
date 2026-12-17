@@ -34,6 +34,17 @@ export const summaries = async (xids, user) => {
   );
 };
 
+// Unrounded, unlike summaries().
+export const totals = async (xids) => {
+  const unique = [...new Set(xids)];
+  if (!unique.length) return new Map();
+  const groups = await Rating.aggregate([
+    { $match: { xid: { $in: unique } } },
+    { $group: { _id: '$xid', sum: { $sum: '$rating' }, count: { $sum: 1 } } },
+  ]);
+  return new Map(groups.map((g) => [g._id, { sum: g.sum, count: g.count }]));
+};
+
 const summaryOf = async (xid, user) => (await summaries([xid], user)).get(xid) ?? NO_SUMMARY;
 
 // Literal values, so a review that starts with "$" is never read as a field path.

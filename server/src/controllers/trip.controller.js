@@ -1,7 +1,10 @@
 import { asyncHandler } from '../utils/asyncHandler.js';
 import * as tripService from '../services/tripService.js';
-import { accessSummary } from '../access/can.js';
-import { tripDetails } from '../services/tripView.js';
+import { accessSummary, can } from '../access/can.js';
+import { loadTripAccess } from '../access/tripAccess.js';
+import { tripDetails, comparisonViews } from '../services/tripView.js';
+import { totals as ratingTotals } from '../services/ratingService.js';
+import { ApiError } from '../utils/ApiError.js';
 import { chatSummary } from '../services/chatService.js';
 import { tripSummary as aiSummary } from '../services/aiService.js';
 import { ids as folderIdsOf } from '../services/folderService.js';
@@ -62,6 +65,22 @@ export const createTrip = asyncHandler(async (req, res) => {
 export const listTrips = asyncHandler(async (req, res) => {
   const folderIds = PLANS[planKeyOf(req.user)].folders ? await folderIdsOf(req.user._id) : null;
   const trips = await tripService.listForUser(req.user, { folderIds });
+  res.json({ trips });
+});
+
+// Someone else's trip answers like a missing one.
+export const compareTrips = asyncHandler(async (req, res) => {
+  const entries = await Promise.all(
+    req.query.ids.map(async (id) => {
+      const ctx = await loadTripAccess({ tripId: id, user: req.user });
+      const result = await can(ctx, 'compare');
+      if (result.ok) return { id, trip: ctx.trip, role: ctx.role };
+      if (result.status === 404) return { id };
+      throw new ApiError(result.status, 'Trip action denied: compare', result.code);
+    }),
+  );
+  const xids = entries.flatMap((e) => (e.trip?.savedAttractions ?? []).map((a) => a.xid));
+  const trips = await comparisonViews(entries, await ratingTotals(xids));
   res.json({ trips });
 });
 

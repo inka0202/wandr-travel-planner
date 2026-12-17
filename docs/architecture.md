@@ -141,7 +141,7 @@ The user's access to trips other people own depends on **those owners'** plans, 
 
 - Their roles in other trips don't change. An editor in a Plus owner's trip can still edit and chat.
 - They can no longer send AI messages there (a Free allowance only works in the user's own AI trip).
-- Their folders are hidden with every trip in them, shared ones included; nothing is cleared, so on upgrade shared trips are back in their folders (§2.2, decided 2026-12-16). Shared trips leave their comparisons, like everything else.
+- Their folders are hidden with every trip in them, shared ones included; nothing is cleared, so on upgrade shared trips are back in their folders (§2.2, decided 2026-12-16). Comparison stops, shared trips included; comparisons are not stored, so nothing is lost (comparison spec K1).
 
 ---
 
@@ -186,6 +186,7 @@ Only **owned** trips count; trips shared with the user never do. How a trip was 
 | Trip notes                      | up to 1,000 characters                                                                       | Existing   |
 | Trip length                     | up to 30 days (start and end day both counted); start at most 2 years ahead                  | Existing   |
 | Attractions per trip            | 50                                                                                           | Existing   |
+| Comparison comfort range        | 18–24 °C: the average daily high closest to it is best (0 inside the range)                  | **New**    |
 
 Burst limits (too many requests in 15 minutes, login and registration attempts, resending verification) protect against abuse. They are the same for every plan, don't use up daily limits, and are set in the technical part (§12), not per plan. (Where §3.2 lives is decided in §10.1.)
 
@@ -630,6 +631,23 @@ Agreed 2026-12-16 (folders spec §5). [n] for the name length comes from PLANS t
 | —    | Delete folder confirm title                                                                   | Delete this folder?                                                                             | **New** |
 | —    | "⋯" menu buttons, accessible names                                                            | Trip actions · Folder actions                                                                   | **New** |
 
+### 6.19 Destination comparison
+
+Agreed 2026-12-17 (comparison spec §5). [min] and [max] (2 and 3) come from PLANS through the server, the comfort range from `LIMITS`. Reused: M11, M21, M36, M40, M40a, M43, "Upgrade to Wandr Plus", "Connection failed. Check your internet and try again.", "Too many requests. Try again in 15 minutes."
+
+| ID   | When                                                                                                | Message                                                                       | Source  |
+| ---- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------- |
+| M77  | Not on Plus (Compare button, `/compare`, `PLUS_REQUIRED`) — **Upgrade to Wandr Plus** / **Cancel** (page: **Go to my trips**) | Destination comparison is a Wandr Plus feature                  | **New** |
+| M78  | Address invalid (wrong number of trips, duplicates) — **Choose trips**                               | Pick [min] or [max] trips to compare.                                         | **New** |
+| M79  | Fewer than [min] of the trips still available — **Choose trips**                                     | Some of these trips are no longer available. Pick [min] or [max] trips to compare. | **New** |
+| M80  | Comparison can't load — **Try again**                                                                | Couldn't load the comparison.                                                 | **New** |
+| —    | Buttons and labels                                                                                   | **Compare** · Plus · **Compare trips** · **Cancel** · **Change trips** · **Open trip** · **Remove** · **Choose trips** · Best | **New** |
+| —    | Picker texts                                                                                         | Select [min] or [max] trips · [n] of [max] selected · You can compare up to [max] trips · Save at least [min] trips to compare them | **New** |
+| —    | Page texts                                                                                           | Compare trips · The best value in each row is highlighted. Weather is the forecast for the trip dates. · Best: closest to [min]–[max] °C · Forecast for [n] of [m] days | **New** |
+| —    | Row names                                                                                            | Temperature · Chance of rain · Wind · Saved attractions · Average rating      | **New** |
+| —    | Cell texts                                                                                           | [high]° / [low]° · Up to [n]% · Up to [n] km/h · [n] places · 1 place · No places yet · ★ [avg] · [r] ratings · [k] of [n] places rated · No ratings yet | **New** |
+| —    | Accessible names                                                                                     | Remove from comparison · High [high] °C, low [low] °C · Rated [avg] out of 5 from [r] ratings | **New** |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)
@@ -720,6 +738,7 @@ Prerequisites (built before everything else):
 - **Account:** `PATCH /account { displayName?, termsAccepted? }`, `POST /account/password`, `DELETE /account` (§9.5).
 - **Search:** `GET /geocode?q` (quotaService, returns `placeId`), `GET /attractions?lat&lng&start&end&place&radius` (optionalAuth, counting, ratings, placements; dates follow the trip rules with a past start allowed; a logged-in user's response adds `usage: { searchesToday }`).
 - **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`, `isNew`, `memberCount` and, when shared with them, `ownerName`; no member list or link), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete, canShare, shareDeniedCode, canLeave }` from `can()`, `ai: { canSend, deniedCode, hasConversation, canTurnOn }` and clears the caller's `seenAt`; the trip carries `members: [{ userId, name, role, addedAt, email? }]` and `ownerName`, with emails and `link` only for the owner, never the raw `members`, `formerMembers` or `shareLink`); members: `POST /trips/:id/members { email, role }` (→ `{ member, emailSent }`), `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link` (POST returns the existing link if there is one); `GET /trips/:id/messages`, `POST /trips/:id/ai` (turn into an AI trip), `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
+**Comparison:** `GET /trips/compare?ids=<id>,<id>[,<id>]` (Plus only, `PLUS_REQUIRED` before the ids are read; the count from `PLANS[plan].compare`, no duplicates, else 400; each trip through `can(compare)`). Answers 200 `{ trips }` in the order asked: `{ _id, title, destination { name, country, latitude, longitude, timezone }, startDate, endDate, role, ownerName? (shared trips), attractionCount, ratings { sum, count, ratedPlaces } }`, or `{ _id, gone: true }` for a trip that is missing or not the caller's (the same answer). Rating sums are unrounded, so the page's weighted average is exact.
 - **Public:** `GET /public/trips/:token`, `POST /public/trips/:token/copy` (login required).
 - **Folders** (Plus only, `PLUS_REQUIRED` otherwise): `GET /folders` (`{ folders: [{ _id, name }] }`), `POST /folders { name }` (201 `{ folder }`), `PATCH /folders/:id { name }`, `DELETE /folders/:id` (its trips go to Unsorted). `PATCH /trips/:id/folder { folderId | null }` (`can(fileInFolder)`, the caller's own entry only, no `version` bump). On Plus `GET /trips` adds the caller's `folderId` per trip (a gone folder reads as `null`); `/me` `trips.hasFolders` on every plan. **Ratings:** `GET /ratings?xid&before` (reviews panel: own rating, others' reviews 20 a page), `GET /ratings/summary?xids` (averages for up to 50 xids: trip page, public link page, AI cards), `POST /ratings` (create or update own), `DELETE /ratings/:xid`. Reads are public (`optionalAuth`); writes need a verified account of type `user` (`EMAIL_NOT_VERIFIED`, `PARTNER_NO_RATINGS`).
 - **Billing:** `POST /billing/checkout`, `/sync`, `/portal` (`trips` limiter → `verifyJWT` → `billing` limiter per user), `/webhook` (in `app.js`). `GET /plans` (public, `public` limiter): `{ free, plus, prices: { month, year } | null, testMode }` from PLANS and the cached Stripe prices, for `/plus` and the plan picker.
@@ -913,7 +932,7 @@ export const PLANS = Object.freeze({
 
 export const LIMITS = Object.freeze({
   chatMessageMaxChars: 1000, chatCounterFromChars: 900, chatPageSize: 50, chatCatchUpMax: 200, chatUnreadMax: 99, socketsPerUser: 5, socketFrameMaxBytes: 16 * 1024, chatClientIdMaxChars: 64, aiMessageMaxChars: 2000, reviewMaxChars: 500, ratingMin: 1, ratingMax: 5,
-  tripTitleMaxChars: 100, attractionsPerTrip: 50, verifyTokenHours: 24, resetTokenMinutes: 30,
+  tripTitleMaxChars: 100, attractionsPerTrip: 50, compareComfortC: { min: 18, max: 24 }, verifyTokenHours: 24, resetTokenMinutes: 30,
   placement: { days: 30, placesPerCity: 3, reviewDays: 7, reminderDaysBefore: 3, checkoutHoldMinutes: 30 },
   alertEmailsPerDay: 1, aiTripPrompt: { perSearch: 1, notNowPerSession: 2 },
   aiToolRoundsMax: 3, aiHistoryMessages: 10, geocodeNotFoundTtlHours: 24,
@@ -1377,7 +1396,7 @@ The format exists today (Group 1); this makes it the rule.
 
 - **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `INVALID_SIGNATURE` (Stripe webhook only); `NAME_REQUIRED` → the name prompt (part 1 §6.7); `TOKEN_INVALID` (verify or reset link expired, used or unknown); `WRONG_PASSWORD` (current password wrong on change password or account deletion, counted by the `login` limiter, never 401); `FOLDER_NAME_EMPTY` (M73), `FOLDER_NAME_TOO_LONG` (M73a), `FOLDER_NAME_RESERVED` (M73c).
 - **401:** `NO_TOKEN`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `USER_NOT_FOUND` → the client logs out.
-- **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12 or an upgrade prompt); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33), `AI_TRIP_REQUIRED` (M67), `ALREADY_AI_TRIP` (M43; the UI hides it); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED`, `PARTNER_CANNOT_BUY_PLUS` (M43; the UI hides these actions).
+- **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12, M74, M77 or an upgrade prompt, by context); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33), `AI_TRIP_REQUIRED` (M67), `ALREADY_AI_TRIP` (M43; the UI hides it); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED`, `PARTNER_CANNOT_BUY_PLUS` (M43; the UI hides these actions).
 - **404:** `TRIP_NOT_FOUND` (M20 opening, M21 while editing); `CHECKOUT_SESSION_NOT_FOUND` (the success page goes to `/billing`, no message); `INVITEE_NOT_FOUND` (M13); `GEOCODE_NO_RESULTS` (M38); `FOLDER_NOT_FOUND` (M75).
 - **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `NO_BILLING_ACCOUNT` (M43; the UI hides the action); `ALREADY_VERIFIED`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`); `FOLDER_NAME_TAKEN` (M73b).
 - **429:** `RATE_LIMITED` (M3 on search, generic elsewhere); `DAILY_SEARCH_LIMIT` (M1, + M2 for unverified); `AI_DAILY_LIMIT` (M32a/M32b); `AI_RATE_LIMITED` (M65, `ai` burst); `CHAT_RATE_LIMITED` (M62, `chatSend` burst, Socket.IO ack only).

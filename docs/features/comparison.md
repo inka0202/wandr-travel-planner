@@ -1,6 +1,6 @@
 # Destination comparison
 
-**Status:** draft
+**Status:** in progress.
 **Priority:** Low
 **Risk level:** minimal (the comparison is not saved and lives in the browser, Plan.md Stage 3)
 **Uses shared modules:** PLANS (`compare: { min, max }` for the number of trips; the comfort range in `LIMITS`); `can()` (`compare`, architecture §13.2). Not quotaService: the forecast is a browser call to Open-Meteo, outside it (architecture §4, decision 0003), and ratings come from our own database. Not emailService, not the Stripe webhook (the plan comes from `/me`).
@@ -51,7 +51,7 @@ The trip owner's plan doesn't matter: a Plus viewer can compare a frozen trip of
 
 **Picking trips (My Trips)**
 
-- [ ] When a Plus user with at least 2 trips in My Trips selects **Compare**, then each trip card shows a checkbox, the header shows "Select 2 or 3 trips" and "[n] of 3 selected", and **Compare trips** stays disabled until 2 are selected.
+- [ ] When a Plus user with at least 2 trips in My Trips selects **Compare**, then each trip card shows a checkbox, the header shows "Select [min] or [max] trips" and "[n] of 3 selected", and **Compare trips** stays disabled until 2 are selected.
 - [ ] When 3 trips are selected, then the other checkboxes are disabled with the hint "You can compare up to 3 trips".
 - [ ] When the user selects **Compare trips**, then `/compare?trips=…` opens with the trips in the order they were selected.
 - [ ] When the user selects **Cancel**, then selection mode ends and nothing is kept.
@@ -119,7 +119,7 @@ The trip owner's plan doesn't matter: a Plus viewer can compare a frozen trip of
 ### 5.1 My Trips (selection mode)
 
 - Header button **Compare** (Free: with a "Plus" badge, as **New folder**).
-- In selection mode the header shows: "Select 2 or 3 trips" · "[n] of 3 selected" · **Compare trips** · **Cancel**. Card checkbox accessible name: the trip title.
+- In selection mode the header shows: "Select [min] or [max] trips" · "[n] of [max] selected" · **Compare trips** · **Cancel**. Card checkbox accessible name: the trip title.
 - Disabled checkbox hint: "You can compare up to 3 trips".
 - Disabled **Compare** hint (fewer than 2 trips): "Save at least 2 trips to compare them".
 
@@ -151,16 +151,16 @@ New (to add to architecture §6.19 and `messages.js`; IDs follow M76):
 | ID | When | Text |
 | -- | ---- | ---- |
 | M77 | Not on Plus (button, `/compare`, `PLUS_REQUIRED`) — **Upgrade to Wandr Plus** / **Cancel** (page: **Go to my trips**) | Destination comparison is a Wandr Plus feature |
-| M78 | Address invalid (wrong number of trips, duplicates) — **Choose trips** | Pick 2 or 3 trips to compare. |
-| M79 | Fewer than 2 of the trips still available — **Choose trips** | Some of these trips are no longer available. Pick 2 or 3 trips to compare. |
+| M78 | Address invalid (wrong number of trips, duplicates) — **Choose trips** | Pick [min] or [max] trips to compare. |
+| M79 | Fewer than 2 of the trips still available — **Choose trips** | Some of these trips are no longer available. Pick [min] or [max] trips to compare. |
 | M80 | Comparison can't load — **Try again** | Couldn't load the comparison. |
 | — | Buttons and labels | **Compare** · Plus · **Compare trips** · **Cancel** · **Change trips** · **Open trip** · **Remove** · **Choose trips** · Best |
-| — | Picker texts | Select 2 or 3 trips · [n] of 3 selected · You can compare up to 3 trips · Save at least 2 trips to compare them |
+| — | Picker texts | Select [min] or [max] trips · [n] of [max] selected · You can compare up to [max] trips · Save at least [min] trips to compare them |
 | — | Page texts | Compare trips · The best value in each row is highlighted. Weather is the forecast for the trip dates. · Best: closest to [min]–[max] °C · Forecast for [n] of [m] days |
 | — | Row names | Temperature · Chance of rain · Wind · Saved attractions · Average rating |
 | — | Cell texts | Up to [n]% · Up to [n] km/h · [n] places · 1 place · No places yet · [k] of [n] places rated · No ratings yet |
 
-"2 or 3" and "3" in the copy come from `PLANS.plus.compare` through `/me`, never hard-coded.
+[min] and [max] (2 and 3) come from `PLANS.plus.compare` through `/me`, never hard-coded.
 
 ## 6. Out of scope (what we are NOT doing now)
 
@@ -232,3 +232,4 @@ Checked against the code on 2026-12-17: `PLANS.plus.compare = { min: 2, max: 3 }
 ## 9. Progress log ← what's done, what's left
 
 - 2026-12-17: spec drafted.
+- 2026-12-17: server step: `GET /trips/compare`, `ratingService.totals`, `tripView.js#comparisonViews`, `LIMITS.compareComfortC` in `/me` `plan.fixed`; M77–M80 in architecture §6.19 and `messages.js` (M78/M79 take [min]/[max] from `/me`); architecture §2.3, §3.2, §10, §21 and the route list updated. Left: the client (picker, `/compare` page, `lib/compare.js`), the `wandr-plus.md` **[once Compare]** log entry.

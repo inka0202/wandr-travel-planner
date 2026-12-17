@@ -271,6 +271,13 @@ export const MESSAGES = Object.freeze({
     n === 1
       ? 'Its 1 trip will move to Unsorted. No trips are deleted.'
       : `Its ${n} trips will move to Unsorted. No trips are deleted.`,
+
+  // Destination comparison
+  M77: 'Destination comparison is a Wandr Plus feature',
+  M78: (min, max) => `Pick ${min} or ${max} trips to compare.`,
+  M79: (min, max) =>
+    `Some of these trips are no longer available. Pick ${min} or ${max} trips to compare.`,
+  M80: "Couldn't load the comparison.",
   NEW_FOLDER: 'New folder',
   NEW_FOLDER_IN_LIST: 'New folder…',
   PLUS_LABEL: 'Plus',

@@ -80,3 +80,44 @@ export const tripSummaries = async (trips, userId, { folderIds = null } = {}) =>
     };
   });
 };
+
+const ratingsOf = (attractions, totals) => {
+  let sum = 0;
+  let count = 0;
+  let ratedPlaces = 0;
+  for (const { xid } of attractions) {
+    const t = totals.get(xid);
+    if (!t) continue;
+    sum += t.sum;
+    count += t.count;
+    ratedPlaces += 1;
+  }
+  return { sum, count, ratedPlaces };
+};
+
+// Gone trips keep their place in the order.
+export const comparisonViews = async (entries, totals) => {
+  const shared = entries.filter((e) => e.trip && e.role !== 'owner');
+  const owners = await usersById(
+    shared.map((e) => e.trip.owner),
+    'displayName',
+  );
+  return entries.map(({ id, trip, role }) => {
+    if (!trip) return { _id: id, gone: true };
+    const attractions = trip.savedAttractions ?? [];
+    const { name, country, latitude, longitude, timezone } = trip.destination;
+    return {
+      _id: String(trip._id),
+      title: trip.title,
+      destination: { name, country, latitude, longitude, timezone },
+      startDate: trip.startDate,
+      endDate: trip.endDate,
+      role,
+      ...(role !== 'owner' && {
+        ownerName: owners.get(String(trip.owner))?.displayName ?? null,
+      }),
+      attractionCount: attractions.length,
+      ratings: ratingsOf(attractions, totals),
+    };
+  });
+};

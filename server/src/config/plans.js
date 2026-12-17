@@ -99,6 +99,8 @@ export const LIMITS = deepFreeze({
   tripMaxDays: 30,
   tripMaxYearsAhead: 2,
   attractionsPerTrip: 50,
+  // Comparison: the best average daily high is the one closest to this.
+  compareComfortC: { min: 18, max: 24 },
   formerMembersPerTrip: 50,
   verifyTokenHours: 24,
   resetTokenMinutes: 30,
