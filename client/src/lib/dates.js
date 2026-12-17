@@ -82,3 +82,12 @@ export const fmtRange = (start, end) => {
   const startText = s.slice(0, 4) === e.slice(0, 4) ? formatMonthDay(s) : formatFullDate(s);
   return `${startText}${RANGE_SEPARATOR}${formatFullDate(e)}`;
 };
+
+/** 'Dec 16, 6:40 PM', in the device's time zone */
+export const formatDateTime = (value) =>
+  new Date(value).toLocaleString(LOCALE, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });

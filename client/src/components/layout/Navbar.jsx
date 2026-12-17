@@ -3,6 +3,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { MESSAGES } from '@/lib/messages';
+import { InstallButton } from '@/components/install/InstallButton';
 
 export default function Navbar() {
   const { user, plan, isLoading, logout } = useAuth();
@@ -22,6 +23,7 @@ export default function Navbar() {
         </Link>
 
         <div className="flex items-center gap-2 whitespace-nowrap sm:gap-4">
+          <InstallButton compact />
           {showPlus && (
             // Too wide next to the account links on phones: there the Account page offers it.
             <NavLink

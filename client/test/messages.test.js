@@ -87,6 +87,7 @@ describe('messages match the architecture doc word for word', () => {
       AI_ADD_ALL: M.AI_ADD_ALL('[n]'),
       AI_ADDED_MANY_TOAST: M.AI_ADDED_MANY_TOAST('[n]'),
       RATING_LINE: M.RATING_LINE('[avg]', '[n]'),
+      SAVED_ON_DEVICE: M.SAVED_ON_DEVICE('[date, time]'),
       RATING_LINE_ONE: M.RATING_LINE_ONE('[avg]'),
       RATING_LABEL: M.RATING_LABEL('[avg]', '[n]'),
       RATING_LABEL_ONE: M.RATING_LABEL_ONE('[avg]'),

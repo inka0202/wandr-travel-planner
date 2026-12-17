@@ -1,5 +1,10 @@
+// CSS before the marker fix; both load with the first map, not with the app.
+import 'leaflet/dist/leaflet.css';
+import '@/lib/leaflet-fix';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import { useEffect } from 'react';
+import { useOnline } from '@/hooks/useOnline';
+import { MESSAGES } from '@/lib/messages';
 import { numberedMarker, orangeMarker } from './orangeMarkerIcon';
 
 // One finger scrolls the page on touch screens; two fingers still zoom and move the map.
@@ -27,6 +32,15 @@ export default function TripMap({
   renderPopupExtra,
   zoom = 13,
 }) {
+  // Tiles are never cached (OSM tile policy).
+  const online = useOnline();
+  if (!online) {
+    return (
+      <div className="flex h-full items-center justify-center rounded-2xl bg-white shadow-card">
+        <p className="text-navy-500">{MESSAGES.M39}</p>
+      </div>
+    );
+  }
   return (
     // relative z-0 isolates Leaflet's internal z-indices so they can't escape above the Navbar
     <div className="relative z-0 h-full w-full">

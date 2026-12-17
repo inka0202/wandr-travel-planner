@@ -1,6 +1,6 @@
 # Installable app (PWA)
 
-**Status:** draft.
+**Status:** done.
 **Priority:** Medium
 **Risk level:** light (no money, no plan changes; it does put a user's trip details and a push subscription on a device, so logout and shared devices need care)
 **Uses shared modules:** PLANS (`LIMITS.offlineTrips`; the user's plan from `/me`); `can()` (every offline copy is refreshed and every write is sent through the normal trip routes, which apply `can()` again; a stored `access` object only disables buttons). Not quotaService: nothing here calls a provider with a quota, and web push is outside it (architecture §4). Not emailService (the alert email fallback belongs to forecast alerts). Not the Stripe webhook.
@@ -178,7 +178,7 @@ New in architecture §6.20 (this feature):
 
 "Once a day" comes from `LIMITS.alertEmailsPerDay` through `/me`, never hard-coded.
 
-### 5.5 Privacy page (proposed, to be agreed)
+### 5.5 Privacy page (agreed 2026-12-17)
 
 - "Cookies and device storage": "…your login token, an unsaved trip draft if you aren't logged in, and the app's offline cache: the app itself, and copies of up to 10 trips you've opened, so you can read them without a connection. Logging out deletes these copies."
 - "How long we keep it", new item: "Trips saved on your device: until you log out, or until your browser clears them."
@@ -228,7 +228,7 @@ Checked against the code on 2026-12-17: Vite 5.4 (vite-plugin-pwa 2.0 supports V
   - `DashboardPage`: the saved line, cards without a copy dimmed with M82a and not linked (copy ids read once per load); Compare, New folder and Move disabled offline.
   - **Install:** `hooks/useInstall` keeps `beforeinstallprompt`, hides on `appinstalled` and in `display-mode: standalone` / `navigator.standalone`; iOS Safari detection is a pure `lib/install.js#installMode(ua, standalone, hasPrompt)` → `prompt | ios | none`. `components/install/InstallButton` (menu item + `/account` button) and `InstallSheet` (`Dialog` `sheet`).
   - **Updates:** `components/layout/UpdatePrompt` uses `virtual:pwa-register` (`onNeedRefresh`, `updateSW(true)` on **Reload**) and shows M83 in a `Toast`-style bar unless `lib/unsavedEdits.js` says a trip has unsaved changes (`TripEditor` sets it from `isDirty`, clears it on unmount). The rule is pure: `shouldPromptUpdate({ needRefresh, dirty })`.
-- **Push client:** `lib/push.js#subscribeDevice()` (key from `/push/key`, `pushManager.subscribe`, `POST /push/subscriptions`) and `unsubscribeDevice()`. Only cleanup uses it now; the alerts switch will call `subscribeDevice` **[once Alerts]**.
+- **Push client:** cancelling is part of `lib/deviceCleanup.js#clearDevice`. Subscribing (`/push/key` → `pushManager.subscribe` → `POST /push/subscriptions`) is built with the alerts switch **[once Alerts]**, its only caller.
 
 **Work other features left for this one**
 
@@ -238,7 +238,7 @@ Checked against the code on 2026-12-17: Vite 5.4 (vite-plugin-pwa 2.0 supports V
 - `wandr-plus.md` **[once PWA]**: Checkout and the portal open from the installed app and return into it (`success_url` / `cancel_url` are in scope `/`), checked by hand on Android and iOS.
 - `trip-sharing.md` §5.1 (left "with PWA" in its progress log): the "⋯" menu below `sm` on the trip page, holding Share and Delete trip for the owner and Leave trip for a collaborator (today the header buttons wrap). Uses `components/ui/Menu` like the trip card; offline its server actions are disabled with "You're offline.".
 - Audit §8 Group 5 "With the PWA: code splitting / React.lazy" (also `trip-editing.md` §6): the map (`TripMap`, Leaflet and its CSS) and the pages that aren't the first screen (search results, trip, account, Plus, billing, shared trip, privacy, password and verify pages) become lazy routes like `ComparePage`. The precache list holds every chunk, so lazy pages still open offline. Mark the audit item when it lands.
-- Privacy page "Cookies and device storage" and "How long we keep it" (requirements NFR-G5): they say "the app's offline cache"; offline copies of trips and the stored account (P2, P10) are new device storage, kept until logout. Proposed wording in §5.5, to be agreed before it changes.
+- Privacy page "Cookies and device storage" and "How long we keep it" (requirements NFR-G5): they say "the app's offline cache"; offline copies of trips and the stored account (P2, P10) are new device storage, kept until logout. Wording agreed in §5.5.
 - Waiting **[once Alerts]** in this spec: the explainer, M84, M85, sending pushes, P3, P8.
 
 **Docs in the same branch**
@@ -272,3 +272,5 @@ Checked against the code on 2026-12-17: Vite 5.4 (vite-plugin-pwa 2.0 supports V
 
 - 2026-12-17: spec drafted.
 - 2026-12-17 server: `User.pushSubscriptions` (dropped by `toJSON`, never in `publicUser`), `services/pushService.js` (one pipeline update: same device replaced, newest 5 kept; guard test), `routes/push.routes.js` (`GET /push/key`, `POST/DELETE /push/subscriptions`), `LIMITS.offlineTrips` (in `/me` `plan.fixed`) and `LIMITS.pushSubscriptionsPerUser`, `VAPID_PUBLIC_KEY` in `.env.example`. Architecture §3.2, §10 LIMITS, §21 `PUSH_UNAVAILABLE`, §22 updated. No new index, no migration. Next: client, after the server is live.
+- 2026-12-17 client: `vite-plugin-pwa` (`injectManifest`, `registerType: 'prompt'`) with `src/sw.js` (precache, navigation fallback that skips `/api` and `/socket.io`, `SKIP_WAITING`, `push` shown only for the logged-in account, `notificationclick`); manifest and icons generated from the favicon; `vercel.json` no-cache for `/sw.js` and the manifest. Offline store: `lib/offlineStore.js` (pure, tested) over `lib/offlineDb.js` (IndexedDB, failures turn copies off), loaders in `api/offline.js` (`loadTrip`, `loadTrips`, `loadFolders`; a trip without a copy throws `NotSavedOffline` → M82). `AuthContext` keeps the minimal account after every `/me` and uses it when `/me` gets no answer and the token's `sub` matches; `lib/deviceCleanup.js#clearDevice` on logout (tells the server first while online), `auth:expired` and another account's `/me`. UI: `OfflineBanner` (M81), `UpdatePrompt` (M83, held by `lib/unsavedEdits.js` while `TripEditor` is dirty), `InstallButton` (navbar and `/account`; iOS steps sheet), trip page copy view (saved line, server actions disabled, Chat/Assistant "You're offline.", no rating averages), My Trips offline list with dimmed cards (M82a), `TripMap` M39 offline, ratings M71, Add attractions disabled offline, mobile "⋯" menu, lazy routes and Leaflet loaded with the map, socket reconnect on `visibilitychange`. Decision 0007; 0001 (workbox-build's glob/minimatch, build-time only), 0006 and architecture §23 updated. 330 client tests.
+- 2026-12-17 client: back online, `useFetch` runs a failed request again (window `online`), so the forecast, search results, rating summaries and comparison reload without a click, as the trip page and My Trips already did. Checked on the production build: offline, a page never opened before (My Trips) still loads its code from the service worker; with no list saved it shows the existing "Couldn't load your trips" and loads by itself once online. In `npm run dev` there is no service worker, so offline navigation to a page not loaded yet fails there only.

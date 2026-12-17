@@ -51,6 +51,14 @@ export function useFetch(fetchFn, deps = [], { skip = false } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, refetchCounter, skip]);
 
+  // A request that failed (often for lack of a connection) runs again once it is back.
+  useEffect(() => {
+    if (!error || skip) return undefined;
+    const retry = () => setRefetchCounter((n) => n + 1);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [error, skip]);
+
   const refetch = () => setRefetchCounter((n) => n + 1);
 
   return { data, isLoading, error, refetch };

@@ -48,10 +48,11 @@ export function Menu({ label, items, className }) {
       >
         <MoreHorizontal size={20} aria-hidden="true" />
       </button>
+      {/* Above sticky bars like the trip tabs (z-20), below the navbar (z-30). */}
       <ul
         id={listId}
         hidden={!open}
-        className="absolute right-0 top-full z-20 mt-1 min-w-48 rounded-xl border border-navy-100 bg-white py-1 shadow-lift"
+        className="absolute right-0 top-full z-[25] mt-1 min-w-48 rounded-xl border border-navy-100 bg-white py-1 shadow-lift"
       >
         {items.map((item) => (
           <li key={item.label}>

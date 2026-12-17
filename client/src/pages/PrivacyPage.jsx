@@ -127,7 +127,11 @@ export default function PrivacyPage() {
           <li>The anonymous search log: 30 days, then only daily counts per city.</li>
           <li>Abuse-protection counters: at most one hour.</li>
           <li>Server logs: Render keeps them for 7 days.</li>
-          <li>Your push subscription: until you turn alerts off or delete your account.</li>
+          <li>
+            Your push subscription: until you turn alerts off, log out on that device, or delete
+            your account.
+          </li>
+          <li>Trips saved on your device: until you log out, or until your browser clears them.</li>
         </ul>
       </Section>
 
@@ -135,9 +139,10 @@ export default function PrivacyPage() {
         <p>
           Wandr sets no cookies and uses no analytics, advertising or tracking, so there is no
           cookie banner. Your browser keeps only what Wandr needs to work: your login token, an
-          unsaved trip draft if you aren&apos;t logged in, and the app&apos;s offline cache. When
-          you pay, Stripe sets its own cookies on its payment page, under Stripe&apos;s privacy
-          policy.
+          unsaved trip draft if you aren&apos;t logged in, and the app&apos;s offline cache: the app
+          itself, and copies of up to 10 trips you&apos;ve opened, so you can read them without a
+          connection. Logging out deletes these copies. When you pay, Stripe sets its own cookies on
+          its payment page, under Stripe&apos;s privacy policy.
         </p>
       </Section>
 

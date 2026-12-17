@@ -25,6 +25,9 @@ import { useTripForecast } from '@/hooks/useTripForecast';
 import { useTripSocket } from '@/hooks/useTripSocket';
 import { useAuth } from '@/contexts/AuthContext';
 import { getTrip, makeAiTrip, updateTrip } from '@/api/trips';
+import { loadTrip } from '@/api/offline';
+import { useOnline } from '@/hooks/useOnline';
+import { Menu } from '@/components/ui/Menu';
 import { leaveTrip } from '@/api/sharing';
 import TripMap from '@/components/map/TripMap';
 import { RatingsProvider } from '@/components/ratings/RatingsProvider';
@@ -43,7 +46,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Toast } from '@/components/ui/Toast';
 import { Button } from '@/components/ui/Button';
 import { buttonClasses } from '@/components/ui/buttonClasses';
-import { fmtRange } from '@/lib/dates';
+import { fmtRange, formatDateTime } from '@/lib/dates';
 import { MESSAGES, codeMessage, errorMessage } from '@/lib/messages';
 import { roleLabel } from '@/lib/sharing';
 import { unreadLabel } from '@/lib/chat';
@@ -53,13 +56,35 @@ const AssistantPanel = lazy(() => import('@/components/assistant/AssistantPanel'
 
 const codeOf = (err) => err?.response?.data?.error?.code;
 
+// Chat and assistant history are never kept on the device.
+function OfflinePanel() {
+  return (
+    <p role="status" className="rounded-2xl bg-white p-6 text-navy-700 shadow-card">
+      {MESSAGES.OFFLINE}
+    </p>
+  );
+}
+
 export default function TripDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, plan, refreshUser } = useAuth();
-  const { data, isLoading, error, refetch } = useFetch(() => getTrip(id), [id]);
+  const offlineMax = plan?.fixed.offlineTrips;
+  const { data, isLoading, error, refetch } = useFetch(
+    () => loadTrip(id, { userId: user?._id, max: offlineMax }),
+    [id, user?._id, offlineMax],
+  );
   const trip = data?.trip;
   const access = data?.access;
+  // A copy from this device: read-only except Edit.
+  const savedCopy = Boolean(data?.offline);
+  const online = useOnline();
+  const wasOnline = useRef(online);
+  useEffect(() => {
+    if (online && !wasOnline.current) refetch();
+    wasOnline.current = online;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online]);
   const forecast = useTripForecast(trip);
 
   const [deleting, setDeleting] = useState(false);
@@ -178,7 +203,7 @@ export default function TripDetailPage() {
   }, [chatUnread]);
   const receiverRef = useRef(null);
   const aiReceiverRef = useRef(null);
-  const live = useTripSocket(trip ? id : null, {
+  const live = useTripSocket(trip && !savedCopy ? id : null, {
     onAiMessage: (messages) => {
       aiReceiverRef.current?.(messages);
       setAiSeen(true);
@@ -214,7 +239,7 @@ export default function TripDetailPage() {
     [trip?.savedAttractions],
   );
   const addedXids = editing && draftXids ? draftXids : savedXids;
-  const tripRatings = useRatingSummaries([...savedXids], { skip: editing });
+  const tripRatings = useRatingSummaries([...savedXids], { skip: editing || savedCopy });
 
   const addSuggestions = async (places) => {
     const max = limits.attractionsPerTrip;
@@ -261,6 +286,16 @@ export default function TripDetailPage() {
       </div>
     );
   }
+  if (error?.notSavedOffline) {
+    return (
+      <div className="container py-10">
+        <p className="mb-4 text-navy-800">{MESSAGES.M82}</p>
+        <Link to="/trips" className={buttonClasses({ variant: 'primary' })}>
+          {MESSAGES.GO_TO_MY_TRIPS}
+        </Link>
+      </div>
+    );
+  }
   if (error) {
     const noAccess = codeOf(error) === 'TRIP_NOT_FOUND';
     return (
@@ -279,6 +314,23 @@ export default function TripDetailPage() {
 
   const isOwner = access?.role === 'owner';
   const shared = trip.members.length > 1;
+  const offline = !online || savedCopy;
+  // Below sm these sit in the "⋯" menu.
+  const moreActions = [
+    isOwner && { label: MESSAGES.SHARE, onSelect: () => setSharing(true), disabled: offline },
+    access?.canDelete && {
+      label: MESSAGES.DELETE_TRIP,
+      onSelect: () => setDeleting(true),
+      disabled: offline,
+      danger: true,
+    },
+    access?.canLeave && {
+      label: MESSAGES.LEAVE_TRIP,
+      onSelect: () => setLeaving(true),
+      disabled: offline,
+      danger: true,
+    },
+  ].filter(Boolean);
 
   return (
     <>
@@ -311,9 +363,14 @@ export default function TripDetailPage() {
                   <Calendar size={14} /> {fmtRange(trip.startDate, trip.endDate)}
                 </span>
               </p>
+              {savedCopy && (
+                <p className="mt-1 text-sm text-navy-700">
+                  {MESSAGES.SAVED_ON_DEVICE(formatDateTime(data.savedAt))}
+                </p>
+              )}
             </div>
             {!editing && (
-              <div className="flex flex-wrap gap-2 self-start">
+              <div className="flex flex-wrap items-center gap-2 self-start">
                 {access?.canEdit && limits && (
                   <Button
                     className="min-h-11"
@@ -329,29 +386,53 @@ export default function TripDetailPage() {
                   <Button
                     variant="secondary"
                     className="min-h-11"
+                    disabled={offline}
                     onClick={() => setTurningOn(true)}
                   >
                     <Sparkles size={16} /> {MESSAGES.AI_TRIP_POPUP_PLAN}
                   </Button>
                 )}
                 {isOwner && (
-                  <Button variant="secondary" className="min-h-11" onClick={() => setSharing(true)}>
+                  <Button
+                    variant="secondary"
+                    className="hidden min-h-11 sm:inline-flex"
+                    disabled={offline}
+                    onClick={() => setSharing(true)}
+                  >
                     <Share2 size={16} /> {MESSAGES.SHARE}
                   </Button>
                 )}
                 {access?.canDelete && (
-                  <Button variant="ghost" className="min-h-11" onClick={() => setDeleting(true)}>
+                  <Button
+                    variant="ghost"
+                    className="hidden min-h-11 sm:inline-flex"
+                    disabled={offline}
+                    onClick={() => setDeleting(true)}
+                  >
                     <Trash2 size={16} /> {MESSAGES.DELETE_TRIP}
                   </Button>
                 )}
                 {access?.canLeave && (
-                  <Button variant="ghost" className="min-h-11" onClick={() => setLeaving(true)}>
+                  <Button
+                    variant="ghost"
+                    className="hidden min-h-11 sm:inline-flex"
+                    disabled={offline}
+                    onClick={() => setLeaving(true)}
+                  >
                     <LogOut size={16} /> {MESSAGES.LEAVE_TRIP}
                   </Button>
+                )}
+                {moreActions.length > 0 && (
+                  <Menu label={MESSAGES.TRIP_ACTIONS} items={moreActions} className="sm:hidden" />
                 )}
               </div>
             )}
           </div>
+          {offline && !editing && (isOwner || access?.canLeave) && (
+            <p role="status" className="mt-2 text-sm text-navy-700">
+              {MESSAGES.OFFLINE}
+            </p>
+          )}
           {leaveError && (
             <p role="alert" className="mt-3 text-sm text-red-700">
               {leaveError}
@@ -443,18 +524,22 @@ export default function TripDetailPage() {
       {chatOpened && limits && (
         <div id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" hidden={tab !== 'chat'}>
           <div className="container py-4">
-            <ChatPanel
-              tripId={id}
-              chat={data.chat}
-              access={access}
-              hasCollaborators={shared}
-              live={live}
-              active={tab === 'chat'}
-              receiverRef={receiverRef}
-              onShare={() => setSharing(true)}
-              onRead={() => setUnread(0)}
-              onRemoved={() => goAway(MESSAGES.M22)}
-            />
+            {savedCopy ? (
+              <OfflinePanel />
+            ) : (
+              <ChatPanel
+                tripId={id}
+                chat={data.chat}
+                access={access}
+                hasCollaborators={shared}
+                live={live}
+                active={tab === 'chat'}
+                receiverRef={receiverRef}
+                onShare={() => setSharing(true)}
+                onRead={() => setUnread(0)}
+                onRemoved={() => goAway(MESSAGES.M22)}
+              />
+            )}
           </div>
         </div>
       )}
@@ -467,24 +552,28 @@ export default function TripDetailPage() {
           hidden={tab !== 'assistant'}
         >
           <div className="container py-4">
-            <Suspense
-              fallback={
-                <div className="h-[calc(100dvh-8.75rem-2px)] animate-pulse rounded-2xl bg-white" />
-              }
-            >
-              <AssistantPanel
-                trip={trip}
-                access={access}
-                shared={shared}
-                weather={forecast.weather.data}
-                live={live}
-                active={tab === 'assistant'}
-                receiverRef={aiReceiverRef}
-                addedXids={addedXids}
-                onAdd={addSuggestions}
-                onGone={() => goAway(MESSAGES.M21)}
-              />
-            </Suspense>
+            {savedCopy ? (
+              <OfflinePanel />
+            ) : (
+              <Suspense
+                fallback={
+                  <div className="h-[calc(100dvh-8.75rem-2px)] animate-pulse rounded-2xl bg-white" />
+                }
+              >
+                <AssistantPanel
+                  trip={trip}
+                  access={access}
+                  shared={shared}
+                  weather={forecast.weather.data}
+                  live={live}
+                  active={tab === 'assistant'}
+                  receiverRef={aiReceiverRef}
+                  addedXids={addedXids}
+                  onAdd={addSuggestions}
+                  onGone={() => goAway(MESSAGES.M21)}
+                />
+              </Suspense>
+            )}
           </div>
         </div>
       )}

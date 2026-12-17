@@ -1,6 +1,8 @@
 import { Link, Outlet } from 'react-router-dom';
 import Navbar from './Navbar';
 import VerifyBanner from './VerifyBanner';
+import OfflineBanner from './OfflineBanner';
+import UpdatePrompt from './UpdatePrompt';
 import TermsModal from '@/components/auth/TermsModal';
 import PaymentFailedBanner from '@/components/billing/PaymentFailedBanner';
 import CheckoutCancelledToast from '@/components/billing/CheckoutCancelledToast';
@@ -18,10 +20,12 @@ export default function RootLayout() {
           Skip to main content
         </a>
         <Navbar />
+        <OfflineBanner />
         <VerifyBanner />
         <PaymentFailedBanner />
         <TermsModal />
         <CheckoutCancelledToast />
+        <UpdatePrompt />
         <main id="main" className="flex-1">
           <Outlet />
         </main>

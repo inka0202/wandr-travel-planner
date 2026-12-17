@@ -1463,7 +1463,9 @@ A client test checks that every code the server can raise has a text in `message
 | `web-push`         | server           | VAPID signing and payload encryption (RFC 8291) for alerts              | Too much cryptography to write by hand                         |
 | `vite-plugin-pwa`  | client (dev)     | Web app manifest + service worker (Workbox) for the installable PWA (brief 3.7) and push | A hand-written service worker must also keep a precache list in sync with every Vite build |
 
-`vite-plugin-pwa` uses the `injectManifest` strategy: our own `client/src/sw.js` handles `push` and `notificationclick`, and the plugin injects the precache list. API calls are never cached by the service worker (they carry the JWT and live limits).
+| `workbox-precaching`, `workbox-routing` | client (dev) | Imported by `client/src/sw.js`: precache with revisions, old-cache cleanup, the SPA navigation fallback (added 2026-12-17, PWA spec) | Already installed by `vite-plugin-pwa` through `workbox-build`; a hand-written precache must track revisions itself |
+
+`vite-plugin-pwa` uses the `injectManifest` strategy: our own `client/src/sw.js` handles `push` and `notificationclick`, and the plugin injects the precache list. API calls are never cached by the service worker (they carry the JWT and live limits). Offline copies of trips are written by the app itself to IndexedDB, per user, and deleted on logout (decision 0007).
 
 ---
 

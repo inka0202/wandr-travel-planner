@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/FormField';
 import { MESSAGES, errorMessage } from '@/lib/messages';
 import { addDaysISO } from '@/lib/dates';
+import { setUnsavedEdits } from '@/lib/unsavedEdits';
 import {
   addMany,
   editStateFrom,
@@ -55,6 +56,11 @@ export default function TripEditor({
     onDraftXids?.(new Set(state.attractions.map((a) => a.xid)));
   }, [state.attractions, onDraftXids]);
   const dirty = isDirty(state, original);
+  // Holds back the new-version prompt.
+  useEffect(() => {
+    setUnsavedEdits(dirty);
+    return () => setUnsavedEdits(false);
+  }, [dirty]);
   const errors = validateEdit(state, original, limits);
   const hasErrors = Object.keys(errors).length > 0;
 

@@ -3,6 +3,16 @@ import { api } from '@/api/axios';
 import { TOKEN_KEY } from '@/lib/constants';
 import { clearDraft } from '@/lib/tripDraft';
 import { closeSocket } from '@/lib/socket';
+import { clearDevice } from '@/lib/deviceCleanup';
+import { deviceStore } from '@/lib/offlineDb';
+import { SESSION_KEY, sessionFor, sessionFromMe } from '@/lib/offlineStore';
+
+// Another account's copies go before this one's session is kept.
+const keepSession = async (data) => {
+  const stored = await deviceStore.get(SESSION_KEY);
+  if (stored && stored.userId !== data.user._id) await clearDevice();
+  await deviceStore.put(SESSION_KEY, sessionFromMe(data));
+};
 
 const AuthContext = createContext(null);
 const FOCUS_GAP_MS = 30_000;
@@ -17,6 +27,7 @@ export function AuthProvider({ children }) {
   const fromMe = useCallback((data) => {
     setUser(data.user);
     setAccount({ plan: data.plan, usage: data.usage, billing: data.billing, trips: data.trips });
+    keepSession(data);
   }, []);
 
   // On mount: only call /auth/me if a token is actually present
@@ -35,11 +46,15 @@ export function AuthProvider({ children }) {
       .then((r) => {
         if (!cancelled) fromMe(r.data);
       })
-      .catch((err) => {
+      .catch(async (err) => {
         // Only a 401 means the token is bad. Timeouts, network errors and 5xx
         // (e.g. a cold start) keep it, so the user stays logged in after a reload.
         if (err.response?.status === 401) localStorage.removeItem(TOKEN_KEY);
-        if (!cancelled) setUser(null);
+        // Offline: the account kept on this device, if it matches the token.
+        const session = err.response ? null : sessionFor(await deviceStore.get(SESSION_KEY), token);
+        if (cancelled) return;
+        setUser(session?.user ?? null);
+        if (session) setAccount({ plan: session.plan, usage: null, billing: null, trips: null });
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -54,6 +69,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const onExpired = () => {
       localStorage.removeItem(TOKEN_KEY);
+      clearDevice();
       closeSocket();
       setUser(null);
       setAccount(null);
@@ -75,6 +91,13 @@ export function AuthProvider({ children }) {
   // A confirmation or plan change elsewhere shows up on focus or after a plan-related 403.
   const loggedIn = Boolean(user);
   const unverified = Boolean(user && !user.emailVerified);
+
+  // Back online: the full account replaces the one kept on the device.
+  useEffect(() => {
+    if (!loggedIn) return undefined;
+    window.addEventListener('online', refreshUser);
+    return () => window.removeEventListener('online', refreshUser);
+  }, [loggedIn, refreshUser]);
   useEffect(() => {
     if (!loggedIn) return;
     // Switching back can fire both events at once: one /me is enough.
@@ -156,6 +179,8 @@ export function AuthProvider({ children }) {
     } catch {
       // Even if the server call fails (token expired etc.), we still log out locally
     }
+    // Before the token goes, so the server can forget this device's push subscription.
+    await clearDevice({ tellServer: navigator.onLine });
     localStorage.removeItem(TOKEN_KEY);
     clearDraft();
     closeSocket();
