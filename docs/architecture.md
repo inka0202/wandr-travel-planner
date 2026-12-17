@@ -648,6 +648,20 @@ Agreed 2026-12-17 (comparison spec §5). [min] and [max] (2 and 3) come from PLA
 | —    | Cell texts                                                                                           | [high]° / [low]° · Up to [n]% · Up to [n] km/h · [n] places · 1 place · No places yet · ★ [avg] · [r] ratings · [k] of [n] places rated · No ratings yet | **New** |
 | —    | Accessible names                                                                                     | Remove from comparison · High [high] °C, low [low] °C · Rated [avg] out of 5 from [r] ratings | **New** |
 
+### 6.20 Installable app (PWA)
+
+Agreed 2026-12-17 (PWA spec §5). [date, time] is in the device's time zone, en-US ("Dec 16, 6:40 PM"). Reused: M20, M21, M22, M23a, M36, M39, M48a, M49a, M71, "You're offline.", "Connection failed. Check your internet and try again.", "Reconnecting…".
+
+| ID   | When                                              | Message                                                                                   | Source  |
+| ---- | ------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------- |
+| M81  | Offline banner, every page                        | You're offline. You can still open trips you've viewed on this device.                    | **New** |
+| M82  | Trip without an offline copy — **Go to my trips** | This trip isn't saved on this device. Open it once while you're online to read it offline. | **New** |
+| M82a | My Trips offline, dimmed card hint                | Not saved on this device                                                                  | **New** |
+| M83  | New version — **Reload**                          | A new version of Wandr is available.                                                      | **New** |
+| —    | Buttons and labels                                | **Install app** · **Install Wandr** · Saved on this device [date, time] · **Reload** · **Go to my trips** · **Close** | **New** |
+| —    | iOS install steps                                 | 1. Tap the Share button in Safari. 2. Choose Add to Home Screen. 3. Tap Add.              | **New** |
+| —    | Manifest                                          | Name "Wandr", short name "Wandr"                                                          | **New** |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)
