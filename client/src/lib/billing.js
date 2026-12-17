@@ -27,8 +27,8 @@ export const formatPrice = ({ amount, currency }) =>
   );
 
 export const billingState = (user, planKey, billing) => {
-  if (!user.emailVerified) return 'unverified';
   if (user.accountType === 'partner') return 'partner';
+  if (!user.emailVerified) return 'unverified';
   if (planKey !== 'plus') return 'free';
   if (billing?.paymentFailed) return 'pastDue';
   if (billing?.cancelAtPeriodEnd) return 'cancelled';

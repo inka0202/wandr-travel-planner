@@ -134,14 +134,9 @@ export function AuthProvider({ children }) {
     [refreshUser],
   );
 
-  const register = useCallback(
-    async (email, password, displayName) => {
-      const { data } = await api.post('/auth/register', {
-        email,
-        password,
-        displayName,
-        termsAccepted: true,
-      });
+  const signUp = useCallback(
+    async (path, fields) => {
+      const { data } = await api.post(path, { ...fields, termsAccepted: true });
       localStorage.setItem(TOKEN_KEY, data.token);
       setEmailDelivery({ sent: data.emailSent, error: data.emailError });
       setUser(data.user);
@@ -149,6 +144,17 @@ export function AuthProvider({ children }) {
       return data.user;
     },
     [refreshUser],
+  );
+
+  const register = useCallback(
+    (email, password, displayName) => signUp('/auth/register', { email, password, displayName }),
+    [signUp],
+  );
+
+  const registerPartner = useCallback(
+    (email, password, organisationName) =>
+      signUp('/auth/register-partner', { email, password, organisationName }),
+    [signUp],
   );
 
   const updateUser = useCallback((next) => setUser(next), []);
@@ -203,6 +209,7 @@ export function AuthProvider({ children }) {
         setAiMessagesToday,
         login,
         register,
+        registerPartner,
         logout,
         refreshUser,
         updateUser,

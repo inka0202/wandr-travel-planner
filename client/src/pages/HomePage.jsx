@@ -1,10 +1,13 @@
 import { useLocation } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
 import SearchBar from '@/components/search/SearchBar';
 import { DraftBanner } from '@/components/trips/DraftBanner';
+import { PartnerNoSearch } from '@/components/reports/PartnerNoSearch';
 
 export default function HomePage() {
   // Set by the delete-account dialog.
   const notice = useLocation().state?.notice;
+  const partner = useAuth().user?.accountType === 'partner';
 
   return (
     <>
@@ -33,7 +36,7 @@ export default function HomePage() {
           </p>
         </div>
         <div className="mx-auto max-w-4xl">
-          <SearchBar variant="hero" />
+          {partner ? <PartnerNoSearch /> : <SearchBar variant="hero" />}
         </div>
       </section>
 

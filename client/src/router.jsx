@@ -23,6 +23,10 @@ export const router = createBrowserRouter([
           { index: true, element: <HomePage /> },
           { path: 'login', lazy: page(() => import('@/pages/LoginPage')) },
           { path: 'register', lazy: page(() => import('@/pages/RegisterPage')) },
+          {
+            path: 'register-partner',
+            lazy: page(() => import('@/pages/RegisterPartnerPage')),
+          },
           { path: 'search', lazy: page(() => import('@/pages/SearchResultsPage')) },
           { path: 'verify-email', lazy: page(() => import('@/pages/VerifyEmailPage')) },
           { path: 'privacy', lazy: page(() => import('@/pages/PrivacyPage')) },
@@ -44,6 +48,7 @@ export const router = createBrowserRouter([
                 lazy: page(() => import('@/pages/ComparePage')),
               },
               { path: 'account', lazy: page(() => import('@/pages/AccountPage')) },
+              { path: 'reports', lazy: page(() => import('@/pages/ReportsPage')) },
               { path: 'billing', lazy: page(() => import('@/pages/BillingPage')) },
               { path: 'billing/success', lazy: page(() => import('@/pages/BillingSuccessPage')) },
               { path: 'profile', element: <Navigate to="/account" replace /> },

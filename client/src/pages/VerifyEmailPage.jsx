@@ -11,11 +11,18 @@ import { MESSAGES, errorMessage } from '@/lib/messages';
 
 const isTokenInvalid = (err) => err?.response?.data?.error?.code === 'TOKEN_INVALID';
 
-const goToTrips = (
-  <Link to="/trips" className={buttonClasses({ variant: 'primary' })}>
-    {MESSAGES.GO_TO_TRIPS}
-  </Link>
-);
+// Logged out, login picks the landing page by account type.
+const goOn = (user) => {
+  const partner = user?.accountType === 'partner';
+  return (
+    <Link
+      to={!user ? '/login' : partner ? '/reports' : '/trips'}
+      className={buttonClasses({ variant: 'primary' })}
+    >
+      {partner ? MESSAGES.GO_TO_REPORTS : MESSAGES.GO_TO_TRIPS}
+    </Link>
+  );
+};
 
 // Opening the link sends nothing: only pressing Confirm uses the token, so email scanners
 // that open links can't use it up.
@@ -37,7 +44,7 @@ export default function VerifyEmailPage() {
     body = (
       <>
         <p className="mb-6">{MESSAGES.VERIFY_DONE}</p>
-        {goToTrips}
+        {goOn(user)}
       </>
     );
   } else if (status === 'failed' && isTokenInvalid(error)) {
@@ -45,7 +52,7 @@ export default function VerifyEmailPage() {
       <>
         <p className="mb-6">{errorMessage(error, { loggedIn: Boolean(user) })}</p>
         {user && !user.emailVerified && <ResendVerification />}
-        {user?.emailVerified && goToTrips}
+        {user?.emailVerified && goOn(user)}
       </>
     );
   } else {

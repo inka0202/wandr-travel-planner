@@ -27,9 +27,9 @@ export default function PrivacyPage() {
       <Section title="What we store and why">
         <ul className="list-disc space-y-2 pl-6">
           <li>
-            <strong>Your account:</strong> email address, display name, a hash of your password
-            (never the password itself), your plan and whether your email is confirmed. We need
-            these to run your account.
+            <strong>Your account:</strong> email address, display name (for partners, the
+            organisation name), a hash of your password (never the password itself), your plan and
+            whether your email is confirmed. We need these to run your account.
           </li>
           <li>
             <strong>Your trips:</strong> trips, folders, saved attractions and notes. This is the
