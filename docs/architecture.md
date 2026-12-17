@@ -179,7 +179,8 @@ Only **owned** trips count; trips shared with the user never do. How a trip was 
 | Places per city                 | 3, counting live placements **and** placements waiting for approval                          | C12     |
 | Admin review window             | 7 days from payment; not reviewed in time → refunded automatically, the place frees up       | C13        |
 | Placement reminder email        | 3 days before the end; tried again each day if the email budget is out (C22, C23)            | **New** |
-| Alert email                     | at most 1 a day per user, only if push is off                                                | **New** |
+| Alert email                     | at most 1 a day per user (one digest of every changed trip), only if push is off             | **New** |
+| Forecast alert                  | rain: "expected" at ≥ 60%, "not expected" at ≤ 40%; daily high: 5 °C; snow or storm on/off; compared with what the owner last heard; days within the 7-day forecast | Alerts spec A3, A5 |
 | AI-trip prompt                  | once per search; stops for the session after 2 "Not now"                                     | **New** |
 | Plus price                      | €2.99/month, €24.99/year (set in Stripe, not in PLANS)                                       | Brief 3.9  |
 | Trip title                      | 1–100 characters                                                                             | Existing   |
@@ -188,7 +189,7 @@ Only **owned** trips count; trips shared with the user never do. How a trip was 
 | Attractions per trip            | 50                                                                                           | Existing   |
 | Comparison comfort range        | 18–24 °C: the average daily high closest to it is best (0 inside the range)                  | **New**    |
 | Trips saved on a device         | 10, the least recently opened is dropped first (PWA, offline reading)                        | **New**    |
-| Push subscriptions              | 5 devices per user; a new one replaces the oldest                                            | **New**    |
+| Push subscriptions              | 5 devices per user; a new one replaces the oldest; deleted when no trip of the user has alerts on | **New**    |
 
 Burst limits (too many requests in 15 minutes, login and registration attempts, resending verification) protect against abuse. They are the same for every plan, don't use up daily limits, and are set in the technical part (§12), not per plan. (Where §3.2 lives is decided in §10.1.)
 
@@ -664,6 +665,28 @@ Agreed 2026-12-17 (PWA spec §5). [date, time] is in the device's time zone, en-
 | —    | iOS install steps                                 | 1. Tap the Share button in Safari. 2. Choose Add to Home Screen. 3. Tap Add.              | **New** |
 | —    | Manifest                                          | Name "Wandr", short name "Wandr"                                                          | **New** |
 
+### 6.21 Forecast alerts
+
+Agreed 2026-12-17 (forecast alerts spec §5, PWA spec §5.3). Reused: M21, M43, "Forecast update: …" (§6.7), "Upgrade to Wandr Plus", "You're offline.", **Cancel**, **How to install**.
+
+| ID  | When                                                                                         | Message                                                                                                                                      | Source  |
+| --- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| M84 | Alerts switch, notifications declined, blocked or unavailable                                | Notifications are off on this device, so we'll email you (at most once a day). To get notifications, allow them for Wandr in your browser settings. | **New** |
+| M85 | Alerts switch, iOS Safari not installed — **How to install**                                 | To get notifications on iPhone or iPad, install Wandr first. Until then, we'll email you (at most once a day).                                 | **New** |
+| M86 | Free owner selects the locked switch, or `PLUS_REQUIRED` — **Upgrade to Wandr Plus** / **Cancel** | Forecast alerts are a Wandr Plus feature                                                                                                 | **New** |
+| M87 | Free owner, alerts were on before the downgrade                                              | Alerts are paused while you're on the Free plan. They start again when you upgrade.                                                          | **New** |
+| M88 | Alerts on, push works on this device                                                         | On. We'll send a notification to this device when the forecast changes a lot.                                                               | **New** |
+| M89 | Alerts on, the trip starts more than 6 days after today                                      | We'll start checking 7 days before your trip.                                                                                                | **New** |
+| M90 | Trip ended (replaces the switch)                                                             | This trip has ended, so alerts have stopped.                                                                                                 | **New** |
+| —   | Switch label, badge, accessible name                                                         | **Forecast alerts** · Plus · Forecast alerts for this trip                                                                                   | **New** |
+| —   | Hint, Plus owner, alerts off                                                                 | We'll tell you when the forecast for this trip changes a lot.                                                                                | **New** |
+| —   | Toasts                                                                                       | Forecast alerts on · Forecast alerts off                                                                                                     | **New** |
+| —   | Push explainer — **Allow notifications** / **Not now**                                       | Get forecast alerts on this device? · We'll send a notification when the forecast for this trip changes a lot. You can turn it off anytime.  | **New** |
+| —   | Alert text parts (after "Forecast update: ", [day] as in §6.7)                               | rain is now expected on [day] · rain is no longer expected on [day] · snow is now expected on [day] · snow is no longer expected on [day] · storms are now expected on [day] · storms are no longer expected on [day] · it will be [n]° warmer on [day] (high [t] °C) · it will be [n]° colder on [day] (high [t] °C) | **New** |
+| —   | Alert text joins                                                                             | 1 part: "Forecast update: [part]." · 2: "Forecast update: [part], and [part]." · 3 or more: "Forecast update: [part], [part], and 1 more change." / "…, and [n] more changes." | **New** |
+| —   | Digest email subject                                                                         | Forecast update for "[Trip title]" · Forecast updates for [n] of your trips                                                                  | **New** |
+| —   | Digest email, per trip and footer                                                            | **[Trip title]** · [start date] – [end date] · [alert text] · **Open trip** · You're getting this because forecast alerts are on for these trips and notifications are off on your devices. To stop them, turn off Forecast alerts on the trip page. | **New** |
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)
@@ -753,7 +776,7 @@ Prerequisites (built before everything else):
 - **Auth:** `POST /auth/register` (changed: needs `termsAccepted`, sends verification), `POST /auth/register-partner`, `POST /auth/login`, `GET /auth/me` (changed, §10.3), `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`.
 - **Account:** `PATCH /account { displayName?, termsAccepted? }`, `POST /account/password`, `DELETE /account` (§9.5).
 - **Search:** `GET /geocode?q` (quotaService, returns `placeId`), `GET /attractions?lat&lng&start&end&place&radius` (optionalAuth, counting, ratings, placements; dates follow the trip rules with a past start allowed; a logged-in user's response adds `usage: { searchesToday }`).
-- **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`, `isNew`, `memberCount` and, when shared with them, `ownerName`; no member list or link), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete, canShare, shareDeniedCode, canLeave }` from `can()`, `ai: { canSend, deniedCode, hasConversation, canTurnOn }` and clears the caller's `seenAt`; the trip carries `members: [{ userId, name, role, addedAt, email? }]` and `ownerName`, with emails and `link` only for the owner, never the raw `members`, `formerMembers` or `shareLink`); members: `POST /trips/:id/members { email, role }` (→ `{ member, emailSent }`), `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link` (POST returns the existing link if there is one); `GET /trips/:id/messages`, `POST /trips/:id/ai` (turn into an AI trip), `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts`, `PATCH /trips/:id/folder`.
+- **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`, `isNew`, `memberCount` and, when shared with them, `ownerName`; no member list or link), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete, canShare, shareDeniedCode, canLeave }` from `can()`, `ai: { canSend, deniedCode, hasConversation, canTurnOn }`, for the owner `alerts: { enabled, canToggle, deniedCode, window: 'before' | 'checking' | 'ended' }` (`null` for everyone else), and clears the caller's `seenAt`; the trip carries `members: [{ userId, name, role, addedAt, email? }]` and `ownerName`, with emails and `link` only for the owner, never the raw `members`, `formerMembers` or `shareLink`); members: `POST /trips/:id/members { email, role }` (→ `{ member, emailSent }`), `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link` (POST returns the existing link if there is one); `GET /trips/:id/messages`, `POST /trips/:id/ai` (turn into an AI trip), `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts { enabled }` (`can(toggleAlerts)`; on starts a new baseline; turning off the user's last trip with alerts on deletes their push subscriptions; an ended trip 409 `TRIP_ENDED`), `PATCH /trips/:id/folder`.
 **Comparison:** `GET /trips/compare?ids=<id>,<id>[,<id>]` (Plus only, `PLUS_REQUIRED` before the ids are read; the count from `PLANS[plan].compare`, no duplicates, else 400; each trip through `can(compare)`). Answers 200 `{ trips }` in the order asked: `{ _id, title, destination { name, country, latitude, longitude, timezone }, startDate, endDate, role, ownerName? (shared trips), attractionCount, ratings { sum, count, ratedPlaces } }`, or `{ _id, gone: true }` for a trip that is missing or not the caller's (the same answer). Rating sums are unrounded, so the page's weighted average is exact.
 - **Public:** `GET /public/trips/:token`, `POST /public/trips/:token/copy` (login required).
 - **Folders** (Plus only, `PLUS_REQUIRED` otherwise): `GET /folders` (`{ folders: [{ _id, name }] }`), `POST /folders { name }` (201 `{ folder }`), `PATCH /folders/:id { name }`, `DELETE /folders/:id` (its trips go to Unsorted). `PATCH /trips/:id/folder { folderId | null }` (`can(fileInFolder)`, the caller's own entry only, no `version` bump). On Plus `GET /trips` adds the caller's `folderId` per trip (a gone folder reads as `null`); `/me` `trips.hasFolders` on every plan. **Ratings:** `GET /ratings?xid&before` (reviews panel: own rating, others' reviews 20 a page), `GET /ratings/summary?xids` (averages for up to 50 xids: trip page, public link page, AI cards), `POST /ratings` (create or update own), `DELETE /ratings/:xid`. Reads are public (`optionalAuth`); writes need a verified account of type `user` (`EMAIL_NOT_VERIFIED`, `PARTNER_NO_RATINGS`).
@@ -837,7 +860,11 @@ members          [{ user, role: 'owner'|'editor'|'viewer', addedAt,
 formerMembers    [{ user, name, reason: 'removed'|'left', at }] ≤ 50. Chat labels; `name` is the name at the time they left
 shareLink        { token, createdAt } | null. One per trip (C5)
 version          Number. Content version for 409 (§14)
-alerts           { enabled, lastDaily: [{ date, tempMax, tempMin, precipitationProb, weatherCode }], lastCheckedAt }
+alerts           { enabled, since, planRef, days: [{ date, owner, chat }], lastCheckedAt }
+                 since: set on every turn on. planRef: the owner's stripe.subscriptionId at the last run;
+                 a different one drops all days (new baseline after Plus comes back).
+                 owner / chat: references { rain (Boolean side), tempMax, snow, storm } per trip day: what the
+                 owner / the chat last heard; each part set at its baseline or its last alert. chat only on shared trips
 copiedFrom       ObjectId | null. Information only
 ```
 
@@ -951,6 +978,7 @@ export const LIMITS = Object.freeze({
   tripTitleMaxChars: 100, attractionsPerTrip: 50, compareComfortC: { min: 18, max: 24 }, offlineTrips: 10, pushSubscriptionsPerUser: 5, verifyTokenHours: 24, resetTokenMinutes: 30,
   placement: { days: 30, placesPerCity: 3, reviewDays: 7, reminderDaysBefore: 3, checkoutHoldMinutes: 30 },
   alertEmailsPerDay: 1, aiTripPrompt: { perSearch: 1, notNowPerSession: 2 },
+  alerts: { rainExpectedPct: 60, rainNotExpectedPct: 40, rainBaselineSplitPct: 50, tempDeltaC: 5, maxLocations: 500, changesInWords: 2, pushTtlHours: 24 },
   aiToolRoundsMax: 3, aiHistoryMessages: 10, geocodeNotFoundTtlHours: 24,
 });
 
@@ -1375,14 +1403,19 @@ GitHub may also delay or skip runs, so alerts are best effort (brief 3.12).
 
 ### 20.2 Forecast alerts (brief 3.12)
 
-1. **`GET /jobs/alerts/locations`:** saved trips with alerts on, owner on Plus, `endDate ≥ today` and `startDate ≤ today + 6`, grouped by location (2 decimals) + timezone → `[{ key, latitude, longitude, timezone }]`, ≤ 500. No user data (requirements §6.3).
-2. **The runner** fetches one forecast per location from Open-Meteo (`FORECAST_PARAMS`, ~1 request/s), skipping failures. Why the runner and not the server: decision 0005.
-3. **`POST /jobs/alerts/forecasts { forecasts: [{ key, daily }] }`** (≤ 500, each validated like §19.1). For every trip at that key, `alertService`:
-   1. Compares each trip day with `alerts.lastDaily`. The first check only stores a baseline.
-   2. On a **significant change** (agreed 2026-12-02), builds a text such as "Forecast update: rain is now expected on Sat, Dec 14." A change is significant when, on a trip day, the rain probability crosses 50% (either way), the max temperature moves by 5 °C or more, or the weather turns to or from snow or storm.
-   3. Sends web push to the owner's subscriptions (404/410 removes that subscription); without subscriptions, the alert email (priority 3, 1 a day).
-   4. On a shared trip, adds a system chat message (`sender: null`, `kind: 'system'`) and emits it.
-   5. Stores the new `lastDaily` and `lastCheckedAt`, so a second run the same day sends nothing new.
+Rules agreed 2026-12-17 (forecast alerts spec A1–A14). The comparison and the text are pure in `utils/alertRules.js`.
+
+1. **`GET /jobs/alerts/locations`:** saved trips with alerts on, owner on Plus, `endDate ≥ today − 1` and `startDate ≤ today + 7` (UTC, loose; the exact days come from the forecast in step 3), grouped by location (2 decimals) + timezone (`auto` for a trip without one) → `[{ key, latitude, longitude, timezone }]`, sorted by the soonest trip start, ≤ 500 (the rest wait a day). No user data (requirements §6.3).
+2. **The runner** fetches one forecast per location from Open-Meteo (`FORECAST_PARAMS`, ~1 request/s, 7 days from the location's today), skipping failures. Why the runner and not the server: decision 0005.
+3. **`POST /jobs/alerts/forecasts { forecasts: [{ key, daily }] }`** (≤ 500, each checked like the AI forecast, `utils/aiForecast.js`; the route has its own 512 kb JSON limit). For every trip at that key, `alertService`:
+   1. Compares each trip day that is in the forecast (so only today and later, in the destination's time zone) with that day's references, part by part. A part without a reference only stores a baseline; so do new days after a date change, days entering the forecast and, after a different `planRef`, every day. A missing value keeps the reference.
+   2. A **significant change** of a part: rain moves from the "not expected" side to ≥ 60% or from the "expected" side to ≤ 40% (a 41–59% baseline counts as "expected" from 50%); the daily high moves 5 °C or more; snow or storm turns on or off. Only that part's reference is updated. When snow changes, that day's rain part is left out of the text. Numbers in `LIMITS.alerts`; snow and storm codes in `utils/weatherCodeMap.js`.
+   3. Builds one text per trip (§6.21): "Forecast update: rain is now expected on Sat, Dec 14." Order storm, snow, rain, temperature, earliest day first; 2 parts in words, then "and [n] more changes".
+   4. Groups changed trips by owner and sends web push to the owner's subscriptions (`{ userId, tripId, title: trip title, body: text }`). 404/410 removes that subscription. Delivered → owner references saved. No subscriptions, or all gone → the trip joins the owner's digest. Any other failure → no email, owner references kept, so the next run pushes it again.
+   5. Digest: one `forecastAlert` email per owner listing the trips (priority 3, personal 1-a-day counter first, refunded when not sent). Sent or dropped, those owner references are saved.
+   6. On a shared trip, the text built from the chat references goes in as a system chat message (`sender: null`, `kind: 'system'`) and is emitted; chat references saved.
+   7. Saves each trip with one conditional update on `alerts.enabled` and the loaded `alerts.since`, so turning alerts off or on during the run wins; sets `lastCheckedAt`. A second run the same day sends nothing new.
+   8. Deletes the push subscriptions of users with no trip that has alerts on and hasn't ended. Answers and logs counts only.
 
 ### 20.3 Maintenance
 
@@ -1412,9 +1445,9 @@ The format exists today (Group 1); this makes it the rule.
 
 - **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `INVALID_SIGNATURE` (Stripe webhook only); `NAME_REQUIRED` → the name prompt (part 1 §6.7); `TOKEN_INVALID` (verify or reset link expired, used or unknown); `WRONG_PASSWORD` (current password wrong on change password or account deletion, counted by the `login` limiter, never 401); `FOLDER_NAME_EMPTY` (M73), `FOLDER_NAME_TOO_LONG` (M73a), `FOLDER_NAME_RESERVED` (M73c).
 - **401:** `NO_TOKEN`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `USER_NOT_FOUND` → the client logs out.
-- **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12, M74, M77 or an upgrade prompt, by context); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33), `AI_TRIP_REQUIRED` (M67), `ALREADY_AI_TRIP` (M43; the UI hides it); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED`, `PARTNER_CANNOT_BUY_PLUS` (M43; the UI hides these actions).
+- **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12, M74, M77, M86 or an upgrade prompt, by context); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33), `AI_TRIP_REQUIRED` (M67), `ALREADY_AI_TRIP` (M43; the UI hides it); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED`, `PARTNER_CANNOT_BUY_PLUS` (M43; the UI hides these actions).
 - **404:** `TRIP_NOT_FOUND` (M20 opening, M21 while editing); `CHECKOUT_SESSION_NOT_FOUND` (the success page goes to `/billing`, no message); `INVITEE_NOT_FOUND` (M13); `GEOCODE_NO_RESULTS` (M38); `FOLDER_NOT_FOUND` (M75).
-- **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `NO_BILLING_ACCOUNT` (M43; the UI hides the action); `ALREADY_VERIFIED`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`); `FOLDER_NAME_TAKEN` (M73b).
+- **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `NO_BILLING_ACCOUNT` (M43; the UI hides the action); `ALREADY_VERIFIED`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`); `FOLDER_NAME_TAKEN` (M73b); `TRIP_ENDED` (alerts switch on an ended trip: reload, M90).
 - **429:** `RATE_LIMITED` (M3 on search, generic elsewhere); `DAILY_SEARCH_LIMIT` (M1, + M2 for unverified); `AI_DAILY_LIMIT` (M32a/M32b); `AI_RATE_LIMITED` (M65, `ai` burst); `CHAT_RATE_LIMITED` (M62, `chatSend` burst, Socket.IO ack only).
 - **502/504:** `ATTRACTIONS_UPSTREAM`, `GEOCODE_UPSTREAM`, `UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE` → M35 on attractions, M37 on geocoding.
 - **503:** `AI_BUDGET_EXHAUSTED` (M34), `AI_UNAVAILABLE` (M34a), `OPENTRIPMAP_BUDGET_EXHAUSTED` (M35a), `GEOCODE_BUDGET_EXHAUSTED` (M37a), `EMAIL_BUDGET_EXHAUSTED` (M41), `EMAIL_UNAVAILABLE` (Brevo refused), `PAYMENTS_UNAVAILABLE` (M42).
@@ -1442,7 +1475,7 @@ A client test checks that every code the server can raise has a text in `message
 | `STRIPE_WEBHOOK_SECRET`                          | lazy     | CLI secret in development, Dashboard endpoint secret on Render                            |
 | `STRIPE_PRICE_PLUS_MONTHLY`, `STRIPE_PRICE_PLUS_YEARLY`, `STRIPE_PRICE_PLACEMENT` | lazy | Test-mode price IDs                                          |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`                 | lazy     | The exact Gemini 3.5 Flash Lite model ID (C21)                                            |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | lazy | Public key: without it `GET /push/key` answers 503 `PUSH_UNAVAILABLE`. The private key and subject come with sending (forecast alerts). `VAPID_SUBJECT` = `CLIENT_ORIGIN` (no published contact email, D5) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | lazy | One pair per environment (`npx web-push generate-vapid-keys`). Without the public key `GET /push/key` answers 503 `PUSH_UNAVAILABLE`; without either, the alert job sends no push and falls back to the digest email. The VAPID subject is `CLIENT_ORIGIN` (no published contact email, D5), so it has no variable of its own |
 | `JOBS_TOKEN`                                     | lazy     | ≥ 32 chars; unset → job routes 404                                                        |
 
 **Client** (Vercel): only `VITE_API_BASE_URL`, unchanged. The Socket.IO origin derives from it; the VAPID public key comes from `GET /api/push/key`; Stripe URLs come from the server.
