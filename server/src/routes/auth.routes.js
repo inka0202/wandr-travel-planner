@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   register,
+  registerPartner,
   login,
   me,
   logout,
@@ -11,6 +12,7 @@ import {
 } from '../controllers/auth.controller.js';
 import {
   registerValidator,
+  registerPartnerValidator,
   loginValidator,
   forgotPasswordEmail,
 } from '../validators/auth.validators.js';
@@ -30,6 +32,14 @@ const router = Router();
 
 // Public, rate-limited
 router.post('/register', registerLimiter, registerValidator, validate, register);
+// Same limiter instance: both sign-ups share one counter.
+router.post(
+  '/register-partner',
+  registerLimiter,
+  registerPartnerValidator,
+  validate,
+  registerPartner,
+);
 router.post('/login', loginLimiter, loginValidator, validate, login);
 router.post('/verify-email', authTokenLimiter, verifyEmail);
 router.post('/forgot-password', forgotPasswordLimiter, forgotPasswordEmail, forgotPassword);

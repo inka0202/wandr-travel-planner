@@ -668,6 +668,30 @@ Agreed 2026-12-17 (forecast alerts spec §5, PWA spec §5.3). Reused: M21, M43, 
 | —   | Digest email subject                                                                         | Forecast update for "[Trip title]" · Forecast updates for [n] of your trips                                                                  | **New** |
 | —   | Digest email, per trip and footer                                                            | **[Trip title]** · [start date] – [end date] · [alert text] · **Open trip** · You're getting this because forecast alerts are on for these trips and notifications are off on your devices. To stop them, turn off Forecast alerts on the trip page. | **New** |
 
+### 6.22 Partner accounts and reports
+
+| ID   | When                                                                    | Message                                                                                            | Source  |
+| ---- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------- |
+| M91  | Unverified Partner opens reports — **Resend verification email**        | Confirm your email to see reports                                                                  | **New** |
+| M92  | User account opens `/reports` (`PARTNER_ONLY`) — **Go to my trips**     | Reports are available to partner accounts.                                                         | **New** |
+| M93  | Partner on the home or search page (`PARTNER_NO_SEARCH`) — **Go to reports** | Partner accounts can't search destinations. To plan trips, register a separate traveller account. | **New** |
+| M94  | Custom range over 12 months                                             | Choose a period of up to 12 months.                                                                | **New** |
+| M94a | Custom start before the first data day                                  | Reports start on [date]. Choose a later start date.                                                | **New** |
+| M94b | Custom end today or later                                               | Choose an end date up to yesterday.                                                                | **New** |
+| M94c | Custom date missing                                                     | Choose both dates.                                                                                 | **New** |
+| M95  | Report can't load — **Try again**                                       | Couldn't load the report.                                                                          | **New** |
+| M96  | Export failed                                                           | Couldn't create the file. Try again in a moment.                                                   | **New** |
+| M97  | No searches in the period (screen and PDF)                              | No searches for [city] in this period.                                                             | **New** |
+| M98  | Organisation name empty                                                 | Add your organisation's name                                                                       | **New** |
+| M98a | Organisation name too long                                              | Organisation names can be up to [n] characters                                                     | **New** |
+| —    | Banner, unverified Partner (email sent / not sent)                      | Confirm your email to see reports. We sent a link to [email]. · Confirm your email to see reports. We couldn't send the link to [email] yet. | **New** |
+| —    | Confirmed page button, Partner                                          | **Go to reports**                                                                                  | **New** |
+| —    | Logged-in user on `/register-partner` — **Log out**                     | You're logged in as [email]. Log out to register a partner account.                                | **New** |
+| —    | Report and PDF labels                                                   | Wandr · Planning-trend report · Prepared for [organisation name] · Generated [date] · Data available from [date] · Total searches · Daily average · Busiest day · Searches over time · By day · By week · By month · When travellers plan to go · Date · Week · Month · Searches · Travel month · Share · No dates | **New** |
+| —    | Note under the report and in the PDF                                    | A search counts once per person, place and travel dates each day. Searches are anonymous: Wandr stores no names, accounts or IP addresses with them. | **New** |
+
+The PDF is made on the server, so its labels, M97 and the note live in `server/src/utils/reportText.js`; the client's copies are checked against it by a parity test, as for the email templates.
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)
@@ -729,7 +753,7 @@ Each module is the **only** place that does its job. Features call it and never 
 | Trips            | `services/tripService.js`                                                 | Save within plan limits, update with 409, delete cascade (§14, §15)     |
 | Email            | `services/emailService.js`, `emails/*.js`                                 | Every email (§16)                                                       |
 | Billing          | `services/billingService.js`, `services/stripeClient.js`                  | Stripe. `syncCustomer()` is the only writer of the plan fields of `user.stripe` (§17) |
-| Reports          | `services/reportService.js`, `services/reportExport.js`, `utils/report.js` | Partner reports from SearchDaily; CSV and PDF (`pdfkit`) from the same report object |
+| Reports          | `services/reportService.js`, `services/reportExport.js`, `utils/report.js`, `utils/reportText.js` | Partner reports from SearchDaily; CSV and PDF (`pdfkit`, Inter in `server/assets/fonts/`) from the same report object |
 | Realtime         | `socket/index.js`, `socket/chatHandlers.js`, `socket/realtime.js`         | Socket.IO (§18). Services reach open pages only through `realtime.js`   |
 | Chat             | `services/chatService.js`, `services/chatView.js`                         | The only users of the `Message` model; sender labels as status + name   |
 | AI               | `services/aiService.js` (storage), `services/aiAssistant.js` (conversation), `services/geminiProvider.js` | The assistant; the provider sits behind one module (brief 3.6) |
@@ -762,7 +786,7 @@ Prerequisites (built before everything else):
 - **Public:** `GET /public/trips/:token`, `POST /public/trips/:token/copy` (login required).
 - **Folders** (Plus only, `PLUS_REQUIRED` otherwise): `GET /folders` (`{ folders: [{ _id, name }] }`), `POST /folders { name }` (201 `{ folder }`), `PATCH /folders/:id { name }`, `DELETE /folders/:id` (its trips go to Unsorted). `PATCH /trips/:id/folder { folderId | null }` (`can(fileInFolder)`, the caller's own entry only, no `version` bump). On Plus `GET /trips` adds the caller's `folderId` per trip (a gone folder reads as `null`); `/me` `trips.hasFolders` on every plan. **Ratings:** `GET /ratings?xid&before` (reviews panel: own rating, others' reviews 20 a page), `GET /ratings/summary?xids` (averages for up to 50 xids: trip page, public link page, AI cards), `POST /ratings` (create or update own), `DELETE /ratings/:xid`. Reads are public (`optionalAuth`); writes need a verified account of type `user` (`EMAIL_NOT_VERIFIED`, `PARTNER_NO_RATINGS`).
 - **Billing:** `POST /billing/checkout`, `/sync`, `/portal` (`trips` limiter → `verifyJWT` → `billing` limiter per user), `/webhook` (in `app.js`). `GET /plans` (public, `public` limiter): `{ free, plus, prices: { month, year } | null, testMode }` from PLANS and the cached Stripe prices, for `/plus` and the plan picker.
-- **Partner:** `GET /reports?place&name&from&to&format` (`reports` limiter → `verifyJWT` → `requireVerified` → `requireAccountType('partner')`, else 403 `PARTNER_ONLY`; `format` `json | csv | pdf`; partner-reports spec).
+- **Partner:** `GET /reports/range` (`{ firstDay, lastDay }`: the first logged day, `null` without data, and yesterday in Warsaw) and `GET /reports?place&name&region&country&from&to&format` (labels ≤ 100 characters from the Partner's geocoding pick, only echoed into their own export; `to` ≤ yesterday, ≤ `LIMITS.reports.maxDays`; a `from` before the first logged day moves up to it; `format` `json | csv | pdf`, the files with `Content-Disposition`, exposed by CORS). Both: `trips` limiter → `verifyJWT` → `reports` limiter (per user) → `requireAccountType('partner')` (403 `PARTNER_ONLY`) → `requireVerified`. JSON: `{ report: { from, to, firstDay, grouping: 'day' | 'week' | 'month', summary: { total, dailyAverage, busiestDay }, overTime: [{ from, to, count }], travelMonths: [{ month | null, count, share }] } }`.
 - **Admin:** `GET /admin/usage`.
 - **Push:** `GET /push/key`, `POST/DELETE /push/subscriptions`. **Jobs:** `GET /jobs/alerts/locations`, `POST /jobs/alerts/forecasts`.
 - **Removed:** `GET /weather` and the server's `getForecast` (decision 0005). `utils/forecast.js` stays: the parity test, the AI forecast check and alerts use it.
@@ -810,7 +834,7 @@ MongoDB deletes TTL documents about once a minute, not on time, so every read of
 ```
 email, passwordHash (select: false)   today
 displayName        String ≤ 60, optional. Asked for when the user first opens a chat (§18)
-organisationName   String, 2 – LIMITS.organisationNameMaxChars (100), trimmed. Partners only, required, can't be cleared
+organisationName   String, LIMITS.organisationNameMinChars – MaxChars (2–100), trimmed, no control characters. Partners only, required at sign-up, can't be cleared
 accountType        'user' | 'partner'. Set at sign-up, never changes
 emailVerifiedAt    Date | null
 isAdmin            Boolean. Set by hand in the database (C3)
@@ -943,7 +967,7 @@ export const PLANS = Object.freeze({
 export const LIMITS = Object.freeze({
   chatMessageMaxChars: 1000, chatCounterFromChars: 900, chatPageSize: 50, chatCatchUpMax: 200, chatUnreadMax: 99, socketsPerUser: 5, socketFrameMaxBytes: 16 * 1024, chatClientIdMaxChars: 64, aiMessageMaxChars: 2000, reviewMaxChars: 500, ratingMin: 1, ratingMax: 5,
   tripTitleMaxChars: 100, attractionsPerTrip: 50, compareComfortC: { min: 18, max: 24 }, offlineTrips: 10, pushSubscriptionsPerUser: 5, verifyTokenHours: 24, resetTokenMinutes: 30,
-  reports: { maxDays: 366 }, organisationNameMaxChars: 100,
+  reports: { maxDays: 366 }, organisationNameMinChars: 2, organisationNameMaxChars: 100,
   alertEmailsPerDay: 1, aiTripPrompt: { perSearch: 1, notNowPerSession: 2 },
   alerts: { rainExpectedPct: 60, rainNotExpectedPct: 40, rainBaselineSplitPct: 50, tempDeltaC: 5, maxLocations: 500, changesInWords: 2, pushTtlHours: 24 },
   aiToolRoundsMax: 3, aiHistoryMessages: 10, geocodeNotFoundTtlHours: 24,
@@ -1136,7 +1160,7 @@ Tests keep a fresh IP per test and the real limits; `trips` and `register` get t
 | `toggleAlerts`                | owner, owner on Plus                                                                   | 403 `PLUS_REQUIRED`                                                                                      |
 | `fileInFolder`, `compare`     | any member, actor on Plus                                                        | 403 `PLUS_REQUIRED`                                                                                      |
 
-Ratings, reports and admin are checked by account type in small guards (`middleware/requireAccount.js`: `requireVerified`, `requireAccountType(type)`; later `requireAdmin`), not by `can()`. Ratings use `requireVerified` + `requireAccountType('user')` (`PARTNER_NO_RATINGS`); reports `requireVerified` + `requireAccountType('partner')` (`PARTNER_ONLY`).
+Ratings, reports and admin are checked by account type in small guards (`middleware/requireAccount.js`: `requireVerified`, `requireAccountType(type)`; later `requireAdmin`), not by `can()`. Ratings use `requireVerified` + `requireAccountType('user')` (`PARTNER_NO_RATINGS`); reports `requireAccountType('partner')` (`PARTNER_ONLY`) before `requireVerified`, so an unverified user isn't told to confirm an email that wouldn't help.
 
 ### 13.3 Rules
 

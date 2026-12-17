@@ -1,5 +1,5 @@
 import { env } from '../config/env.js';
-import { PLANS } from '../config/plans.js';
+import { PLANS, LIMITS } from '../config/plans.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import * as billing from '../services/billingService.js';
 
@@ -28,5 +28,10 @@ export const plans = asyncHandler(async (req, res) => {
     plus: PLANS.plus,
     prices: await billing.prices(),
     testMode: env.STRIPE_TEST_MODE,
+    // For pages without /me, e.g. Partner sign-up.
+    fixed: {
+      organisationNameMinChars: LIMITS.organisationNameMinChars,
+      organisationNameMaxChars: LIMITS.organisationNameMaxChars,
+    },
   });
 });

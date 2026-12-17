@@ -313,6 +313,7 @@ describe('GET /api/plans', () => {
       plus: PLANS.plus,
       prices: { month: { amount: 299, currency: 'eur' }, year: { amount: 2499, currency: 'eur' } },
       testMode: true,
+      fixed: { organisationNameMinChars: 2, organisationNameMaxChars: 100 },
     });
     await ctx.api(nextIp()).get('/api/plans');
     assert.equal(stub.callsTo(/^GET \/v1\/prices/).length, 2);

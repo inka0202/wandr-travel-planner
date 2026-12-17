@@ -1,7 +1,7 @@
 # Partner accounts and planning-trend reports
 
-**Status:** draft
-**Priority:** Low ("Cut first" list in Plan.md; kept after featured placements were cut, 2026-12-17)
+**Status:** in progress.
+**Priority:** Low
 **Risk level:** light
 **Uses shared modules:** PLANS (the `partner` plan; new `LIMITS.reports`); the `requireVerified` and `requireAccountType('partner')` guards (architecture §13.2); quotaService only through the existing `GET /geocode` for the city picker; emailService only through the existing verification email (priority 1). Not `can()` (reports are checked by account type, not by trip), not the Stripe webhook (Partners pay nothing).
 
@@ -58,7 +58,7 @@ A Partner still can't save, join or copy trips, rate, chat, use the AI assistant
 - [ ] Choosing a city in the picker never counts as a search and is never logged to SearchLog.
 - [ ] Period presets: **Last 7 days**, **Last 30 days** (default), **Last 90 days**, **Custom**. Every period is whole Warsaw days and ends **yesterday**, so today's partial count is never shown.
 - [ ] **Custom** shows **From** and **To** dates. The range is at most 12 months (`LIMITS.reports.maxDays`, 366), starts no earlier than the first day with logged data, and ends no later than yesterday. Invalid ranges show M94–M94c and **Show report** stays disabled.
-- [ ] The city and period are in the page address (`/reports?place=…&name=…&from=…&to=…`), so a reload or a bookmark opens the same report.
+- [ ] The city and period are in the page address (`/reports?place=…&name=…&region=…&country=…&from=…&to=…`), so a reload or a bookmark opens the same report.
 
 **The report**
 
@@ -193,7 +193,7 @@ New (**New**, please review; to be added to architecture §6 as §6.22 and to `m
 
 - **Organisation name:** a new `User.organisationName` (Partners only, required, trimmed, 2 – `LIMITS.organisationNameMaxChars` = 100, can't be cleared). `displayName` stays for chat and is not used for Partners. Sent in `publicUser`, editable through `PATCH /account` for Partners only (a user sending it → 400 `VALIDATION_ERROR`).
 - **`travelMonth`** is the month of the **start** date (`searchCounter.js`: `start.slice(0, 7)`); searches without dates are stored as `'-'` and shown as **No dates** / CSV period `none`.
-- **First data day:** the earliest `day` in SearchDaily (one read on the unique index). Logging started on 2026-12-14 (`feature/search-limits`).
+- **First data day:** the earliest `day` in SearchDaily (one read on the unique index), sent by `GET /reports/range` → `{ firstDay, lastDay }` (decided 2026-12-17), which the page loads first for M94a. Logging started on 2026-12-14 (`feature/search-limits`).
 - **PDF:** made on the server with `pdfkit` (new dependency, approved 2026-12-17): `GET /reports?format=pdf` builds it from the same report object as JSON and CSV, so the numbers match by construction. Charts are drawn as bars, not screenshots. Its standard fonts can't show "ł", so a TTF font (Inter, SIL OFL) is embedded from `server/assets/fonts/`.
 - **No dates:** a last travel-month row; shares are of all searches in the period.
 
@@ -202,8 +202,8 @@ New (**New**, please review; to be added to architecture §6 as §6.22 and to `m
 - **`POST /auth/register-partner`** (listed in architecture §8.3, not built yet): `registerLimiter` (shared with `/register`), fields `organisationName`, `email`, `password` (`passwordField`), `termsAccepted: true`; creates `accountType: 'partner'` and sends the verification email exactly as `/register`. A duplicate email of either type → the existing 409.
 - **PLANS:** `partner.searchesPerDay: 0`; `canBuyPlacement` and `LIMITS.placement` removed (done in the clean-up below). New `LIMITS.reports: { maxDays: 366 }` and `LIMITS.organisationNameMaxChars`, both in `/me` `plan.fixed`.
 - **`GET /attractions`:** a new guard after `optionalAuth`, before the validator and `countSearch`: `req.user?.accountType === 'partner'` → 403 `PARTNER_NO_SEARCH` (checks the account type, so an unverified Partner is refused too). Nothing counted, no SearchKey, no SearchLog.
-- **`GET /reports?place&name&from&to&format`:** `reportsLimiter` (per user, `BURST.reports` 60 / 15 min) → `verifyJWT` → `requireVerified` → `requireAccountType('partner')` (new `DENIED.partner` → 403 `PARTNER_ONLY`; admins are users, so they get it too). Validate `place` digits ≤ 12, `name` ≤ 100, ISO dates, `from` ≤ `to`, range ≤ `LIMITS.reports.maxDays`, `to` ≤ yesterday (Warsaw, `utils/days.js`), `from` ≥ first data day; `format` `json | pdf | csv` (default `json`). One aggregation over SearchDaily for `placeKey = om:<place>`; grouping (day ≤ 31 days, week ≤ 92, month above) is chosen on the server. Pure report logic (`utils/report.js`: days, buckets, summary, shares) is tested without a database; `services/reportService.js` is the only reader of SearchDaily for reports; `services/reportExport.js` builds CSV and PDF.
-- **CSV:** UTF-8 with BOM; cells starting with `=`, `+`, `-`, `@` get a leading `'`; `Content-Disposition` with the file name from §3.
+- **`GET /reports?place&name&region&country&from&to&format`:** `tripLimiter` (per IP) → `verifyJWT` → `reportsLimiter` (per user, `BURST.reports` 60 / 15 min) → `requireAccountType('partner')` (new `DENIED.partner` → 403 `PARTNER_ONLY`; admins are users, so they get it too; checked before `requireVerified`, so an unverified user gets M92, not M91) → `requireVerified`. `region` and `country` are sent by the page for the header and exports (decided 2026-12-17). Validate `place` digits ≤ 12, `name`/`region`/`country` 1–100 without control characters (`region`, `country` optional), ISO dates, `from` ≤ `to`, range ≤ `LIMITS.reports.maxDays`, `to` ≤ yesterday (Warsaw, `utils/days.js`); a `from` before the first data day is moved up to it (presets), the client shows M94a for Custom; `format` `json | pdf | csv` (default `json`). One read of SearchDaily for `placeKey = om:<place>`; grouping (day ≤ 31 days, week ≤ 92, month above) is chosen on the server. Pure report logic (`utils/report.js`: days, buckets, summary, shares, CSV cells, file names) is tested without a database; `services/reportService.js` is the only reader of SearchDaily for reports; `services/reportExport.js` builds CSV and PDF; PDF texts in `utils/reportText.js` (the client copies them with a parity test).
+- **CSV:** UTF-8 with BOM; cells starting with `=`, `+`, `-`, `@` get a leading `'`; `Content-Disposition` with the file name from §3, exposed by CORS (`exposedHeaders` in `app.js`).
 - **Index:** reports read by `placeKey` and a day range, so SearchDaily needs `{ placeKey: 1, day: 1 }` (new; listed in the PR, built with `npm run indexes -- --apply`).
 
 **Client:** `/register-partner` page, `/reports` lazy route behind `ProtectedRoute` (guest → login with `next`), Partner navbar, M93 on Home and the search page, Partner branches of `VerifyBanner`, the confirmed page and the account page, the organisation name in the privacy page's account data (requirements §6.2 already lists it), `lib/messages.js` with architecture §6.22 in the same commit. Report period and grouping logic pure in `lib/reports.js`.
@@ -222,7 +222,6 @@ New (**New**, please review; to be added to architecture §6 as §6.22 and to `m
 
 ## 9. Progress log ← what's done, what's left
 
-- 2026-12-17: spec written (draft). Decisions: featured placements cut, nothing of them built; Partner account kept and free; Partners get reports only, no destination search; sign-up adds a required organisation name; report shows searches over time and travel months; periods are 7 / 30 / 90 days or custom up to 12 months, ending yesterday; one CSV in long format; reports have no daily limit, only a burst limiter.
-- 2026-12-17: checked against the code; message IDs moved to M91–M98a and §6.22 (M84–M90 and §6.21 are forecast alerts). Decided: `organisationName` field, server PDF with `pdfkit` and an embedded font, searches without dates as a **No dates** row, `PARTNER_NO_SEARCH` checks the account type (unverified Partners too). Placement clean-up done on this branch (code stubs, messages, architecture, requirements, other specs).
-- Left: implementation, architecture §6.22 messages (with `messages.js`).
-- Left, documents outside the repo to update for the cut (supervisor agreed the brief may change): brief §1 (business model, target users), §3.8 (keep only the account part), §3.13, schedule weeks 4 and 6; decisions B8, B10 (admin keeps only the usage panel), O2 retired; Plan.md cut list and risk table.
+- 2026-12-17: spec written (draft).
+- 2026-12-17 server: `User.organisationName`, `POST /auth/register-partner` (shared register logic and limiter), `PATCH /account` `organisationName` (Partners only), `refusePartnerSearch` on `/attractions` (`PARTNER_NO_SEARCH`, unverified Partners too; `partner.searchesPerDay` 0), `GET /reports/range` and `GET /reports` (JSON, CSV, PDF with `pdfkit` and Inter), `reportsLimiter`, `LIMITS.reports` / `organisationName*` in `/me` `plan.fixed` and `/plans` `fixed`, CORS exposes `Content-Disposition`. New index `searchdaily` `{ placeKey: 1, day: 1 }`. Architecture §6.22 with M91–M98a and the PDF labels (also in `messages.js`). 844 server tests.
+- Left: client (register-partner page, reports page, Partner navbar and pages, M91–M98a in the UI, privacy page organisation name), after the server is live on Render.

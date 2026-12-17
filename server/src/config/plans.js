@@ -65,7 +65,8 @@ export const PLANS = deepFreeze({
   },
   partner: {
     ...GUEST,
-    searchesPerDay: 60,
+    // Refused by account type before counting, unverified Partners too.
+    searchesPerDay: 0,
     keepsDraft: false,
     reports: true,
   },
@@ -87,6 +88,8 @@ export const LIMITS = deepFreeze({
   aiMessageMaxChars: 2000,
   reviewMaxChars: 500,
   folderNameMaxChars: 60,
+  organisationNameMinChars: 2,
+  organisationNameMaxChars: 100,
   reviewCounterFromChars: 450,
   reviewsPageSize: 20,
   ratingMin: 1,
@@ -106,6 +109,8 @@ export const LIMITS = deepFreeze({
   formerMembersPerTrip: 50,
   verifyTokenHours: 24,
   resetTokenMinutes: 30,
+  // Inclusive, like tripMaxDays.
+  reports: { maxDays: 366 },
   alertEmailsPerDay: 1,
   alerts: {
     rainExpectedPct: 60,
@@ -170,6 +175,8 @@ export const BURST = deepFreeze({
   // Reads only; rating writes use `trips`.
   ratings: { limit: 120, windowMs: 15 * MINUTE },
   billing: { limit: 10, windowMs: 15 * MINUTE },
+  // Per Partner account.
+  reports: { limit: 60, windowMs: 15 * MINUTE },
   socketConnect: { limit: 20, windowMs: MINUTE },
   jobs: { limit: 30, windowMs: 60 * MINUTE },
   // In memory; idle users are dropped once more than pruneAbove are tracked.

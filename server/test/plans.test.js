@@ -21,7 +21,7 @@ describe('PLANS', () => {
     const searches = Object.fromEntries(
       Object.entries(PLANS).map(([k, p]) => [k, p.searchesPerDay]),
     );
-    assert.deepEqual(searches, { guest: 30, unverified: 30, free: 60, plus: 150, partner: 60 });
+    assert.deepEqual(searches, { guest: 30, unverified: 30, free: 60, plus: 150, partner: 0 });
 
     assert.deepEqual(PLANS.free.trips, { manual: 2, ai: 1, total: 3 });
     assert.deepEqual(PLANS.plus.trips, { manual: null, ai: null, total: 100 });
@@ -75,6 +75,10 @@ describe('LIMITS, BUDGETS and BURST', () => {
     assert.equal(LIMITS.reviewMaxChars, 500);
     assert.equal(LIMITS.verifyTokenHours, 24);
     assert.equal(LIMITS.resetTokenMinutes, 30);
+    assert.equal(LIMITS.organisationNameMinChars, 2);
+    assert.equal(LIMITS.organisationNameMaxChars, 100);
+    assert.deepEqual(LIMITS.reports, { maxDays: 366 });
+    assert.deepEqual(BURST.reports, { limit: 60, windowMs: 15 * 60 * 1000 });
   });
 
   it('budgets use the right day: Gemini on Pacific time, the rest on Warsaw', () => {

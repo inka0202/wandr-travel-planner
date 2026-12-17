@@ -109,6 +109,14 @@ export const billingLimiter = rateLimit({
   ...common('billing'),
 });
 
+// After verifyJWT: keyed by user.
+export const reportsLimiter = rateLimit({
+  ...BURST.reports,
+  keyGenerator: (req) => `u:${req.user._id}`,
+  message: limited('Too many requests. Try again in 15 minutes.'),
+  ...common('reports'),
+});
+
 // After verifyJWT: keyed by user, with its own code.
 export const aiLimiter = rateLimit({
   ...BURST.ai,

@@ -28,6 +28,9 @@ const filled = {
   M76: M.M76('[n]'),
   M78: M.M78('[min]', '[max]'),
   M79: M.M79('[min]', '[max]'),
+  M94a: M.M94a('[date]'),
+  M97: M.M97('[city]'),
+  M98a: M.M98a('[n]'),
 };
 
 describe('messages match the architecture doc word for word', () => {
@@ -146,6 +149,8 @@ describe('errorMessage', () => {
       ['TRIP_LIMIT_OVER_FREE', M.M8],
       ['PLUS_REQUIRED', M.M12],
       ['PARTNER_NO_TRIPS', M.M18],
+      ['PARTNER_NO_SEARCH', M.M93],
+      ['PARTNER_ONLY', M.M92],
       ['TRIP_VIEWER_READ_ONLY', M.M23],
       ['TRIP_FROZEN', M.M26],
       ['TRIP_OVER_FREE_LIMIT', M.M27],

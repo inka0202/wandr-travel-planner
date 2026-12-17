@@ -19,6 +19,7 @@ const USER_KEYS = [
   'emailVerified',
   'isAdmin',
   'needsTerms',
+  'organisationName',
 ];
 let emailNo = 0;
 
