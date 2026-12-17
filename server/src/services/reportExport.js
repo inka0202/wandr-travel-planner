@@ -50,7 +50,8 @@ const bars = (doc, items) => {
 
   items.forEach((item, i) => {
     const h = (item.count / max) * height;
-    if (h > 0) doc.rect(left + i * slot, top + height - h, barWidth, h).fill(ORANGE);
+    const x = left + i * slot + (slot - barWidth) / 2;
+    if (h > 0) doc.rect(x, top + height - h, barWidth, h).fill(ORANGE);
   });
   doc
     .moveTo(left, top + height)
@@ -106,30 +107,42 @@ export const toPdf = (report, place, organisation, now = new Date()) =>
     doc.on('error', reject);
 
     const { summary } = report;
+    const { left } = doc.page.margins;
+    doc.font(BOLD).fontSize(11).fillColor(ORANGE).text(T.BRAND);
     doc.font(BOLD).fontSize(18).fillColor(NAVY).text(T.TITLE);
-    doc
-      .font(REGULAR)
-      .fontSize(10)
-      .fillColor(GREY)
-      .text(T.PREPARED(organisation, formatDay(dayKey(WARSAW, now))));
+    doc.font(REGULAR).fontSize(10).fillColor(GREY).text(T.PREPARED(organisation));
+    doc.text(T.GENERATED(formatDay(dayKey(WARSAW, now))));
     doc.moveDown();
 
     doc.font(BOLD).fontSize(14).fillColor(NAVY).text(placeLine(place));
-    const header = [formatPeriod(report.from, report.to)];
-    if (report.firstDay) header.push(T.DATA_FROM(formatDay(report.firstDay)));
-    doc.font(REGULAR).fontSize(10).fillColor(GREY).text(header.join(' · '));
+    doc.font(REGULAR).fontSize(10).fillColor(GREY).text(formatPeriod(report.from, report.to));
+    if (report.firstDay) doc.text(T.DATA_FROM(formatDay(report.firstDay)));
     doc.moveDown();
 
     const busiest = summary.busiestDay
       ? `${formatDay(summary.busiestDay.day)} (${summary.busiestDay.count})`
       : '—';
-    doc
-      .font(REGULAR)
-      .fontSize(11)
-      .fillColor(NAVY)
-      .text(
-        `${T.TOTAL} ${summary.total} · ${T.AVERAGE} ${summary.dailyAverage.toFixed(1)} · ${T.BUSIEST} ${busiest}`,
-      );
+    const column = (doc.page.width - left - doc.page.margins.right) / 3;
+    const top = doc.y;
+    [
+      [T.TOTAL, String(summary.total)],
+      [T.AVERAGE, summary.dailyAverage.toFixed(1)],
+      [T.BUSIEST, busiest],
+    ].forEach(([label, value], i) => {
+      const x = left + i * column;
+      doc
+        .font(REGULAR)
+        .fontSize(9)
+        .fillColor(GREY)
+        .text(label, x, top, { width: column - 10 });
+      doc
+        .font(BOLD)
+        .fontSize(13)
+        .fillColor(NAVY)
+        .text(value, x, top + 13, { width: column - 10 });
+    });
+    doc.x = left;
+    doc.y = top + 36;
     doc.moveDown();
 
     if (summary.total === 0) {

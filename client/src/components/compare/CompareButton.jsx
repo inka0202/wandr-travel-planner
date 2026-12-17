@@ -27,7 +27,8 @@ export function CompareButton({ tripCount, onStart, disabled = false }) {
           <Columns3 size={16} aria-hidden="true" /> {MESSAGES.COMPARE}
         </Button>
         {tooFew && (
-          <p id={hintId} className="text-xs text-navy-700">
+          // As wide as the button, so it never widens the toolbar.
+          <p id={hintId} className="w-0 min-w-full text-xs text-navy-700">
             {MESSAGES.COMPARE_NEED(range.min)}
           </p>
         )}

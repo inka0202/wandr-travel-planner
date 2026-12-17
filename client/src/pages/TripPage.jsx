@@ -424,7 +424,12 @@ export default function TripDetailPage() {
                   </Button>
                 )}
                 {moreActions.length > 0 && (
-                  <Menu label={MESSAGES.TRIP_ACTIONS} items={moreActions} className="sm:hidden" />
+                  <Menu
+                    label={MESSAGES.TRIP_ACTIONS}
+                    items={moreActions}
+                    align="start"
+                    className="sm:hidden"
+                  />
                 )}
               </div>
             )}

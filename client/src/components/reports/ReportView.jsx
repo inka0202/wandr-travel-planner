@@ -116,14 +116,15 @@ export function ReportView({ report, query }) {
   const busiest = summary.busiestDay
     ? `${formatDay(summary.busiestDay.day)} (${summary.busiestDay.count})`
     : '—';
-  const header = [period];
-  if (report.firstDay) header.push(T.DATA_FROM(formatDay(report.firstDay)));
 
   return (
     <section className="space-y-8 rounded-2xl bg-white p-6 shadow-card sm:p-8">
       <div>
         <h2 className="break-words font-serif text-2xl text-navy-900">{placeLine(query)}</h2>
-        <p className="mt-1 text-navy-600">{header.join(' · ')}</p>
+        <p className="mt-1 text-navy-600">{period}</p>
+        {report.firstDay && (
+          <p className="text-navy-600">{T.DATA_FROM(formatDay(report.firstDay))}</p>
+        )}
       </div>
 
       <dl className="grid gap-4 sm:grid-cols-3">
