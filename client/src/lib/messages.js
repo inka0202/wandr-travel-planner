@@ -3,14 +3,6 @@
 
 const WARSAW = 'Europe/Warsaw';
 
-const formatDate = (value) =>
-  new Intl.DateTimeFormat('en-US', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: WARSAW,
-  }).format(new Date(value));
-
 const formatTime = (value) =>
   new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit',
@@ -38,8 +30,7 @@ export const MESSAGES = Object.freeze({
   // Email verification
   M9: 'Confirm your email to save trips',
   M10: 'Confirm your email to rate attractions',
-  M11_PLUS: 'Confirm your email to upgrade to Wandr Plus',
-  M11_PLACEMENT: 'Confirm your email to buy a featured placement',
+  M11: 'Confirm your email to upgrade to Wandr Plus',
   RESEND_VERIFICATION: 'Resend verification email',
 
   // Sharing and access
@@ -69,7 +60,6 @@ export const MESSAGES = Object.freeze({
   M31: 'Finishing your upgrade…',
   M31a: (n) =>
     `Deleting your account cancels Wandr Plus at once, with no refund. Trips you own are deleted, including ${n} shared trips; their members will lose them.`,
-  M31b: 'Deleting your account ends your featured placements at once, with no refund, including any waiting for approval.',
   M51: "You're on Wandr Plus. Your new limits work right away.",
   M52: "We haven't received confirmation of your payment yet. This usually takes a few minutes.",
   M53: "Checkout cancelled. You haven't been charged.",
@@ -448,18 +438,6 @@ export const MESSAGES = Object.freeze({
   CHAT_NEW_BADGE: (n) => `${n} new`,
   UNREAD_OVER_MAX: (max) => `${max}+`,
 
-  // Partner and placements
-  CITY_FULL_NEXT: (date) =>
-    `This city has no free featured places right now. The next one frees up on ${date}.`,
-  CITY_FULL_WAITING: 'This city has no free featured places right now. Check back in a few days.',
-  PLACEMENT_WAITING: 'Waiting for approval',
-  PLACEMENT_LIVE: (date) => `Live until ${date}`,
-  PLACEMENT_REJECTED: 'Not approved, €20 refunded',
-  PLACEMENT_NOT_REVIEWED: 'Not reviewed in time, €20 refunded',
-  PLACEMENT_ENDED: 'Ended',
-  PLACEMENT_ENDED_EARLY: 'Ended early',
-  SPONSORED: 'Sponsored',
-
   // Account
   TERMS_TITLE: 'Before you continue',
   TERMS_TEXT: "We've updated our terms. Please confirm to keep using Wandr.",
@@ -547,8 +525,7 @@ const UPSTREAM_BY_PLACE = { search: M.M37, attractions: M.M35 };
 const NOT_FOUND_BY_PLACE = { editTrip: M.M21, sharedTrip: M.M60, folders: M.M21 };
 const NOT_VERIFIED_BY_PLACE = {
   rating: M.M10,
-  buyPlus: M.M11_PLUS,
-  buyPlacement: M.M11_PLACEMENT,
+  buyPlus: M.M11,
 };
 
 const BY_CODE = {
@@ -593,8 +570,6 @@ const BY_CODE = {
   INVITEE_UNVERIFIED: () => M.M16,
   INVITEE_PARTNER: () => M.M17,
   TRIP_VERSION_CONFLICT: () => M.M23a,
-  CITY_FULL: (details) =>
-    details?.nextFreeAt ? M.CITY_FULL_NEXT(formatDate(details.nextFreeAt)) : M.CITY_FULL_WAITING,
   RATE_LIMITED: (_, { on }) => RATE_LIMITED_BY_PLACE[on] ?? M.RATE_LIMITED,
   DAILY_SEARCH_LIMIT: (details) => (details?.plan === 'unverified' ? `${M.M1} ${M.M2}` : M.M1),
   AI_DAILY_LIMIT: (details) => (details?.plan === 'plus' ? M.M32b : M.M32a),
@@ -630,7 +605,7 @@ const BY_CODE = {
  * @param {unknown} err  an axios error (or anything thrown)
  * @param {object} [context]
  * @param {string} [context.on]  where it happened: 'search', 'attractions', 'login', 'register',
- *   'editTrip', 'rating', 'buyPlus', 'buyPlacement', 'resendVerification', 'authToken',
+ *   'editTrip', 'rating', 'buyPlus', 'resendVerification', 'authToken',
  *   'forgotPassword', 'resetPassword', 'changePassword', 'deleteAccount', 'sharedTrip', 'folders',
  *   'compare'
  * @param {string} [context.destination]  what the user searched for (M38)

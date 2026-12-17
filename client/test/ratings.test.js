@@ -61,14 +61,6 @@ describe('sortByRating', () => {
     );
   });
 
-  it('pinned places stay on top in their own order', () => {
-    const pinned = (p) => p.xid === 'F' || p.xid === 'A';
-    assert.deepEqual(
-      sortByRating(places, ratingOf, { pinned }).map((p) => p.xid),
-      ['A', 'F', 'E', 'C', 'B', 'D'],
-    );
-  });
-
   it('does not change the list it was given', () => {
     const copy = [...places];
     sortByRating(places, ratingOf);

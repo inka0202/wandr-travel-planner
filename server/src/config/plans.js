@@ -26,7 +26,6 @@ const GUEST = {
   alerts: false,
   aiTripPrompt: null,
   canBuyPlus: false,
-  canBuyPlacement: false,
   reports: false,
 };
 
@@ -68,7 +67,6 @@ export const PLANS = deepFreeze({
     ...GUEST,
     searchesPerDay: 60,
     keepsDraft: false,
-    canBuyPlacement: true,
     reports: true,
   },
 });
@@ -108,13 +106,6 @@ export const LIMITS = deepFreeze({
   formerMembersPerTrip: 50,
   verifyTokenHours: 24,
   resetTokenMinutes: 30,
-  placement: {
-    days: 30,
-    placesPerCity: 3,
-    reviewDays: 7,
-    reminderDaysBefore: 3,
-    checkoutHoldMinutes: 30,
-  },
   alertEmailsPerDay: 1,
   alerts: {
     rainExpectedPct: 60,

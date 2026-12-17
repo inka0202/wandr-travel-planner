@@ -344,3 +344,4 @@ The full text is drafted in this branch for review.
   `VALIDATION_ERROR`, as §3 says) and new accounts always get `termsAcceptedAt`; the temporary path
   and its test are removed.
 - 2026-12-16: rating is built by `feature/ratings`: an unverified user's **Rate** shows M10 with **Resend verification email**, and the server refuses with `EMAIL_NOT_VERIFIED`.
+- 2026-12-17: Featured placements were cut on 2026-12-17 before they were built (`feature/partner-reports`): M11 is only "Confirm your email to upgrade to Wandr Plus". Partner registration is built by `feature/partner-reports`.

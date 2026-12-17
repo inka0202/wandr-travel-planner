@@ -12,7 +12,6 @@ const docMessages = new Map(
 
 // Templates filled with the document's own placeholders.
 const filled = {
-  M11: `${M.M11_PLUS} / ${M.M11_PLACEMENT}`,
   M28: M.M28('[date]'),
   M31a: M.M31a('[n]'),
   M34: M.M34('[time]'),
@@ -52,8 +51,6 @@ describe('messages match the architecture doc word for word', () => {
       CHAT_FORECAST_UPDATE: M.CHAT_FORECAST_UPDATE('rain', 'Sat, Dec 14'),
       CHAT_REMOVED: M.CHAT_REMOVED('[Name]'),
       CHAT_LEFT: M.CHAT_LEFT('[Name]'),
-      CITY_FULL_NEXT: M.CITY_FULL_NEXT('[date]'),
-      PLACEMENT_LIVE: M.PLACEMENT_LIVE('[date]'),
       VERIFY_BANNER_SENT: M.VERIFY_BANNER_SENT('[email]'),
       VERIFY_BANNER_NOT_SENT: M.VERIFY_BANNER_NOT_SENT('[email]'),
       VERIFY_RESENT: M.VERIFY_RESENT('[email]'),
@@ -168,7 +165,6 @@ describe('errorMessage', () => {
       ['INVITEE_PARTNER', M.M17],
       ['TRIP_VERSION_CONFLICT', M.M23a],
       ['ALREADY_PLUS', M.M43],
-      ['CITY_FULL', M.CITY_FULL_WAITING],
       ['RATE_LIMITED', M.RATE_LIMITED],
       ['DAILY_SEARCH_LIMIT', M.M1],
       ['AI_DAILY_LIMIT', M.M32a],
@@ -232,8 +228,7 @@ describe('errorMessage', () => {
       [failed('PARTNER_NO_TRIPS'), { on: 'sharedTrip' }, M.M18],
       [failed('EMAIL_NOT_VERIFIED'), { on: 'sharedTrip' }, M.M9],
       [failed('EMAIL_NOT_VERIFIED'), { on: 'rating' }, M.M10],
-      [failed('EMAIL_NOT_VERIFIED'), { on: 'buyPlus' }, M.M11_PLUS],
-      [failed('EMAIL_NOT_VERIFIED'), { on: 'buyPlacement' }, M.M11_PLACEMENT],
+      [failed('EMAIL_NOT_VERIFIED'), { on: 'buyPlus' }, M.M11],
       [failed('UPSTREAM_TIMEOUT'), { on: 'search' }, M.M37],
       [failed('UPSTREAM_UNAVAILABLE'), { on: 'attractions' }, M.M35],
       [failed('RATE_LIMITED'), { on: 'resendVerification' }, M.RESEND_RATE_LIMITED],
@@ -264,10 +259,6 @@ describe('errorMessage', () => {
     assert.equal(
       errorMessage(failed('AI_BUDGET_EXHAUSTED', { resetsAt: '2026-12-11T08:00:00.000Z' })),
       M.M34('09:00'),
-    );
-    assert.equal(
-      errorMessage(failed('CITY_FULL', { nextFreeAt: '2026-12-20T10:00:00.000Z' })),
-      M.CITY_FULL_NEXT('Dec 20, 2026'),
     );
   });
 

@@ -33,7 +33,7 @@ export function UpgradeButton({ size = 'md', className }) {
         </button>
         {askVerify && (
           <div className="mt-2 text-sm text-navy-800">
-            <p role="status">{MESSAGES.M11_PLUS}</p>
+            <p role="status">{MESSAGES.M11}</p>
             <ResendVerification className="mt-2" />
           </div>
         )}

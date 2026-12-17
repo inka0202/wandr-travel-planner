@@ -45,9 +45,8 @@ describe('PLANS', () => {
     }
   });
 
-  it('only Partners buy placements and see reports; only Free buys Plus', () => {
+  it('only Partners see reports; only Free buys Plus', () => {
     for (const [name, plan] of Object.entries(PLANS)) {
-      assert.equal(plan.canBuyPlacement, name === 'partner', name);
       assert.equal(plan.reports, name === 'partner', name);
       assert.equal(plan.canBuyPlus, name === 'free', name);
     }
@@ -61,7 +60,7 @@ describe('PLANS', () => {
       PLANS.free.trips.manual = 999;
     }, TypeError);
     assert.throws(() => {
-      LIMITS.placement.days = 1;
+      LIMITS.alerts.tempDeltaC = 1;
     }, TypeError);
     assert.throws(() => {
       BURST.login.limit = 1000;
@@ -76,7 +75,6 @@ describe('LIMITS, BUDGETS and BURST', () => {
     assert.equal(LIMITS.reviewMaxChars, 500);
     assert.equal(LIMITS.verifyTokenHours, 24);
     assert.equal(LIMITS.resetTokenMinutes, 30);
-    assert.equal(LIMITS.placement.placesPerCity, 3);
   });
 
   it('budgets use the right day: Gemini on Pacific time, the rest on Warsaw', () => {

@@ -206,12 +206,11 @@ describe('publicDetails', () => {
   it('keeps only plain values of whitelisted keys', () => {
     assert.deepEqual(
       publicDetails({
-        plan: 'plus',
+        plan: { $gt: '' }, // objects could smuggle anything
         aiSlotFree: false,
-        nextFreeAt: new Date('2027-01-01T00:00:00Z'),
-        resetsAt: { $gt: '' }, // objects could smuggle anything
+        resetsAt: new Date('2027-01-01T00:00:00Z'),
       }),
-      { plan: 'plus', aiSlotFree: false, nextFreeAt: new Date('2027-01-01T00:00:00Z') },
+      { aiSlotFree: false, resetsAt: new Date('2027-01-01T00:00:00Z') },
     );
   });
 
