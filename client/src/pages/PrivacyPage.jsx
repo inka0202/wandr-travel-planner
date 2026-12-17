@@ -128,8 +128,8 @@ export default function PrivacyPage() {
           <li>Abuse-protection counters: at most one hour.</li>
           <li>Server logs: Render keeps them for 7 days.</li>
           <li>
-            Your push subscription: until you turn alerts off, log out on that device, or delete
-            your account.
+            Your push subscription: until none of your trips has forecast alerts on, you log out on
+            that device, or you delete your account.
           </li>
           <li>Trips saved on your device: until you log out, or until your browser clears them.</li>
         </ul>

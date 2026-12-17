@@ -38,6 +38,7 @@ import TripEditor from '@/components/trips/TripEditor';
 import { TripTabs } from '@/components/trips/TripTabs';
 import { ChatPanel } from '@/components/chat/ChatPanel';
 import { ForecastArea } from '@/components/trips/ForecastArea';
+import { ForecastAlertsSwitch } from '@/components/alerts/ForecastAlertsSwitch';
 import { AttractionList } from '@/components/trips/AttractionList';
 import { MemberList } from '@/components/sharing/MemberList';
 import { SharePanel } from '@/components/sharing/SharePanel';
@@ -485,6 +486,16 @@ export default function TripDetailPage() {
             <div className="container grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_1.2fr]">
               <div className="order-2 space-y-6 lg:order-1">
                 <ForecastArea state={forecast.state} weather={forecast.weather} />
+                {isOwner && (
+                  <ForecastAlertsSwitch
+                    tripId={id}
+                    alerts={data.alerts}
+                    offline={offline}
+                    onToast={setToast}
+                    onReload={refetch}
+                    onGone={() => goAway(MESSAGES.M21)}
+                  />
+                )}
 
                 {trip.notes && (
                   <section className="rounded-2xl bg-white p-6 shadow-card">
