@@ -7,7 +7,10 @@ import { InstallButton } from '@/components/install/InstallButton';
 
 export default function Navbar() {
   const { user, plan, isLoading, logout } = useAuth();
+  const partner = user?.accountType === 'partner';
   const showPlus = !isLoading && (!user || plan?.key === 'free');
+  const linkClass = ({ isActive }) =>
+    `text-sm font-medium ${isActive ? 'text-orange-700' : 'text-navy-600 hover:text-navy-900'}`;
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -37,21 +40,22 @@ export default function Navbar() {
           )}
           {!isLoading && user && (
             <>
-              <NavLink
-                to="/trips"
-                className={({ isActive }) =>
-                  `text-sm font-medium ${isActive ? 'text-orange-700' : 'text-navy-600 hover:text-navy-900'}`
-                }
-              >
-                My trips
-              </NavLink>
+              {partner ? (
+                <NavLink to="/reports" className={linkClass}>
+                  {MESSAGES.REPORTS}
+                </NavLink>
+              ) : (
+                <NavLink to="/trips" className={linkClass}>
+                  My trips
+                </NavLink>
+              )}
               <NavLink
                 to="/account"
                 className={({ isActive }) =>
-                  `max-w-[8rem] truncate text-sm font-medium sm:max-w-[14rem] ${isActive ? 'text-orange-700' : 'text-navy-600 hover:text-navy-900'}`
+                  `max-w-[8rem] truncate sm:max-w-[14rem] ${linkClass({ isActive })}`
                 }
               >
-                {user.displayName || MESSAGES.ACCOUNT_TITLE}
+                {(partner ? user.organisationName : user.displayName) || MESSAGES.ACCOUNT_TITLE}
               </NavLink>
               <Button variant="ghost" size="sm" onClick={handleLogout}>
                 Log out

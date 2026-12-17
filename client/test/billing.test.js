@@ -55,6 +55,7 @@ describe('billingState', () => {
     const cases = [
       [user({ emailVerified: false }), 'unverified', null, 'unverified'],
       [user({ accountType: 'partner' }), 'partner', null, 'partner'],
+      [user({ accountType: 'partner', emailVerified: false }), 'unverified', null, 'partner'],
       [user(), 'free', null, 'free'],
       [user(), 'free', { status: 'canceled', endedAt: '2026-12-01' }, 'free'],
       [user(), 'plus', { paymentFailed: false, cancelAtPeriodEnd: false }, 'renewing'],

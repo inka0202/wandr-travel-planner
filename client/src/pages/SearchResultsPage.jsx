@@ -21,6 +21,7 @@ import { buttonClasses } from '@/components/ui/buttonClasses';
 import { ResendVerification } from '@/components/auth/ResendVerification';
 import { UpgradeButton } from '@/components/billing/UpgradeButton';
 import { PlanWithAiPrompt } from '@/components/assistant/PlanWithAiPrompt';
+import { PartnerNoSearch } from '@/components/reports/PartnerNoSearch';
 import { NOT_NOW_KEY, promptKind } from '@/lib/aiTripPrompt';
 import { fmtRange } from '@/lib/dates';
 import { MESSAGES, errorMessage } from '@/lib/messages';
@@ -44,6 +45,14 @@ const authLinkClass =
 // A new search remounts the page, so likes and results never carry over to it.
 export default function SearchResultsPage() {
   const { search } = useLocation();
+  const { user } = useAuth();
+  if (user?.accountType === 'partner') {
+    return (
+      <div className="container py-16">
+        <PartnerNoSearch />
+      </div>
+    );
+  }
   return <SearchResults key={search} />;
 }
 

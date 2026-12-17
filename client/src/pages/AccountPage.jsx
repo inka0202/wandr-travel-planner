@@ -10,6 +10,7 @@ import DeleteAccountDialog from '@/components/account/DeleteAccountDialog';
 import { UpgradeButton } from '@/components/billing/UpgradeButton';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { displayNameChanged, normalizeDisplayName } from '@/lib/account';
+import { organisationNameError } from '@/lib/reports';
 import { InstallButton } from '@/components/install/InstallButton';
 import { MESSAGES, errorMessage } from '@/lib/messages';
 
@@ -22,20 +23,50 @@ function Section({ title, children }) {
   );
 }
 
+function nameField(user, plan) {
+  if (user.accountType !== 'partner') {
+    return {
+      key: 'displayName',
+      label: 'Display name',
+      hint: MESSAGES.DISPLAY_NAME_HINT,
+      maxLength: 60,
+      changed: (name) => displayNameChanged(user.displayName, name),
+      value: normalizeDisplayName,
+      error: () => null,
+    };
+  }
+  const fixed = plan?.fixed;
+  return {
+    key: 'organisationName',
+    label: MESSAGES.ORGANISATION_NAME,
+    hint: null,
+    maxLength: fixed?.organisationNameMaxChars,
+    changed: (name) => name.trim() !== (user.organisationName ?? ''),
+    value: (name) => name.trim(),
+    error: (name) => organisationNameError(name, fixed),
+  };
+}
+
 function ProfileSection() {
-  const { user, updateUser } = useAuth();
-  const [name, setName] = useState(user.displayName ?? '');
+  const { user, plan, updateUser } = useAuth();
+  const field = nameField(user, plan);
+  const [name, setName] = useState(user[field.key] ?? '');
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState(null);
 
-  const changed = displayNameChanged(user.displayName, name);
+  const changed = field.changed(name);
+  const invalid = field.error(name);
 
   const save = async (event) => {
     event.preventDefault();
+    if (invalid) {
+      setResult({ ok: false, text: invalid });
+      return;
+    }
     setSaving(true);
     setResult(null);
     try {
-      updateUser(await updateAccount({ displayName: normalizeDisplayName(name) }));
+      updateUser(await updateAccount({ [field.key]: field.value(name) }));
       setResult({ ok: true, text: MESSAGES.SAVED });
     } catch (err) {
       // The field keeps what was typed, so Save can be pressed again.
@@ -69,10 +100,10 @@ function ProfileSection() {
 
       <form onSubmit={save} className="space-y-3" noValidate>
         <FormField
-          label="Display name"
-          name="displayName"
-          hint={MESSAGES.DISPLAY_NAME_HINT}
-          maxLength={60}
+          label={field.label}
+          name={field.key}
+          hint={field.hint}
+          maxLength={field.maxLength}
           value={name}
           onChange={(event) => {
             setName(event.target.value);

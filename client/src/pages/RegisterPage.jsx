@@ -23,7 +23,8 @@ const describeRegisterError = (err, loginLink) =>
 
 export default function RegisterPage() {
   const { register: registerUser } = useAuth();
-  const loginLink = withNext('/login', useLocation().search);
+  const { search } = useLocation();
+  const loginLink = withNext('/login', search);
   const { submitError, onSubmit } = useAuthSubmit(
     (data) => registerUser(data.email, data.password, data.displayName),
     (err) => describeRegisterError(err, loginLink),
@@ -105,6 +106,15 @@ export default function RegisterPage() {
           Already have an account?{' '}
           <Link to={loginLink} className="font-medium text-orange-700 hover:text-orange-800">
             Log in
+          </Link>
+        </p>
+        <p className="mt-3 text-center text-sm text-navy-500">
+          {MESSAGES.REGISTER_PARTNER_ASK}{' '}
+          <Link
+            to={withNext('/register-partner', search)}
+            className="font-medium text-orange-700 hover:text-orange-800"
+          >
+            {MESSAGES.REGISTER_PARTNER}
           </Link>
         </p>
       </div>

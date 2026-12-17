@@ -1,6 +1,6 @@
 # Partner accounts and planning-trend reports
 
-**Status:** in progress.
+**Status:** done.
 **Priority:** Low
 **Risk level:** light
 **Uses shared modules:** PLANS (the `partner` plan; new `LIMITS.reports`); the `requireVerified` and `requireAccountType('partner')` guards (architecture §13.2); quotaService only through the existing `GET /geocode` for the city picker; emailService only through the existing verification email (priority 1). Not `can()` (reports are checked by account type, not by trip), not the Stripe webhook (Partners pay nothing).
@@ -44,7 +44,7 @@ A Partner still can't save, join or copy trips, rate, chat, use the AI assistant
 - [ ] An unverified Partner sees the banner "Confirm your email to see reports. We sent a link to [email]." (the not-sent variants follow the user banner, §5.4).
 - [ ] After confirming, the page shows "Your email is confirmed." with **Go to reports** (users keep **Go to my trips**).
 - [ ] After login, a Partner lands on `/reports` unless a safe `next` path says otherwise.
-- [ ] A Partner's navbar shows the organisation name, **Reports**, **Account** and **Log out**. No search bar, My Trips, Wandr Plus or billing links.
+- [ ] A Partner's navbar shows **Reports**, the organisation name (opens Account, like a user's display name) and **Log out**. No search bar, My Trips, Wandr Plus or billing links.
 
 **Partner can't search**
 
@@ -224,4 +224,4 @@ New (**New**, please review; to be added to architecture §6 as §6.22 and to `m
 
 - 2026-12-17: spec written (draft).
 - 2026-12-17 server: `User.organisationName`, `POST /auth/register-partner` (shared register logic and limiter), `PATCH /account` `organisationName` (Partners only), `refusePartnerSearch` on `/attractions` (`PARTNER_NO_SEARCH`, unverified Partners too; `partner.searchesPerDay` 0), `GET /reports/range` and `GET /reports` (JSON, CSV, PDF with `pdfkit` and Inter), `reportsLimiter`, `LIMITS.reports` / `organisationName*` in `/me` `plan.fixed` and `/plans` `fixed`, CORS exposes `Content-Disposition`. New index `searchdaily` `{ placeKey: 1, day: 1 }`. Architecture §6.22 with M91–M98a and the PDF labels (also in `messages.js`). 844 server tests.
-- Left: client (register-partner page, reports page, Partner navbar and pages, M91–M98a in the UI, privacy page organisation name), after the server is live on Render.
+- 2026-12-17 client: `/register-partner` (`RegisterPartnerPage`, limits from `/plans` `fixed`, logged-in note with **Log out**) and the link on `/register`; `/reports` (`ReportsPage`, `components/reports/`: city picker over `/geocode` on **Find**, period radio group with Custom, report view with bar charts, text summaries, tables that scroll in their own box, M97, downloads through axios with the server's file name); pure `lib/reports.js` (presets cut to the first data day, M94–M94c, the address, M98/M98a, `landingPath`) and `lib/reportText.js` (copy of the server's, parity test); Partner navbar, M93 on Home and the search page, Partner banner and **Go to reports**, login lands on `/reports`, Organisation name on the account page, `/billing` → `/reports` (and an unverified Partner no longer sees M11 there), privacy page.

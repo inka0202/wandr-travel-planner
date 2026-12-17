@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFetch } from '@/hooks/useFetch';
 import { useOnline } from '@/hooks/useOnline';
@@ -112,6 +112,8 @@ export default function BillingPage() {
   const state = billingState(user, plan?.key, billing);
   const plans = useFetch(getPlans, [], { skip: state === 'unverified' || state === 'partner' });
 
+  if (state === 'partner') return <Navigate to="/reports" replace />;
+
   return (
     <div className="container max-w-2xl space-y-6 py-12">
       <h1 className="font-serif text-4xl text-navy-900">{MESSAGES.BILLING_TITLE}</h1>
@@ -127,7 +129,6 @@ export default function BillingPage() {
             <ResendVerification className="mt-3" />
           </div>
         )}
-        {state === 'partner' && <p className="text-navy-900">{MESSAGES.PARTNER_NO_PLUS}</p>}
         {state === 'free' && (
           <div className="space-y-6">
             <p className="text-lg text-navy-900">{MESSAGES.FREE_PLAN}</p>

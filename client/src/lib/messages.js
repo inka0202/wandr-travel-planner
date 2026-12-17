@@ -299,6 +299,46 @@ export const MESSAGES = Object.freeze({
   M97: (city) => `No searches for ${city} in this period.`,
   M98: "Add your organisation's name",
   M98a: (n) => `Organisation names can be up to ${n} characters`,
+  REGISTER_PARTNER: 'Register as a partner',
+  REGISTER_PARTNER_ASK: 'Registering for an attraction or tourism office?',
+  PARTNER_SUBTITLE:
+    'For attractions and tourism offices. See how often travellers search for your city and when they plan to go.',
+  ORGANISATION_NAME: 'Organisation name',
+  ORGANISATION_PLACEHOLDER: 'e.g. Wrocław Tourist Office',
+  CREATE_PARTNER_ACCOUNT: 'Create partner account',
+  CREATING_ACCOUNT: 'Creating account…',
+  PLANNING_A_TRIP: 'Planning a trip?',
+  REGISTER_TRAVELLER: 'Register as a traveller',
+  PARTNER_LOGGED_IN: (email) =>
+    `You're logged in as ${email}. Log out to register a partner account.`,
+  LOG_OUT: 'Log out',
+  REPORTS: 'Reports',
+  GO_TO_REPORTS: 'Go to reports',
+  VERIFY_BANNER_PARTNER_SENT: (email) =>
+    `Confirm your email to see reports. We sent a link to ${email}.`,
+  VERIFY_BANNER_PARTNER_NOT_SENT: (email) =>
+    `Confirm your email to see reports. We couldn't send the link to ${email} yet.`,
+  REPORTS_TITLE: 'Planning-trend reports',
+  REPORTS_SUBTITLE: 'Anonymous search data for any city on Wandr.',
+  CITY: 'City',
+  CITY_PLACEHOLDER: 'Search for a city',
+  CITY_SEARCH: 'Find',
+  PERIOD: 'Period',
+  LAST_DAYS: (n) => `Last ${n} days`,
+  CUSTOM: 'Custom',
+  FROM: 'From',
+  TO: 'To',
+  SHOW_REPORT: 'Show report',
+  LOADING: 'Loading…',
+  CHOOSE_CITY: 'Choose a city to see its report.',
+  DOWNLOAD_PDF: 'Download PDF',
+  DOWNLOAD_CSV: 'Download CSV',
+  PREPARING: 'Preparing…',
+  CHART_SUMMARY: (title, period, total) => `${title}, ${period}, total ${total}`,
+  SEARCHES_BY_DAY: 'Searches by day',
+  SEARCHES_BY_WEEK: 'Searches by week',
+  SEARCHES_BY_MONTH: 'Searches by month',
+  SEARCHES_BY_TRAVEL_MONTH: 'Searches by travel month',
   FORECAST_ALERTS: 'Forecast alerts',
   FORECAST_ALERTS_NAME: 'Forecast alerts for this trip',
   ALERTS_HINT_OFF: "We'll tell you when the forecast for this trip changes a lot.",
@@ -648,8 +688,11 @@ export const errorMessage = (err, context = {}) => {
  * @param {string} email  the account's own address
  * @param {{ sent: boolean, error?: string } | null} delivery  from registration, this session
  */
-export const verifyBannerMessage = (email, delivery) => {
-  if (!delivery || delivery.sent) return M.VERIFY_BANNER_SENT(email);
+export const verifyBannerMessage = (email, delivery, accountType = 'user') => {
+  const partner = accountType === 'partner';
+  if (!delivery || delivery.sent) {
+    return (partner ? M.VERIFY_BANNER_PARTNER_SENT : M.VERIFY_BANNER_SENT)(email);
+  }
   if (delivery.error === 'EMAIL_BUDGET_EXHAUSTED') return M.M41;
-  return M.VERIFY_BANNER_NOT_SENT(email);
+  return (partner ? M.VERIFY_BANNER_PARTNER_NOT_SENT : M.VERIFY_BANNER_NOT_SENT)(email);
 };

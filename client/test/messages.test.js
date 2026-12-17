@@ -110,6 +110,11 @@ describe('messages match the architecture doc word for word', () => {
       WIND_CELL: M.WIND_CELL('[n]'),
       PLACES: M.PLACES('[n]'),
       RATED_PLACES: M.RATED_PLACES('[k]', '[n]'),
+      PARTNER_LOGGED_IN: M.PARTNER_LOGGED_IN('[email]'),
+      VERIFY_BANNER_PARTNER_SENT: M.VERIFY_BANNER_PARTNER_SENT('[email]'),
+      VERIFY_BANNER_PARTNER_NOT_SENT: M.VERIFY_BANNER_PARTNER_NOT_SENT('[email]'),
+      LAST_DAYS: M.LAST_DAYS('[n]'),
+      CHART_SUMMARY: M.CHART_SUMMARY('[title]', '[period]', '[n]'),
     };
     for (const [key, value] of named) {
       const text = samples[key] ?? value;
@@ -283,6 +288,16 @@ describe('verifyBannerMessage', () => {
     for (const delivery of [null, { sent: true }]) {
       assert.equal(verifyBannerMessage(email, delivery), M.VERIFY_BANNER_SENT(email));
     }
+  });
+
+  it('a Partner gets the reports wording; M41 stays the same', () => {
+    const partner = (delivery) => verifyBannerMessage(email, delivery, 'partner');
+    assert.equal(partner(null), M.VERIFY_BANNER_PARTNER_SENT(email));
+    assert.equal(
+      partner({ sent: false, error: 'EMAIL_SEND_FAILED' }),
+      M.VERIFY_BANNER_PARTNER_NOT_SENT(email),
+    );
+    assert.equal(partner({ sent: false, error: 'EMAIL_BUDGET_EXHAUSTED' }), M.M41);
   });
 
   it('not sent: M41 when the budget is used up, otherwise "couldn\'t send … yet"', () => {

@@ -17,7 +17,7 @@ export default function VerifyBanner() {
     <div className="border-b border-orange-200 bg-orange-50">
       <div className="container flex items-start gap-3 py-3">
         <div className="flex-1 text-sm text-navy-800">
-          <p role="status">{verifyBannerMessage(user.email, emailDelivery)}</p>
+          <p role="status">{verifyBannerMessage(user.email, emailDelivery, user.accountType)}</p>
           <ResendVerification className="mt-2" />
         </div>
         <button

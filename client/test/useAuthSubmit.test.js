@@ -50,6 +50,18 @@ describe('useAuthSubmit', () => {
     assert.equal(result.current.auth.submitError, null);
   });
 
+  it('a Partner lands on /reports without ?next, and still follows a safe ?next', async () => {
+    const partner = async () => ({ accountType: 'partner' });
+    const first = setup(loginUrl(undefined), partner);
+    await submit(first.result);
+    assert.equal(first.result.current.location.pathname, '/reports');
+    first.unmount();
+
+    const second = setup(loginUrl('/account'), partner);
+    await submit(second.result);
+    assert.equal(second.result.current.location.pathname, '/account');
+  });
+
   it('without a safe ?next, goes to /trips (safeNext rules)', async () => {
     for (const next of [undefined, '', '//evil.com', 'https://evil.com', '/\\evil.com', 'trips']) {
       const { result, unmount } = setup(loginUrl(next), async () => {});
