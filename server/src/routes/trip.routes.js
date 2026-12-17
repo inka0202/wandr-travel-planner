@@ -3,6 +3,7 @@ import { verifyJWT } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { tripLimiter, inviteLimiter, aiLimiter } from '../middleware/rateLimit.js';
 import { requireTripAccess } from '../middleware/requireTripAccess.js';
+import { requireFeature } from '../middleware/requireAccount.js';
 import {
   createTrip,
   listTrips,
@@ -10,11 +11,13 @@ import {
   updateTrip,
   deleteTrip,
   makeAiTrip,
+  compareTrips,
 } from '../controllers/trip.controller.js';
 import {
   createTripValidator,
   tripIdValidator,
   updateTripValidator,
+  compareValidator,
 } from '../validators/trip.validators.js';
 import {
   inviteValidator,
@@ -44,6 +47,8 @@ router.use(verifyJWT);
 
 router.get('/', listTrips);
 router.post('/', createTripValidator, validate, createTrip);
+// Before /:id, which would match 'compare'.
+router.get('/compare', requireFeature('compare'), compareValidator, validate, compareTrips);
 router.get('/:id', tripIdValidator, validate, requireTripAccess('view'), getTrip);
 router.patch('/:id', updateTripValidator, validate, requireTripAccess('edit'), updateTrip);
 router.delete('/:id', tripIdValidator, validate, requireTripAccess('delete'), deleteTrip);
