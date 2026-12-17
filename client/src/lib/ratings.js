@@ -29,13 +29,11 @@ export const cardRating = (summary) => (summary?.count ? ratingLine(summary) : n
 
 export const starsLabel = (n) => (n === 1 ? M.ONE_STAR : M.STARS(n));
 
-// Stable: equal places, and every unrated one, keep the default order. Pinned stay on top.
-export const sortByRating = (list, ratingOf, { pinned = () => false } = {}) =>
+// Stable: equal places, and every unrated one, keep the default order.
+export const sortByRating = (list, ratingOf) =>
   list
     .map((item, index) => ({ item, index, r: ratingOf(item) }))
     .sort((a, b) => {
-      const pin = pinned(b.item) - pinned(a.item);
-      if (pin) return pin;
       const rated = Boolean(b.r?.count) - Boolean(a.r?.count);
       if (rated) return rated;
       if (a.r?.count && b.r?.count) {

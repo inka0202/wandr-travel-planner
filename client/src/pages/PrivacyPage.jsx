@@ -62,9 +62,8 @@ export default function PrivacyPage() {
             notifications.
           </li>
           <li>
-            <strong>Billing:</strong> Stripe customer and subscription IDs and your plan history,
-            and for partners their placement payments and refunds. We never see or store card
-            details.
+            <strong>Billing:</strong> Stripe customer and subscription IDs and your plan history. We
+            never see or store card details.
           </li>
         </ul>
         <p>

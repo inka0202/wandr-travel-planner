@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { EMAIL_RE } from '../utils/email.js';
+import { LIMITS } from '../config/plans.js';
 
 const userSchema = new mongoose.Schema(
   {
@@ -16,6 +17,12 @@ const userSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: [60, 'displayName cannot exceed 60 characters'],
+    },
+    // Partners only; required at sign-up by the validator.
+    organisationName: {
+      type: String,
+      trim: true,
+      maxlength: [LIMITS.organisationNameMaxChars, 'organisationName too long'],
     },
     // Matches the token's `tv`; +1 logs out every session.
     tokenVersion: { type: Number, default: 0, min: 0 },

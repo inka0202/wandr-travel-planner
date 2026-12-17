@@ -246,3 +246,4 @@ the user runs `npm run indexes` → dry run → `--apply`). No data migration: o
   `place` (older drafts without it stay valid). Decision 0004 → implemented.
 - 2026-12-16: `usage.aiMessagesToday` in `/me` is built by `feature/ai-assistant`.
 - 2026-12-16: `/attractions` returns each place's rating (average, count, the caller's own stars), added after the cache (`feature/ratings`). Placements still wait.
+- 2026-12-17: Featured placements were cut on 2026-12-17 before they were built (`feature/partner-reports`), so `/attractions` adds only ratings. Partners are refused before counting (`PARTNER_NO_SEARCH`) and Partner trend reports read SearchDaily (partner-reports spec).

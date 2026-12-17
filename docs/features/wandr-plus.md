@@ -100,7 +100,7 @@ Already settled and **not** reopened here: Stripe test mode only; the webhook (a
 - [ ] **"Manage billing"** / **"Update card"** call `POST /billing/portal` and open the Stripe Customer Portal; Stripe down → M42.
 - [ ] Back from the portal, the page shows the new state within a few seconds without a manual reload (changes arrive by webhook).
 - [ ] Dates are shown for the day in Warsaw time, as "Jan 15, 2027" (P13).
-- [ ] Guests are sent to Log in. **[once Partner]** Partners don't have this page (redirected to the Partner panel).
+- [ ] Guests are sent to Log in. **[once Partner]** Partners don't have this page (redirected to `/reports`).
 
 **Failed payment and the end of Plus**
 
@@ -358,3 +358,4 @@ New, unnumbered (to architecture §6 with the implementation, like §6.12 for tr
 - 2026-12-17: the **[once Compare]** criteria are built by `feature/comparison`: the locked **Compare** on My Trips opens M77 with **Upgrade to Wandr Plus**, `/compare` shows M77 off Plus, and comparison works again after upgrading without logging out (the page reads the plan from `/me`). Still waiting: **[once Alerts]**, **[once PWA]**, **[once Partner]**.
 - 2026-12-17: the **[once PWA]** criteria are built by `feature/pwa`: Checkout and the portal open with `window.location.assign` and return to `/billing/success` or the `next` path, all inside the app's scope `/`, so the installed app gets them back. Still waiting: **[once Alerts]**, **[once Partner]**.
 - 2026-12-17: the **[once Alerts]** criteria are built by `feature/forecast-alerts`: the locked **Forecast alerts** switch (Plus badge) opens M86 with **Upgrade to Wandr Plus**; after upgrading the switch unlocks without logging out (the trip page reads `alerts.canToggle` from `GET /trips/:id`). Still waiting: **[once Partner]**.
+- 2026-12-17: Featured placements were cut on 2026-12-17 before they were built (`feature/partner-reports`): no placement webhook events. The **[once Partner]** items are built by `feature/partner-reports`; `/billing` redirects a Partner to `/reports` (there is no Partner panel).

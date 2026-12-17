@@ -1,7 +1,5 @@
 import { body } from 'express-validator';
-
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+import { CONTROL_CHARS } from './controlChars.js';
 
 // Checked before trimming, so a trailing line break is rejected too. Empty saves no name.
 export const displayNameField = () =>

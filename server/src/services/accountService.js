@@ -10,7 +10,7 @@ import { deleteForUser as deleteRatings } from './ratingService.js';
 import { deleteForUser as deleteFolders } from './folderService.js';
 import { disconnectUser, memberRemoved } from '../socket/realtime.js';
 
-// Architecture §9.5 for what exists today. Later features add their steps here (placements).
+// Architecture §9.5 for what exists today. Later features add their steps here.
 // Every step can be repeated without harm, so scripts/finish-deletions.js can run the whole
 // list again.
 const STEPS = [

@@ -107,7 +107,6 @@ users accept at registration.
   - Stripe: cancel Plus at once (M31a); if Stripe fails, `deletingAt` is cleared and the user gets
     M42.
   - Sharing: "[n] shared trips" (M31a).
-  - Partner: placements end (M31b).
   - Chat: messages become "Deleted user"; `trip:deleted` reaches members (M21).
   - Ratings and folders: deleted.
 
@@ -335,3 +334,4 @@ users accept at registration.
   audit §8 Group 5 ("replace the ProfilePage stub") marked fixed.
 - 2026-12-16: the AI cleanup is built by `feature/ai-assistant`: deleting a trip deletes its AI messages through `tripService`, and account deletion keeps the user's questions in others' trips as "Deleted user".
 - 2026-12-16: ratings are built by `feature/ratings`: account deletion deletes the user's ratings (the `ratings` step, retried like the others).
+- 2026-12-17: Featured placements were cut on 2026-12-17 before they were built (`feature/partner-reports`): a Partner's deletion has no extra step and M31b is removed.

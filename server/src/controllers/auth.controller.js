@@ -40,17 +40,19 @@ const UI_LIMITS = Object.freeze({
   attractionsPerTrip: LIMITS.attractionsPerTrip,
   compareComfortC: LIMITS.compareComfortC,
   offlineTrips: LIMITS.offlineTrips,
+  organisationNameMinChars: LIMITS.organisationNameMinChars,
+  organisationNameMaxChars: LIMITS.organisationNameMaxChars,
+  reports: LIMITS.reports,
 });
 
-export const register = asyncHandler(async (req, res) => {
-  const { email, password, displayName } = req.body;
-
+// `fields` is an explicit pick, never the raw body.
+const createAccount = async (res, { email, password }, fields) => {
   // Pre-check before expensive bcrypt hash; also gives a specific EMAIL_EXISTS code
   const exists = await User.findOne({ email });
   if (exists) throw new ApiError(409, 'Email already in use', 'EMAIL_EXISTS');
 
   const passwordHash = await hashPassword(password);
-  const user = await User.create({ email, passwordHash, displayName, termsAcceptedAt: new Date() });
+  const user = await User.create({ email, passwordHash, ...fields, termsAcceptedAt: new Date() });
 
   // Registration never fails because of email: the banner offers Resend.
   let sendResult;
@@ -67,6 +69,17 @@ export const register = asyncHandler(async (req, res) => {
     token,
     emailSent: sendResult.sent,
     ...(!sendResult.sent && { emailError: emailErrorCode(sendResult.reason) }),
+  });
+};
+
+export const register = asyncHandler(async (req, res) => {
+  await createAccount(res, req.body, { displayName: req.body.displayName });
+});
+
+export const registerPartner = asyncHandler(async (req, res) => {
+  await createAccount(res, req.body, {
+    accountType: 'partner',
+    organisationName: req.body.organisationName,
   });
 });
 

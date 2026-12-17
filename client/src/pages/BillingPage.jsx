@@ -123,7 +123,7 @@ export default function BillingPage() {
         )}
         {state === 'unverified' && (
           <div>
-            <p className="text-navy-900">{MESSAGES.M11_PLUS}</p>
+            <p className="text-navy-900">{MESSAGES.M11}</p>
             <ResendVerification className="mt-3" />
           </div>
         )}

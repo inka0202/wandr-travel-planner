@@ -8,7 +8,7 @@ import * as accountService from '../services/accountService.js';
 
 const userGone = () => new ApiError(401, 'User no longer exists', 'USER_NOT_FOUND');
 
-// Explicit pick: only displayName and termsAccepted are read from the body.
+// Explicit pick: only displayName, organisationName and termsAccepted are read from the body.
 // Two tabs saving different names: the last save wins (no version for one field).
 export const updateAccount = asyncHandler(async (req, res) => {
   const { _id } = req.user;
@@ -17,6 +17,14 @@ export const updateAccount = asyncHandler(async (req, res) => {
     await User.updateOne(
       { _id, deletingAt: null },
       { $set: { displayName: req.body.displayName } },
+      { runValidators: true },
+    );
+  }
+  // The validator lets it through only for Partners.
+  if (Object.hasOwn(req.body, 'organisationName')) {
+    await User.updateOne(
+      { _id, deletingAt: null },
+      { $set: { organisationName: req.body.organisationName } },
       { runValidators: true },
     );
   }

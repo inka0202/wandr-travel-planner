@@ -1,5 +1,5 @@
 // Only these keys reach the client; values must never come from user input.
-export const DETAIL_KEYS = ['resetsAt', 'plan', 'aiSlotFree', 'nextFreeAt'];
+export const DETAIL_KEYS = ['resetsAt', 'plan', 'aiSlotFree'];
 
 const isPlainValue = (v) =>
   ['string', 'number', 'boolean'].includes(typeof v) || (v instanceof Date && !isNaN(v));

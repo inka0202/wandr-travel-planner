@@ -18,6 +18,8 @@ app.use(
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization'],
+    // Report downloads carry their file name.
+    exposedHeaders: ['Content-Disposition'],
   }),
 );
 // Before express.json(): the signature check needs the raw body.

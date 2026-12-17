@@ -178,7 +178,6 @@ describe('the daily limit', () => {
     ['unverified', { verified: false }],
     ['free', {}],
     ['plus', { fields: { 'stripe.status': 'active' } }],
-    ['partner', { fields: { accountType: 'partner' } }],
   ];
   for (const [plan, options] of plans) {
     it(`${plan}: ${PLANS[plan].searchesPerDay} a day`, async () => {
@@ -193,6 +192,21 @@ describe('the daily limit', () => {
       const over = await get(search({ end: '2027-05-04' }));
       assert.equal(over.status, 429);
       assert.equal(over.body.error.details.plan, plan);
+    });
+  }
+
+  for (const verified of [true, false]) {
+    it(`a${verified ? '' : 'n unverified'} Partner is refused before counting: nothing counted or logged`, async () => {
+      const fetchMock = stubOtm();
+      const user = await newUser({ verified, fields: { accountType: 'partner' } });
+      const res = await asUser(user).get(search({ place: '3081368' }));
+      assert.equal(res.status, 403);
+      assert.equal(res.body.error.code, 'PARTNER_NO_SEARCH');
+      assert.equal(fetchMock.mock.callCount(), 0);
+      assert.equal(await countOf(`u:${user.id}`), 0);
+      assert.equal(await SearchKey.countDocuments(), 0);
+      assert.equal(await SearchLog.countDocuments(), 0);
+      assert.equal(await SearchDaily.countDocuments(), 0);
     });
   }
 

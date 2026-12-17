@@ -18,7 +18,7 @@ Every feature uses these. None of them is duplicated inside a feature.
 | **quotaService**   | Every server-side call that uses a provider quota (§4): plan → personal daily limit (where the feature has one) → cache → global daily budget. Browser calls to the Open-Meteo forecast and map tiles are outside it.     |
 | **can()**          | Every access decision, for REST and chat alike, using the matrices in §1. The client only hides buttons.                                                                                                                   |
 | **emailService**   | Every email, sent by the priorities in §5, within the daily email budget.                                                                                                                                                  |
-| **Stripe webhook** | The only thing that changes a user's plan or a placement's payment state.                                                                                                                                                  |
+| **Stripe webhook** | The only thing that changes a user's plan.                                                                                                                                                                                |
 | **Messages**       | The standard user-facing texts in §6. Specs reuse them word for word.                                                                                                                                                      |
 
 All daily limits and budgets reset at **midnight, Warsaw time** (NFR-L3), with one exception: the global Gemini budget resets when Google's own quota does, at midnight Pacific time (9:00 Warsaw time for most of the year) (C11). Users' own AI message limits still reset at midnight Warsaw time.
@@ -41,7 +41,7 @@ Access depends on three things, checked together by `can()`:
 | **Unverified** | Registered, email not confirmed. Applies to user and Partner sign-ups (C1)           | Becomes Free (user sign-up) or Partner (partner sign-up) when the email is confirmed                                                         |
 | **Free**       | Verified user without an active subscription                                         | Default after confirming. Returns here when Stripe ends a subscription                                                                  |
 | **Plus**       | Verified user with a subscription Stripe still treats as active                      | Starts when the webhook confirms payment. Stays Plus after cancelling (until the period ends) and while Stripe retries a failed payment |
-| **Partner**    | Attraction or tourism office, from the separate "Register as a partner" sign-up | Partner from the start. No trips, can't join trips, can't buy Plus (C2)                                                                       |
+| **Partner**    | Attraction or tourism office, from the separate "Register as a partner" sign-up | Partner from the start. Free of charge. Reports only: no search, no trips, can't join trips, can't buy Plus (C2)                              |
 | **Admin**      | Set by hand in the database, no UI                                              | A flag on an existing verified user account. It adds the admin panel only; everything else follows the account's plan (C3)                   |
 
 ### 1.2 What each account type can do
@@ -50,7 +50,7 @@ Access depends on three things, checked together by `can()`:
 
 | Capability                                  | Guest                | Unverified                 | Free                             | Plus                                               | Partner         | Admin (extra)                                                         |
 | ------------------------------------------- | -------------------- | -------------------------- | -------------------------------- | -------------------------------------------------- | --------------- | --------------------------------------------------------------------- |
-| Search: weather, forecast, attractions, map | 30/day per IP        | 30/day                     | 60/day                           | 150/day                                            | 60/day          | as own plan                                                           |
+| Search: weather, forecast, attractions, map | 30/day per IP        | 30/day (Partner sign-up: — M93) | 60/day                      | 150/day                                            | — (M93)         | as own plan                                                           |
 | See ratings and reviews                     | ✓                    | ✓                          | ✓                                | ✓                                                  | ✓               |                                                                       |
 | Rate and review attractions                 | —                    | — (M10)                    | ✓                                | ✓                                                  | —               |                                                                       |
 | Keep an unsaved draft on the device         | ✓ 1 per device | ✓ until verified (UC-1 E1) | —                                | —                                                  | —               |                                                                       |
@@ -66,11 +66,10 @@ Access depends on three things, checked together by `can()`:
 | Destination comparison                      | —                    | —                          | —                                | ✓ 2–3 trips, own or shared                         | —               |                                                                       |
 | Forecast alerts                             | —                    | —                          | —                                | ✓ owned trips only                           | —               |                                                                       |
 | Buy Wandr Plus                              | —                    | — (M11)                    | ✓                                | manage on billing page                             | —               |                                                                       |
-| Buy a featured placement                    | —                    | — (M11)                    | —                                | —                                                  | ✓               |                                                                       |
-| Placement statistics and trend reports      | —                    | — (C1)                     | —                                | —                                                  | ✓ any city |                                                                       |
+| Planning-trend reports (PDF, CSV)           | —                    | — (M91)                    | — (M92)                          | — (M92)                                            | ✓ any city      |                                                                       |
 | Account settings: change password, delete   | —                    | ✓                          | ✓                                | ✓                                                  | ✓               |                                                                       |
 | Install the app (PWA)                       | ✓                    | ✓                          | ✓                                | ✓                                                  | ✓               |                                                                       |
-| Admin panel                                 | —                    | —                          | —                                | —                                                  | —               | ✓ usage per budget, approve or reject placements, end a live placement (C15) |
+| Admin panel                                 | —                    | —                          | —                                | —                                                  | —               | ✓ usage per budget                                                    |
 
 An admin can't open other people's trips, chats or AI conversations (C3).
 
@@ -100,7 +99,7 @@ This table is for a trip whose owner has Plus. §2.2 shows what changes when the
 
 **The public link page** shows the trip as if it were a Free trip created by hand: title, dates, the ordered attractions and the forecast, plus each attraction's rating average and count (public data, not part of the trip). No reviews, no rating, no notes, no members, no chat, no AI conversation, no sharing controls. "Save a copy" copies exactly what the page shows (C16).
 
-**Actions `can()` decides** (the list specs and tests refer to): `view`, `edit`, `delete`, `share` (invite, change role, create link), `removeMember`, `revokeLink`, `leave`, `readChat`, `sendChat`, `readAI`, `sendAI`, `makeAi`, `copy`, `toggleAlerts`, `fileInFolder`, `compare`. Ratings, placements, reports and the admin panel are checked by account type (§1.2), not by trip.
+**Actions `can()` decides** (the list specs and tests refer to): `view`, `edit`, `delete`, `share` (invite, change role, create link), `removeMember`, `revokeLink`, `leave`, `readChat`, `sendChat`, `readAI`, `sendAI`, `makeAi`, `copy`, `toggleAlerts`, `fileInFolder`, `compare`. Ratings, reports and the admin panel are checked by account type (§1.2), not by trip.
 
 A denied action looks the same whether the trip exists or not (UC-2 E7): M20.
 
@@ -151,7 +150,7 @@ The user's access to trips other people own depends on **those owners'** plans, 
 
 | Limit                                      | Guest                  | Unverified | Free                  | Plus                                     | Partner    |
 | ------------------------------------------ | ---------------------- | ---------- | --------------------- | ---------------------------------------- | ---------- |
-| Searches a day                             | 30 per IP              | 30         | 60                    | 150                                      | 60         |
+| Searches a day                             | 30 per IP              | 30 (Partner sign-up: 0) | 60       | 150                                      | 0 (M93)    |
 | Owned trips created by hand (copies count) | 0                      | 0          | 2                     | within 100                               | 0          |
 | Owned trips created with AI                | 0                      | 0          | 1                     | within 100                               | 0          |
 | Owned trips in total                       | 0 (1 draft per device) | 0          | 3                     | 100 (fair use, M7)                       | 0          |
@@ -162,7 +161,7 @@ The user's access to trips other people own depends on **those owners'** plans, 
 | Folders                                    | —                      | —          | —                     | ✓ no number limit; a trip is in at most one folder (C6) | — |
 | Trips in a comparison                      | —                      | —          | —                     | 2–3                                      | —          |
 | Forecast alerts                            | —                      | —          | —                     | ✓ owned trips; email at most 1 a day     | —          |
-| Can buy                                    | —                      | —          | Plus                  | —                                        | placements |
+| Can buy                                    | —                      | —          | Plus                  | —                                        | —          |
 
 Only **owned** trips count; trips shared with the user never do. How a trip was made is recorded at saving; the only change allowed is one way, by the owner: a regular trip becomes an AI trip (`POST /trips/:id/ai`, decided 2026-12-16), on Plus any time, on Free only while the AI slot is free, which also frees a regular slot. **"Plan with AI" saves the AI trip at once** (C10): a Free user's AI slot is used from that moment, even if they try the assistant and give up, and frees up only when that trip is deleted. The popup says so before they confirm.
 
@@ -175,10 +174,6 @@ Only **owned** trips count; trips shared with the user never do. How a trip was 
 | Review length                   | 500 characters; 1 rating per user per attraction                                             | Brief 3.5  |
 | Verification link               | 24 hours, single use                                                                         | Brief 3.1  |
 | Password reset link             | 30 minutes, single use                                                                       | Brief 3.2  |
-| Featured placement              | €20 (VAT incl.), one city, 30 days **from approval**, one-time payment                       | C12         |
-| Places per city                 | 3, counting live placements **and** placements waiting for approval                          | C12     |
-| Admin review window             | 7 days from payment; not reviewed in time → refunded automatically, the place frees up       | C13        |
-| Placement reminder email        | 3 days before the end; tried again each day if the email budget is out (C22, C23)            | **New** |
 | Alert email                     | at most 1 a day per user (one digest of every changed trip), only if push is off             | **New** |
 | Forecast alert                  | rain: "expected" at ≥ 60%, "not expected" at ≤ 40%; daily high: 5 °C; snow or storm on/off; compared with what the owner last heard; days within the 7-day forecast | Alerts spec A3, A5 |
 | AI-trip prompt                  | once per search; stops for the session after 2 "Not now"                                     | **New** |
@@ -195,14 +190,7 @@ Burst limits (too many requests in 15 minutes, login and registration attempts, 
 
 ### 3.3 Placement lifecycle
 
-| Status (shown to the Partner) | How it gets there                                     | Takes a city place | Money                       |
-| ----------------------------- | ----------------------------------------------------- | ------------------ | --------------------------- |
-| Waiting for approval          | Payment confirmed by the webhook                      | Yes                | Paid                        |
-| Live until [date]             | Admin approves; the 30 days start now                 | Yes                | Paid                        |
-| Not approved                  | Admin rejects                                         | No (freed)         | Refunded                    |
-| Not reviewed                  | 7 days without a decision                             | No (freed)         | Refunded                    |
-| Ended                         | 30 days passed                                        | No (freed)         | Paid                        |
-| Ended early                   | Admin ends it (C15), or the Partner deletes the account (C19) | No (freed) | **Not refunded**           |
+Retired 2026-12-17: featured placements were cut before they were built (partner-reports spec).
 
 ### 3.4 How usage is counted
 
@@ -223,11 +211,11 @@ Burst limits (too many requests in 15 minutes, login and registration attempts, 
 | OpenStreetMap tiles          | Browser                                        | No                   | Every map                                                                | —                                            | never cached (tile policy)   | none                                                 | M39 offline                                                |
 | Google Gemini 3.5 Flash Lite | Server                                         | Yes                  | AI assistant                                                             | AI messages a day (§3)                       | none                         | 400 requests (80% of 500, C21), reset at midnight Pacific time (C11). Counts Gemini requests, not user messages | M34 when our budget is used up; M34a if Gemini fails or refuses |
 | Brevo (HTTPS API)            | Server, through emailService                   | Yes (email budget)   | All emails (§5)                                                          | alert email 1 a day; resend is burst-limited | —                            | 290 emails                                           | By priority (§5); M41 for priority 1                       |
-| Stripe                       | Browser (Checkout) + server (webhook, billing) | No                   | Plus, placements, refunds                                                | —                                            | —                            | none (test mode)                                     | M42                                                        |
+| Stripe                       | Browser (Checkout) + server (webhook, billing) | No                   | Plus                                                                     | —                                            | —                            | none (test mode)                                     | M42                                                        |
 | Web push                     | Server                                         | No                   | Forecast alerts                                                          | —                                            | —                            | none                                                 | Falls back to the alert email                              |
 | Socket.IO                    | Inside the Wandr server                        | No                   | Group chat, forecast system messages                                     | message size and burst limit                 | —                            | none                                                 | "Reconnecting…", then reload missed messages               |
 
-**No external service:** ratings, folders, reports (from daily counts in the database), placement statistics, the admin panel.
+**No external service:** ratings, folders, reports (from daily counts in the database), the admin panel.
 
 **The admin panel** shows today's usage against every global budget in this table, so the estimates can be replaced with measured values (NFR-F7).
 
@@ -242,12 +230,11 @@ Burst limits (too many requests in 15 minutes, login and registration attempts, 
 | Email verification (and resend) | Registration (user or Partner), "Resend verification email" | 1        | Not sent; M41                                                                                                               |
 | Password reset                  | "Forgot password"                                           | 1        | Not sent; the response stays the same for every email address (NFR-S6), so M41 is shown to everyone while the budget is out |
 | Trip-sharing notification       | Owner adds a collaborator (UC-2 step 9)                     | 2        | Dropped. The trip is already in their My Trips with the "New" badge (UC-2 E5)                                               |
-| Partner placement reminder      | 3 days before a placement ends                              | 2        | Tried again the next day until the placement ends (C23) |
 | Forecast alert                  | Daily alert run, push off, at most 1 a day per user         | 3        | Dropped. The chat system message still goes to shared trips                                                                 |
 
-**Rule (C20):** lower priorities stop early, so priority 1 always has room. Of the 290 emails a day, forecast alerts stop once 150 have been sent, sharing notifications and Partner reminders once 220 have been sent, and verification and password reset can use all 290, so at least 70 are always kept for them. Nothing is queued to the next day except the Partner reminder.
+**Rule (C20):** lower priorities stop early, so priority 1 always has room. Of the 290 emails a day, forecast alerts stop once 150 have been sent, sharing notifications once 220 have been sent, and verification and password reset can use all 290, so at least 70 are always kept for them. Nothing is queued to the next day.
 
-**No other emails** are sent by Wandr: no welcome, no password-changed notice, no placement approved, rejected or refunded email (the Partner panel shows the status). Stripe's own receipts are Stripe's, not Brevo's.
+**No other emails** are sent by Wandr: no welcome, no password-changed notice, no report emails. Stripe's own receipts are Stripe's, not Brevo's.
 
 ---
 
@@ -280,7 +267,7 @@ Rules for every message: say what happened and what the user can do, never show 
 | --- | -------------------------------------- | -------------------------------------------------------------------------------------------- | ------- |
 | M9  | Unverified user saves a trip or a copy | Confirm your email to save trips                                                             | UC-1 E1 |
 | M10 | Unverified user rates an attraction    | Confirm your email to rate attractions                                                       | **New** |
-| M11 | Unverified user tries to buy           | Confirm your email to upgrade to Wandr Plus / Confirm your email to buy a featured placement | **New** |
+| M11 | Unverified user tries to buy Plus      | Confirm your email to upgrade to Wandr Plus                                                  | **New** |
 
 All three show a **"Resend verification email"** button.
 
@@ -316,7 +303,6 @@ All three show a **"Resend verification email"** button.
 | M30  | My Trips, folders hidden                          | Your folders are hidden while you're on the Free plan. They come back when you upgrade.                                                              | **New**             |
 | M31  | Back from Checkout, webhook not in yet            | Finishing your upgrade…                                                                                                                              | UC-1 E2             |
 | M31a | Delete account, Plus active or owned shared trips | Deleting your account cancels Wandr Plus at once, with no refund. Trips you own are deleted, including [n] shared trips; their members will lose them. | **New**             |
-| M31b | Partner deletes account with placements           | Deleting your account ends your featured placements at once, with no refund, including any waiting for approval.                                     | C19, **New**        |
 | M51  | Back from Checkout, Plus confirmed — **Continue** | You're on Wandr Plus. Your new limits work right away. | **New** |
 | M52  | Back from Checkout, no confirmation after 30 s — **Check again** / **Go to my trips** | We haven't received confirmation of your payment yet. This usually takes a few minutes. | **New** |
 | M53  | Back from a cancelled Checkout (toast)            | Checkout cancelled. You haven't been charged. | **New** |
@@ -371,12 +357,7 @@ When a **budget** is the cause, the message says when the service is back; when 
 
 ### 6.8 Partner and placements
 
-| When                               | Message                                                                                                                       | Source    |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------- |
-| City has 3 places taken, a live placement ends first | This city has no free featured places right now. The next one frees up on [date].                           | **New** |
-| City has 3 places taken, all waiting for approval    | This city has no free featured places right now. Check back in a few days.                                  | C24       |
-| Placement statuses in the panel    | Waiting for approval · Live until [date] · Not approved, €20 refunded · Not reviewed in time, €20 refunded · Ended · Ended early | **New** |
-| Label on every featured attraction | Sponsored                                                                                                                     | Brief 3.8 |
+Retired 2026-12-17 with featured placements. Partner reports: §6.22.
 
 ### 6.9 Account
 
@@ -687,14 +668,38 @@ Agreed 2026-12-17 (forecast alerts spec §5, PWA spec §5.3). Reused: M21, M43, 
 | —   | Digest email subject                                                                         | Forecast update for "[Trip title]" · Forecast updates for [n] of your trips                                                                  | **New** |
 | —   | Digest email, per trip and footer                                                            | **[Trip title]** · [start date] – [end date] · [alert text] · **Open trip** · You're getting this because forecast alerts are on for these trips and notifications are off on your devices. To stop them, turn off Forecast alerts on the trip page. | **New** |
 
+### 6.22 Partner accounts and reports
+
+| ID   | When                                                                    | Message                                                                                            | Source  |
+| ---- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------- |
+| M91  | Unverified Partner opens reports — **Resend verification email**        | Confirm your email to see reports                                                                  | **New** |
+| M92  | User account opens `/reports` (`PARTNER_ONLY`) — **Go to my trips**     | Reports are available to partner accounts.                                                         | **New** |
+| M93  | Partner on the home or search page (`PARTNER_NO_SEARCH`) — **Go to reports** | Partner accounts can't search destinations. To plan trips, register a separate traveller account. | **New** |
+| M94  | Custom range over 12 months                                             | Choose a period of up to 12 months.                                                                | **New** |
+| M94a | Custom start before the first data day                                  | Reports start on [date]. Choose a later start date.                                                | **New** |
+| M94b | Custom end today or later                                               | Choose an end date up to yesterday.                                                                | **New** |
+| M94c | Custom date missing                                                     | Choose both dates.                                                                                 | **New** |
+| M95  | Report can't load — **Try again**                                       | Couldn't load the report.                                                                          | **New** |
+| M96  | Export failed                                                           | Couldn't create the file. Try again in a moment.                                                   | **New** |
+| M97  | No searches in the period (screen and PDF)                              | No searches for [city] in this period.                                                             | **New** |
+| M98  | Organisation name empty                                                 | Add your organisation's name                                                                       | **New** |
+| M98a | Organisation name too long                                              | Organisation names can be up to [n] characters                                                     | **New** |
+| —    | Banner, unverified Partner (email sent / not sent)                      | Confirm your email to see reports. We sent a link to [email]. · Confirm your email to see reports. We couldn't send the link to [email] yet. | **New** |
+| —    | Confirmed page button, Partner                                          | **Go to reports**                                                                                  | **New** |
+| —    | Logged-in user on `/register-partner` — **Log out**                     | You're logged in as [email]. Log out to register a partner account.                                | **New** |
+| —    | Report and PDF labels                                                   | Wandr · Planning-trend report · Prepared for [organisation name] · Generated [date] · Data available from [date] · Total searches · Daily average · Busiest day · Searches over time · By day · By week · By month · When travellers plan to go · Date · Week · Month · Searches · Travel month · Share · No dates | **New** |
+| —    | Note under the report and in the PDF                                    | A search counts once per person, place and travel dates each day. Searches are anonymous: Wandr stores no names, accounts or IP addresses with them. | **New** |
+
+The PDF is made on the server, so its labels, M97 and the note live in `server/src/utils/reportText.js`; the client's copies are checked against it by a parity test, as for the email templates.
+
 ---
 
 ## 7. Architecture decisions (2026-12-02)
 
 | #   | Decision                                                                                                                                                         |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C1  | An unverified Partner has 30 searches a day, can't buy and sees no reports until the email is confirmed.                                                         |
-| C2  | Partner accounts can't be added to trips, can't save a copy and can't buy Plus. A Partner who wants to plan trips registers a separate user account.            |
+| C1  | An unverified Partner can't search and sees no reports until the email is confirmed (M91).                                                                      |
+| C2  | Partner accounts can't search destinations, can't be added to trips, can't save a copy and can't buy Plus. A Partner who wants to plan trips registers a separate user account. |
 | C3  | Admin is a flag on a normal verified user account. It adds the admin panel only; the admin can't open other people's trips, chats or AI conversations.          |
 | C4  | After a downgrade, the editable trips are always the 2 oldest by hand and the oldest AI trip that still exist. Deleting one makes the next-oldest editable at once. |
 | C5  | One public link per trip. A link created after revoking has a new token; the old one never works again.                                                          |
@@ -704,19 +709,19 @@ Agreed 2026-12-17 (forecast alerts spec §5, PWA spec §5.3). Reused: M21, M43, 
 | C9  | The AI assistant's attraction lookups don't count against the user's daily search limit; they use the OpenTripMap budget.                                         |
 | C10 | "Plan with AI" saves the AI trip at once, so it takes the Free AI slot then; the slot frees up only when that trip is deleted.           |
 | C11 | The global Gemini budget resets at midnight Pacific time, together with Google's quota (9:00 Warsaw time for most of the year). Everything else, users' own AI limits included, resets at midnight Warsaw time. |
-| C12 | A placement waiting for approval takes one of the city's 3 places. Its 30 days start at approval.                                                               |
-| C13 | A placement not reviewed within 7 days of payment is refunded automatically, and its place frees up.                                                                 |
-| C14 | A rejected placement is refunded.                                                                                                                |
-| C15 | An admin can end a live placement early. It is not refunded.                                                                                                     |
+| C12 | Retired 2026-12-17 (featured placements cut).                                                                                                                   |
+| C13 | Retired 2026-12-17 (featured placements cut).                                                                                                                   |
+| C14 | Retired 2026-12-17 (featured placements cut).                                                                                                                   |
+| C15 | Retired 2026-12-17 (featured placements cut).                                                                                                                   |
 | C16 | The public link shows only title, dates, attractions and forecast, as if the trip were a Free trip created by hand. "Save a copy" copies exactly that. Rating averages of the attractions are shown too (widened 2026-12-16, ratings spec); they are not trip data and are not copied. |
 | C17 | Only link visitors can save a copy. Editors and viewers can't.                                                                                                   |
 | C18 | When a budget is used up, the message says when the service is back (midnight Warsaw time; for Gemini, the time Google's day starts); when the provider is down, it doesn't. |
-| C19 | When a Partner deletes their account, all their placements end at once with no refund, including those waiting for approval.                                    |
-| C20 | Email budget split: alerts stop at 150 sent, priority 2 at 220, priority 1 can use all 290 (at least 70 kept for verification and reset).                        |
+| C19 | Retired 2026-12-17 (featured placements cut).                                                                                                                   |
+| C20 | Email budget split: alerts stop at 150 sent, priority 2 (sharing) at 220, priority 1 can use all 290 (at least 70 kept for verification and reset).              |
 | C21 | The AI assistant uses Gemini 3.5 Flash Lite (500 requests a day on the free tier). The budget is 400 requests a day. One user message can need more than one request (function calling), so it counts requests, not messages. |
-| C22 | The Partner reminder goes out 3 days before a placement ends.                                                                                                    |
-| C23 | A reminder that can't be sent because the email budget is used up is tried again the next day until the placement ends. |
-| C24 | When a city's 3 places are all waiting for approval, no end date is known yet, so the message is "This city has no free featured places right now. Check back in a few days." |
+| C22 | Retired 2026-12-17 (featured placements cut).                                                                                                                   |
+| C23 | Retired 2026-12-17 (featured placements cut).                                                                                                                   |
+| C24 | Retired 2026-12-17 (featured placements cut).                                                                                                                   |
 
 ---
 
@@ -748,11 +753,11 @@ Each module is the **only** place that does its job. Features call it and never 
 | Trips            | `services/tripService.js`                                                 | Save within plan limits, update with 409, delete cascade (§14, §15)     |
 | Email            | `services/emailService.js`, `emails/*.js`                                 | Every email (§16)                                                       |
 | Billing          | `services/billingService.js`, `services/stripeClient.js`                  | Stripe. `syncCustomer()` is the only writer of the plan fields of `user.stripe` (§17) |
-| Placement status | `utils/placementStatus.js`                                                | The status a placement really has right now (§17.4)                     |
+| Reports          | `services/reportService.js`, `services/reportExport.js`, `utils/report.js`, `utils/reportText.js` | Partner reports from SearchDaily; CSV and PDF (`pdfkit`, Inter in `server/assets/fonts/`) from the same report object |
 | Realtime         | `socket/index.js`, `socket/chatHandlers.js`, `socket/realtime.js`         | Socket.IO (§18). Services reach open pages only through `realtime.js`   |
 | Chat             | `services/chatService.js`, `services/chatView.js`                         | The only users of the `Message` model; sender labels as status + name   |
 | AI               | `services/aiService.js` (storage), `services/aiAssistant.js` (conversation), `services/geminiProvider.js` | The assistant; the provider sits behind one module (brief 3.6) |
-| Jobs             | `routes/jobs.routes.js`, `services/alertService.js`, `services/placementJobs.js` | Endpoints called by GitHub Actions (§20)                          |
+| Jobs             | `routes/jobs.routes.js`, `services/alertService.js`                       | Endpoints called by GitHub Actions (§20)                                |
 | Auth core        | `utils/authenticate.js`                                                   | Token → user, for `verifyJWT`, `optionalAuth` and Socket.IO             |
 
 Prerequisites (built before everything else):
@@ -773,17 +778,17 @@ Prerequisites (built before everything else):
 
 ### 8.3 API surface (new and changed)
 
-- **Auth:** `POST /auth/register` (changed: needs `termsAccepted`, sends verification), `POST /auth/register-partner`, `POST /auth/login`, `GET /auth/me` (changed, §10.3), `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`.
-- **Account:** `PATCH /account { displayName?, termsAccepted? }`, `POST /account/password`, `DELETE /account` (§9.5).
-- **Search:** `GET /geocode?q` (quotaService, returns `placeId`), `GET /attractions?lat&lng&start&end&place&radius` (optionalAuth, counting, ratings, placements; dates follow the trip rules with a past start allowed; a logged-in user's response adds `usage: { searchesToday }`).
+- **Auth:** `POST /auth/register` (changed: needs `termsAccepted`, sends verification), `POST /auth/register-partner` (`organisationName`, `email`, `password`, `termsAccepted`; the `register` limiter), `POST /auth/login`, `GET /auth/me` (changed, §10.3), `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`.
+- **Account:** `PATCH /account { displayName?, organisationName? (Partners only), termsAccepted? }`, `POST /account/password`, `DELETE /account` (§9.5).
+- **Search:** `GET /geocode?q` (quotaService, returns `placeId`), `GET /attractions?lat&lng&start&end&place&radius` (optionalAuth; a Partner, verified or not, gets 403 `PARTNER_NO_SEARCH` before counting; counting, ratings; dates follow the trip rules with a past start allowed; a logged-in user's response adds `usage: { searchesToday }`).
 - **Trips:** `GET/POST /trips` (`origin: 'manual' | 'ai'`; each listed trip has the caller's `role`, `isNew`, `memberCount` and, when shared with them, `ownerName`; no member list or link), `GET/PATCH/DELETE /trips/:id` (`GET` adds `access: { role, canEdit, editDeniedCode, canDelete, canShare, shareDeniedCode, canLeave }` from `can()`, `ai: { canSend, deniedCode, hasConversation, canTurnOn }`, for the owner `alerts: { enabled, canToggle, deniedCode, window: 'before' | 'checking' | 'ended' }` (`null` for everyone else), and clears the caller's `seenAt`; the trip carries `members: [{ userId, name, role, addedAt, email? }]` and `ownerName`, with emails and `link` only for the owner, never the raw `members`, `formerMembers` or `shareLink`); members: `POST /trips/:id/members { email, role }` (→ `{ member, emailSent }`), `PATCH/DELETE /trips/:id/members/:userId`, `POST /trips/:id/leave`; link: `POST/DELETE /trips/:id/link` (POST returns the existing link if there is one); `GET /trips/:id/messages`, `POST /trips/:id/ai` (turn into an AI trip), `GET/POST /trips/:id/ai/messages`, `PATCH /trips/:id/alerts { enabled }` (`can(toggleAlerts)`; on starts a new baseline; turning off the user's last trip with alerts on deletes their push subscriptions; an ended trip 409 `TRIP_ENDED`), `PATCH /trips/:id/folder`.
 **Comparison:** `GET /trips/compare?ids=<id>,<id>[,<id>]` (Plus only, `PLUS_REQUIRED` before the ids are read; the count from `PLANS[plan].compare`, no duplicates, else 400; each trip through `can(compare)`). Answers 200 `{ trips }` in the order asked: `{ _id, title, destination { name, country, latitude, longitude, timezone }, startDate, endDate, role, ownerName? (shared trips), attractionCount, ratings { sum, count, ratedPlaces } }`, or `{ _id, gone: true }` for a trip that is missing or not the caller's (the same answer). Rating sums are unrounded, so the page's weighted average is exact.
 - **Public:** `GET /public/trips/:token`, `POST /public/trips/:token/copy` (login required).
 - **Folders** (Plus only, `PLUS_REQUIRED` otherwise): `GET /folders` (`{ folders: [{ _id, name }] }`), `POST /folders { name }` (201 `{ folder }`), `PATCH /folders/:id { name }`, `DELETE /folders/:id` (its trips go to Unsorted). `PATCH /trips/:id/folder { folderId | null }` (`can(fileInFolder)`, the caller's own entry only, no `version` bump). On Plus `GET /trips` adds the caller's `folderId` per trip (a gone folder reads as `null`); `/me` `trips.hasFolders` on every plan. **Ratings:** `GET /ratings?xid&before` (reviews panel: own rating, others' reviews 20 a page), `GET /ratings/summary?xids` (averages for up to 50 xids: trip page, public link page, AI cards), `POST /ratings` (create or update own), `DELETE /ratings/:xid`. Reads are public (`optionalAuth`); writes need a verified account of type `user` (`EMAIL_NOT_VERIFIED`, `PARTNER_NO_RATINGS`).
 - **Billing:** `POST /billing/checkout`, `/sync`, `/portal` (`trips` limiter → `verifyJWT` → `billing` limiter per user), `/webhook` (in `app.js`). `GET /plans` (public, `public` limiter): `{ free, plus, prices: { month, year } | null, testMode }` from PLANS and the cached Stripe prices, for `/plus` and the plan picker.
-- **Partner:** `GET /placements/availability?place`, `POST /placements/checkout`, `GET /placements`, `POST /placements/:id/click`, `GET /reports?place&name&from&to&format`.
-- **Admin:** `GET /admin/usage`, `GET /admin/placements?status`, `POST /admin/placements/:id/approve|reject|end`.
-- **Push:** `GET /push/key`, `POST/DELETE /push/subscriptions`. **Jobs:** `GET /jobs/alerts/locations`, `POST /jobs/alerts/forecasts`, `POST /jobs/maintenance`.
+- **Partner:** `GET /reports/range` (`{ firstDay, lastDay }`: the first logged day, `null` without data, and yesterday in Warsaw) and `GET /reports?place&name&region&country&from&to&format` (labels ≤ 100 characters from the Partner's geocoding pick, only echoed into their own export; `to` ≤ yesterday, ≤ `LIMITS.reports.maxDays`; a `from` before the first logged day moves up to it; `format` `json | csv | pdf`, the files with `Content-Disposition`, exposed by CORS). Both: `trips` limiter → `verifyJWT` → `reports` limiter (per user) → `requireAccountType('partner')` (403 `PARTNER_ONLY`) → `requireVerified`. JSON: `{ report: { from, to, firstDay, grouping: 'day' | 'week' | 'month', summary: { total, dailyAverage, busiestDay }, overTime: [{ from, to, count }], travelMonths: [{ month | null, count, share }] } }`.
+- **Admin:** `GET /admin/usage`.
+- **Push:** `GET /push/key`, `POST/DELETE /push/subscriptions`. **Jobs:** `GET /jobs/alerts/locations`, `POST /jobs/alerts/forecasts`.
 - **Removed:** `GET /weather` and the server's `getForecast` (decision 0005). `utils/forecast.js` stays: the parity test, the AI forecast check and alerts use it.
 
 Only GET, POST, PATCH and DELETE with the `Content-Type` and `Authorization` headers are used, so the CORS config doesn't change.
@@ -811,7 +816,6 @@ Only GET, POST, PATCH and DELETE with the `Content-Type` and `Authorization` hea
 | `aimessages`   | AI conversation per trip                            | With the trip                                        |
 | `ratings`      | Stars and reviews                                        | By the user, or account deletion                     |
 | `folders`      | Personal folders (membership is on `Trip.members`)       | By the user, or account deletion                     |
-| `placements`   | Featured placements and payment state                    | Kept (small; the Partner's history)                  |
 | `searchlogs`   | Anonymous raw searches (brief 3.13)                      | TTL 30 days                                          |
 | `searchdaily`  | Daily search counts per place, for reports               | Kept                                                 |
 | `usage`        | Personal daily counters and global budgets               | TTL: next Warsaw midnight; budgets after 31 days     |
@@ -830,6 +834,7 @@ MongoDB deletes TTL documents about once a minute, not on time, so every read of
 ```
 email, passwordHash (select: false)   today
 displayName        String ≤ 60, optional. Asked for when the user first opens a chat (§18)
+organisationName   String, LIMITS.organisationNameMinChars – MaxChars (2–100), trimmed, no control characters. Partners only, required at sign-up, can't be cleared
 accountType        'user' | 'partner'. Set at sign-up, never changes
 emailVerifiedAt    Date | null
 isAdmin            Boolean. Set by hand in the database (C3)
@@ -886,24 +891,10 @@ The owner is also a member, so "trips I can see" is one query on `members.user`.
 
 **Folder:** `user, name` (trimmed, ≤ `LIMITS.folderNameMaxChars`; "Unsorted" reserved in any case). Index `{ user: 1, name: 1 }` unique and case-sensitive, so names differing only in case may coexist.
 
-**Placement**
-
-```
-partner, place { placeId, name, country, latitude, longitude }, attraction { xid, name, latitude, longitude, kind }
-status       'checkout' | 'waiting' | 'live' | 'rejected' | 'not_reviewed' | 'ended' | 'ended_early' | 'checkout_expired'
-holdsPlace   Boolean. true while checkout, waiting or live
-slot         0 | 1 | 2. Which of the city's 3 places it holds
-stripe       { checkoutSessionId, paymentIntentId, refundId }
-checkoutExpiresAt, paidAt, reviewDeadline (paidAt + 7 d), approvedAt, endsAt (approvedAt + 30 d), endedAt, reminderSentAt
-stats        { impressions, clicks }
-```
-
-Indexes: **`{ 'place.placeId': 1, slot: 1 }` unique, partial on `holdsPlace: true`** (makes "3 per city" atomic, §17.4); `{ status: 1, reviewDeadline: 1 }`, `{ status: 1, endsAt: 1 }`, `{ partner: 1, createdAt: -1 }`, `stripe.checkoutSessionId` unique partial.
-
 **Small collections:**
 
 - **SearchLog** (anonymous): `placeKey, searchedOn (Warsaw day), startDate, endDate, createdAt`. No user ID, no IP, and no text from the browser. TTL 30 days.
-- **SearchDaily:** `day, placeKey, travelMonth ('YYYY-MM'), count`, unique on `{ day, placeKey, travelMonth }`. Incremented with each SearchLog insert, so reports never read raw records. Reports are requested by `placeId`, which the Partner picks through our geocoding, and the report page and the PDF/CSV export are labelled with the name from that geocoding result (sent as `name`, ≤ 100 characters; it appears only in that Partner's own download and is never stored). Place names are never stored from search requests.
+- **SearchDaily:** `day, placeKey, travelMonth ('YYYY-MM', or `'-'` for a search without dates), count`, unique on `{ day, placeKey, travelMonth }`; `{ placeKey: 1, day: 1 }` for reports. Incremented with each SearchLog insert, so reports never read raw records. Reports are requested by `placeId`, which the Partner picks through our geocoding, and the report page and the PDF/CSV export are labelled with the name from that geocoding result (sent as `name`, ≤ 100 characters; it appears only in that Partner's own download and is never stored). Place names are never stored from search requests.
 - **Usage:** `{ _id, count, expiresAt }`. `_id` is `search:u:<userId>:<day>`, `search:g:<ipHash>:<day>`, `ai:<userId>:<day>`, `alertEmail:<userId>:<day>` (expire at the next Warsaw midnight), or `budget:<service>:<day>` (kept 31 days for the admin panel, NFR-F7; Gemini on the Pacific day).
 - **SearchKey:** `{ _id: HMAC(subject|placeKey|start|end|day), expiresAt }`. The hash reveals neither the subject nor the place.
 - **CacheEntry:** `{ _id: 'geo:<query>' | 'otm:<lat2>,<lng2>:<radius>', value, notFound, expiresAt }`. No user ID or IP.
@@ -930,13 +921,13 @@ The budgets bound the largest collections: geocoding cache ≤ ~56,000 entries u
 - **C4 applies as is.** A user with more than 2 trips is on Free: their 2 oldest stay editable and they can't save new trips (M8). The dry run lists how many users this affects.
 - **18+ / Privacy Policy is asked at the next login.** `/me` returns `needsTerms: true` while `termsAcceptedAt` is null. The client then shows the blocking modal from part 1 §6.9 (the only other choice is Log out), and `PATCH /account { termsAccepted: true }` records it.
 
-### 9.5 Account deletion (C19)
+### 9.5 Account deletion
 
 `DELETE /account` needs the password. Every step is idempotent, so a failed deletion can be retried:
 
 1. Set `deletingAt`. `authenticate()` now rejects the user (no login, no socket).
 2. **Stripe:** cancel an active subscription at once, no proration or refund. If Stripe fails: clear `deletingAt`, 503 `PAYMENTS_UNAVAILABLE` (M42), `PUSH_UNAVAILABLE` (`GET /push/key` without VAPID settings; the alerts switch falls back to email).
-3. **Placements** holding a place become `ended_early`, no refund (C19, M31b).
+3. Retired 2026-12-17 (placements cut): a Partner has nothing extra to delete; reports are never stored.
 4. **Owned trips:** emit `trip:deleted` (M21), delete their messages and AI messages, then the trip.
 5. **Shared trips:** remove the user from `members`; their messages get `sender: null` and their AI questions `author: null` ("Deleted user"). Not added to `formerMembers`.
 6. Delete ratings, folders, auth tokens, then the user. Counters and search keys expire on their own.
@@ -957,7 +948,7 @@ export const PLANS = Object.freeze({
     searchesPerDay: 30, trips: NONE, keepsDraft: true, aiMessagesPerDay: 0, aiScope: null,
     canRate: false, canBeMember: false, canCopy: false, canShare: false, maxMembers: 0,
     folders: false, compare: null, alerts: false, aiTripPrompt: null,
-    canBuyPlus: false, canBuyPlacement: false, reports: false,
+    canBuyPlus: false, reports: false,
   },
   unverified: { /* as guest (C1) */ },
   free: {
@@ -970,13 +961,13 @@ export const PLANS = Object.freeze({
     aiMessagesPerDay: 25, aiScope: 'aiTrips',       canShare: true, maxMembers: 8,
     folders: true, compare: { min: 2, max: 3 }, alerts: true, aiTripPrompt: 'small', /* … */
   },
-  partner: { searchesPerDay: 60, trips: NONE, canBuyPlacement: true, reports: true /* rest off */ },
+  partner: { searchesPerDay: 0, trips: NONE, reports: true /* rest off; search refused by account type, §11.3 */ },
 });
 
 export const LIMITS = Object.freeze({
   chatMessageMaxChars: 1000, chatCounterFromChars: 900, chatPageSize: 50, chatCatchUpMax: 200, chatUnreadMax: 99, socketsPerUser: 5, socketFrameMaxBytes: 16 * 1024, chatClientIdMaxChars: 64, aiMessageMaxChars: 2000, reviewMaxChars: 500, ratingMin: 1, ratingMax: 5,
   tripTitleMaxChars: 100, attractionsPerTrip: 50, compareComfortC: { min: 18, max: 24 }, offlineTrips: 10, pushSubscriptionsPerUser: 5, verifyTokenHours: 24, resetTokenMinutes: 30,
-  placement: { days: 30, placesPerCity: 3, reviewDays: 7, reminderDaysBefore: 3, checkoutHoldMinutes: 30 },
+  reports: { maxDays: 366 }, organisationNameMinChars: 2, organisationNameMaxChars: 100,
   alertEmailsPerDay: 1, aiTripPrompt: { perSearch: 1, notNowPerSession: 2 },
   alerts: { rainExpectedPct: 60, rainNotExpectedPct: 40, rainBaselineSplitPct: 50, tempDeltaC: 5, maxLocations: 500, changesInWords: 2, pushTtlHours: 24 },
   aiToolRoundsMax: 3, aiHistoryMessages: 10, geocodeNotFoundTtlHours: 24,
@@ -1061,7 +1052,7 @@ quota.run({ feature, actor, onceKey, cacheKey, fetch });     // the usual case: 
 **`GET /api/attractions`:**
 
 1. `search` burst limiter (per IP) → 429 `RATE_LIMITED` (M3); doesn't touch the daily limit.
-2. `optionalAuth` (never 401).
+2. `optionalAuth` (never 401). A Partner (by `accountType`, so unverified too) → 403 `PARTNER_NO_SEARCH` (M93): nothing counted or logged.
 3. Validate: `lat`/`lng` via `parseCoord`; `start`/`end` strict ISO dates; `place` digits ≤ 12 (optional); `radius` from the allowed list.
 4. **Personal check, before the cache:**
    1. `placeKey` = `om:<placeId>`, or `ll:<lat2>,<lng2>` without `place`.
@@ -1069,7 +1060,7 @@ quota.run({ feature, actor, onceKey, cacheKey, fetch });     // the usual case: 
    3. New key → `incrementIfBelow('search:<subject>:<day>', searchesPerDay)`. Over → delete the key, 429 `DAILY_SEARCH_LIMIT` with `details: { plan, resetsAt }` (M1, + M2 for unverified).
    4. First count only: write `SearchLog`, `$inc` `SearchDaily`.
 5. `callProvider` (`opentripmap`, key `otm:<lat2>,<lng2>:<radius>`).
-6. Add from the database (not cached): rating averages and live placements for `placeKey`, pinned first and labelled "Sponsored"; each shown placement gets `impressions + 1`.
+6. Add from the database (not cached): rating averages.
 
 Opening a saved trip never counts: the trip page renders `savedAttractions` and never calls `/attractions`. Searching to add attractions while editing (UC-4 step 6) uses the same endpoint, so it counts.
 
@@ -1126,7 +1117,8 @@ Today's `MemoryStore` resets on every Render restart (audit §5). `middleware/ra
 | `search`             | IP        | 30 / 15 min (M3)                       | `/attractions`                            |
 | `trips`              | IP        | 200 / 15 min (today 100)               | `/trips`, `/folders`, `/ratings` writes, `/account` |
 | `ratings`            | IP        | 120 / 15 min                           | `/ratings` reads (reviews, summary)       |
-| `public`             | IP        | 60 / 15 min                            | `/public/*`, placement clicks             |
+| `public`             | IP        | 60 / 15 min                            | `/public/*`, `/plans`                     |
+| `reports`            | user      | 60 / 15 min                            | `/reports`                                |
 | `invites`            | user      | 20 / 15 min                            | `POST /trips/:id/members`                 |
 | `ai`                 | user      | 10 / 5 min                             | `POST /trips/:id/ai/messages`             |
 | `billing`            | user      | 10 / 15 min                            | checkout, sync, portal                    |
@@ -1168,7 +1160,7 @@ Tests keep a fresh IP per test and the real limits; `trips` and `register` get t
 | `toggleAlerts`                | owner, owner on Plus                                                                   | 403 `PLUS_REQUIRED`                                                                                      |
 | `fileInFolder`, `compare`     | any member, actor on Plus                                                        | 403 `PLUS_REQUIRED`                                                                                      |
 
-Ratings, placements, reports and admin are checked by account type in small guards (`middleware/requireAccount.js`: `requireVerified`, `requireAccountType(type)`; later `requireAdmin`), not by `can()`. Ratings use `requireVerified` + `requireAccountType('user')`.
+Ratings, reports and admin are checked by account type in small guards (`middleware/requireAccount.js`: `requireVerified`, `requireAccountType(type)`; later `requireAdmin`), not by `can()`. Ratings use `requireVerified` + `requireAccountType('user')` (`PARTNER_NO_RATINGS`); reports `requireAccountType('partner')` (`PARTNER_ONLY`) before `requireVerified`, so an unverified user isn't told to confirm an email that wouldn't help.
 
 ### 13.3 Rules
 
@@ -1239,7 +1231,6 @@ emailService.hasRoom(priority); // forgot password checks it before any lookup
 | `verifyEmail`       | 1        | Register, resend | Account still created; register returns `emailSent: false` with `emailError` (the resend code), resend 503 `EMAIL_BUDGET_EXHAUSTED` → M41 |
 | `resetPassword`     | 1        | Forgot password  | `hasRoom(1)` checked **before** the lookup: false → M41 for everyone (NFR-S6); else the same 200 for every address, send not awaited |
 | `tripShared`        | 2        | Invite (UC-2 9)  | Skipped; the "New" badge remains (UC-2 E5)                                                                       |
-| `placementReminder` | 2        | Maintenance job  | `reminderSentAt` stays null; retried each run until the placement ends (C23)                                     |
 | `forecastAlert`     | 3        | Alert job, only without push | Personal 1-a-day counter first, then the budget; dropped if either is full                           |
 
 No other emails (part 1 §5). The share email says "[Owner name] shared …"; an owner without a `displayName` shows as "A Wandr user" (part 1 §6.7; never the email address).
@@ -1270,10 +1261,8 @@ app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: 
 
 1. **Verify** with `stripe.webhooks.constructEvent(rawBody, signature, STRIPE_WEBHOOK_SECRET)`; bad signature → 400 `INVALID_SIGNATURE`, no details.
 2. **Skip duplicates:** `event.id` already in `StripeEvent` → 200.
-3. **Handle.** The payload only says *which* customer, session or placement; the state is always **re-fetched from Stripe**:
+3. **Handle.** The payload only says *which* customer or session; the state is always **re-fetched from Stripe**:
    - `checkout.session.completed` (subscription), `customer.subscription.created|updated|deleted`, `invoice.paid`, `invoice.payment_failed` → `syncCustomer(customer)`.
-   - `checkout.session.completed` with `metadata.placementId` → retrieve the session; if `paid`, `checkout` → `waiting` with `paidAt`, `reviewDeadline`.
-   - `checkout.session.expired` → a `checkout` placement becomes `checkout_expired` and frees its place.
    - Anything else → 200, ignored.
 4. **Record** `StripeEvent` only after the handler succeeds (unique `_id`, TTL 30 days). If it throws → 500 and Stripe retries for up to 3 days.
 
@@ -1285,33 +1274,9 @@ app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: 
 
 **Tests:** signed payloads from `stripe.webhooks.generateTestHeaderString`; the SDK uses `Stripe.createFetchHttpClient()` with a wrapper that looks up `globalThis.fetch` on every call, so every Stripe call hits the fetch guard and is stubbed per test (`test/helpers/stripeStub.js`). Only `billingService` and `stripeClient` import the SDK (`test/stripeGuard.test.js`). Cases: success, failure, cancellation, duplicate event, out-of-order events, and the webhook through the real `app.js` (catches a wrong middleware order).
 
-### 17.3 Featured placements: lifecycle
+### 17.3 Featured placements
 
-1. **`POST /placements/checkout { place, attraction }`** (verified Partner, C1). Release expired holds for that place, then **claim a slot**: insert a `Placement` with `status: 'checkout'`, `holdsPlace: true`, `slot` 0, then 1, then 2; the partial unique index lets one holder per slot win. All three taken → 409 `CITY_FULL` with `details.nextFreeAt` (earliest live `endsAt`, or `null` when all are waiting, C24). **The place is held during the 30-minute Checkout** (decided 2026-12-02), so no one pays for a place that is gone.
-2. **Checkout Session:** `mode: 'payment'`, `expires_at` 30 min, `metadata.placementId`. The webhook moves it to `waiting`.
-3. **Approve:** `live`, `endsAt = approvedAt + 30 days` (C12). **Reject:** refund, `rejected`, `holdsPlace: false` (C14).
-4. **Not reviewed in 7 days:** refund, `not_reviewed` (C13). **Ended early** (admin, C15, or account deletion, C19): no refund.
-5. Impressions are counted when an attractions response includes the placement; clicks via `POST /placements/:id/click`.
-
-A "city" is the Open-Meteo geocoding `placeId` (agreed 2026-12-02); old URLs without it fall back to rounded coordinates.
-
-### 17.4 Placement status without waiting for the job
-
-The maintenance job (§20.3) may run late or be skipped, so the stored `status` can be stale. **`utils/placementStatus.js#effectiveStatus(p, now)`** is a pure function that every reader uses instead of `p.status`:
-
-| Stored     | Condition                                 | Effective status                     |
-| ---------- | ----------------------------------------- | ------------------------------------ |
-| `checkout` | `now > checkoutExpiresAt`                 | `checkout_expired` (place free)      |
-| `waiting`  | `now > reviewDeadline`                    | `not_reviewed` (refund pending)      |
-| `live`     | `now ≥ endsAt`                            | `ended` (not shown, place free)      |
-| anything else |                                        | unchanged                            |
-
-- **Attractions** show only placements whose effective status is `live`, so an overdue one disappears at `endsAt` exactly.
-- **Partner panel and admin** show the effective status; the admin can't approve an overdue `waiting` placement.
-- **Claiming a slot** first runs the same rules as conditional updates for that place, so a stale holder never blocks a sale.
-- **The job** only persists these transitions and does the side effects (refund, reminder email). Both are conditional on the stored status, so running late or twice is safe.
-
-The rules sit in one function with a unit test per row, so readers and the job can't disagree.
+Retired 2026-12-17 (§17.3 lifecycle and §17.4 status): placements were cut before they were built. Partners pay nothing.
 
 ---
 
@@ -1388,11 +1353,10 @@ Render's free plan has no cron, so GitHub Actions calls protected endpoints. Scr
 | Workflow                            | Schedule                                                   | Calls                                                                   |
 | ----------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `.github/workflows/alerts.yml`      | `0 4 * * *` (05:00/06:00 Warsaw) + `workflow_dispatch`     | `GET /jobs/alerts/locations` → Open-Meteo → `POST /jobs/alerts/forecasts` |
-| `.github/workflows/maintenance.yml` | `17 * * * *` (hourly) + `workflow_dispatch`                | `POST /jobs/maintenance`                                                |
 
-**Public repository (decided 2026-12-02):** Actions minutes are free on public repositories, so maintenance runs **hourly**. This keeps refunds and reminders timely; the placement status itself never waits for the job (§17.4). Two consequences:
+**Public repository (decided 2026-12-02):** Actions minutes are free on public repositories. Two consequences:
 
-- **Logs are public.** Job scripts print only counts (e.g. "3 placements ended"), never response bodies, IDs or emails. `JOBS_TOKEN` is a repository secret, which GitHub masks in logs.
+- **Logs are public.** Job scripts print only counts (e.g. "12 locations checked"), never response bodies, IDs or emails. `JOBS_TOKEN` is a repository secret, which GitHub masks in logs.
 - **GitHub disables scheduled workflows after 60 days without repository activity.** Any commit re-enables the timer; the admin panel shows the time of the last job run, so a stopped schedule is visible.
 
 GitHub may also delay or skip runs, so alerts are best effort (brief 3.12).
@@ -1419,12 +1383,7 @@ Rules agreed 2026-12-17 (forecast alerts spec A1–A14). The comparison and the 
 
 ### 20.3 Maintenance
 
-`POST /jobs/maintenance` persists the §17.4 transitions and does their side effects. Each step is a conditional update on the stored `status`, so it is idempotent:
-
-1. `checkout` past `checkoutExpiresAt` + 5 min → `checkout_expired` (covers a lost webhook).
-2. `waiting` past `reviewDeadline` → refund → `not_reviewed` (C13).
-3. `live` past `endsAt` → `ended`.
-4. `live` with `endsAt − 3 days ≤ now` and no `reminderSentAt` → reminder (priority 2); retried next run if the budget is out (C22, C23).
+Retired 2026-12-17 with placements: there is no `POST /jobs/maintenance` and no hourly workflow.
 
 ---
 
@@ -1445,9 +1404,9 @@ The format exists today (Group 1); this makes it the rule.
 
 - **400:** `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` → the field message or M43; `INVALID_SIGNATURE` (Stripe webhook only); `NAME_REQUIRED` → the name prompt (part 1 §6.7); `TOKEN_INVALID` (verify or reset link expired, used or unknown); `WRONG_PASSWORD` (current password wrong on change password or account deletion, counted by the `login` limiter, never 401); `FOLDER_NAME_EMPTY` (M73), `FOLDER_NAME_TOO_LONG` (M73a), `FOLDER_NAME_RESERVED` (M73c).
 - **401:** `NO_TOKEN`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `USER_NOT_FOUND` → the client logs out.
-- **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12, M74, M77, M86 or an upgrade prompt, by context); `PARTNER_NO_TRIPS` (M18); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33), `AI_TRIP_REQUIRED` (M67), `ALREADY_AI_TRIP` (M43; the UI hides it); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED`, `PARTNER_CANNOT_BUY_PLUS` (M43; the UI hides these actions).
+- **403:** `EMAIL_NOT_VERIFIED` (M9/M10/M11 by context); `TRIP_LIMIT_MANUAL` (M4/M5), `TRIP_LIMIT_AI` (M6), `TRIP_LIMIT_PLUS` (M7), `TRIP_LIMIT_OVER_FREE` (M8); `PLUS_REQUIRED` (M12, M74, M77, M86 or an upgrade prompt, by context); `PARTNER_NO_TRIPS` (M18); `PARTNER_NO_SEARCH` (M93), `PARTNER_ONLY` (M92); `TRIP_VIEWER_READ_ONLY` (M23), `TRIP_FROZEN` (M26), `TRIP_OVER_FREE_LIMIT` (M27); `SHARING_FROZEN` (M24), `CHAT_READ_ONLY` (M25); `AI_FREE_SCOPE` (M32), `AI_EDITORS_WITH_PLUS_ONLY` (M33), `AI_TRIP_REQUIRED` (M67), `ALREADY_AI_TRIP` (M43; the UI hides it); `NOT_TRIP_OWNER`, `OWNER_CANNOT_LEAVE`, `COPY_NOT_ALLOWED`, `PARTNER_CANNOT_BUY_PLUS` (M43; the UI hides these actions).
 - **404:** `TRIP_NOT_FOUND` (M20 opening, M21 while editing); `CHECKOUT_SESSION_NOT_FOUND` (the success page goes to `/billing`, no message); `INVITEE_NOT_FOUND` (M13); `GEOCODE_NO_RESULTS` (M38); `FOLDER_NOT_FOUND` (M75).
-- **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `NO_BILLING_ACCOUNT` (M43; the UI hides the action); `ALREADY_VERIFIED`; `CITY_FULL` (part 1 §6.8, by `details.nextFreeAt`); `FOLDER_NAME_TAKEN` (M73b); `TRIP_ENDED` (alerts switch on an ended trip: reload, M90).
+- **409:** `ALREADY_MEMBER` (M14), `MEMBER_LIMIT` (M15), `INVITEE_UNVERIFIED` (M16), `INVITEE_PARTNER` (M17); `TRIP_VERSION_CONFLICT` (M23a); `ALREADY_PLUS`; `NO_BILLING_ACCOUNT` (M43; the UI hides the action); `ALREADY_VERIFIED`; `FOLDER_NAME_TAKEN` (M73b); `TRIP_ENDED` (alerts switch on an ended trip: reload, M90).
 - **429:** `RATE_LIMITED` (M3 on search, generic elsewhere); `DAILY_SEARCH_LIMIT` (M1, + M2 for unverified); `AI_DAILY_LIMIT` (M32a/M32b); `AI_RATE_LIMITED` (M65, `ai` burst); `CHAT_RATE_LIMITED` (M62, `chatSend` burst, Socket.IO ack only).
 - **502/504:** `ATTRACTIONS_UPSTREAM`, `GEOCODE_UPSTREAM`, `UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE` → M35 on attractions, M37 on geocoding.
 - **503:** `AI_BUDGET_EXHAUSTED` (M34), `AI_UNAVAILABLE` (M34a), `OPENTRIPMAP_BUDGET_EXHAUSTED` (M35a), `GEOCODE_BUDGET_EXHAUSTED` (M37a), `EMAIL_BUDGET_EXHAUSTED` (M41), `EMAIL_UNAVAILABLE` (Brevo refused), `PAYMENTS_UNAVAILABLE` (M42).
@@ -1473,7 +1432,7 @@ A client test checks that every code the server can raise has a text in `message
 | `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME` | lazy     | Verified Brevo sender; name defaults to `Wandr`. No key → `NOT_CONFIGURED`                |
 | `STRIPE_SECRET_KEY`                              | lazy     | Must start with `sk_test_`; `sk_live_` / `rk_live_` refused at startup. `env.STRIPE_TEST_MODE` (the key starts with `sk_test_`) shows the test-card notice |
 | `STRIPE_WEBHOOK_SECRET`                          | lazy     | CLI secret in development, Dashboard endpoint secret on Render                            |
-| `STRIPE_PRICE_PLUS_MONTHLY`, `STRIPE_PRICE_PLUS_YEARLY`, `STRIPE_PRICE_PLACEMENT` | lazy | Test-mode price IDs                                          |
+| `STRIPE_PRICE_PLUS_MONTHLY`, `STRIPE_PRICE_PLUS_YEARLY` | lazy | Test-mode price IDs                                          |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`                 | lazy     | The exact Gemini 3.5 Flash Lite model ID (C21)                                            |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | lazy | One pair per environment (`npx web-push generate-vapid-keys`). Without the public key `GET /push/key` answers 503 `PUSH_UNAVAILABLE`; without either, the alert job sends no push and falls back to the digest email. The VAPID subject is the first `https://` origin in `CLIENT_ORIGIN` (no published contact email, D5), so it has no variable of its own; without one (local development) push is off |
 | `JOBS_TOKEN`                                     | lazy     | ≥ 32 chars; unset → job routes 404                                                        |
@@ -1490,13 +1449,13 @@ A client test checks that every code the server can raise has a text in `message
 
 | Package            | Package          | Why                                                                     | Why not existing code or something smaller                     |
 | ------------------ | ---------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `stripe`           | server           | Webhook signatures, Checkout, Customer Portal, refunds                  | A hand-written signature check and client is risky for money   |
+| `stripe`           | server           | Webhook signatures, Checkout, Customer Portal                           | A hand-written signature check and client is risky for money   |
 | `socket.io`        | server           | Real-time chat (brief 3.14)                                             | Plain `ws` needs rooms, reconnection and fallbacks by hand     |
 | `socket.io-client` | client           | The browser side of the same protocol                                   | —                                                              |
 | `web-push`         | server           | VAPID signing and payload encryption (RFC 8291) for alerts              | Too much cryptography to write by hand                         |
 | `vite-plugin-pwa`  | client (dev)     | Web app manifest + service worker (Workbox) for the installable PWA (brief 3.7) and push | A hand-written service worker must also keep a precache list in sync with every Vite build |
-
 | `workbox-precaching`, `workbox-routing` | client (dev) | Imported by `client/src/sw.js`: precache with revisions, old-cache cleanup, the SPA navigation fallback (added 2026-12-17, PWA spec) | Already installed by `vite-plugin-pwa` through `workbox-build`; a hand-written precache must track revisions itself |
+| `pdfkit`           | server           | Partner report PDF with drawn bar charts and an embedded font for Polish letters (approved 2026-12-17, partner-reports spec) | A PDF by hand is a file format of its own; a headless browser is far too heavy for Render free |
 
 `vite-plugin-pwa` uses the `injectManifest` strategy: our own `client/src/sw.js` handles `push` and `notificationclick`, and the plugin injects the precache list. API calls are never cached by the service worker (they carry the JWT and live limits). Offline copies of trips are written by the app itself to IndexedDB, per user, and deleted on logout (decision 0007).
 
@@ -1513,7 +1472,7 @@ A client test checks that every code the server can raise has a text in `message
 7. **Socket.IO on Render free:** every deploy or restart drops all connections; the client reconnects and fetches missed messages.
 8. **Invite enumeration (UC-2 E2, M13):** a Plus owner can learn whether an email has an account. Accepted by the use case; the `trips` limiter caps it.
 9. **Public link tokens are stored in plain text** so the owner can copy the link again; database read access would open shared trips (read-only data).
-10. **Checkout hold:** a city can look full for up to 30 minutes while nobody has paid yet (accepted 2026-12-02).
+10. Retired 2026-12-17 (placement checkout hold; placements cut).
 11. **Gemini free tier in the EEA** (known limitation, D1, NFR-G10).
 12. **Inflated search counts:** anyone can send fake searches for a city to raise its numbers in Partner reports. Each one counts against the sender's own daily limit (30 a day per guest IP), so a large boost needs many IPs or accounts. Reports show counts, not names, from the logs (§9.2), so no junk text can reach them.
 13. **Scheduled jobs stop after 60 days without commits** (§20); visible in the admin panel's "last job run".

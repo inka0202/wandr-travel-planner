@@ -1,6 +1,7 @@
 import { body } from 'express-validator';
 import { passwordField } from './password.js';
 import { displayNameField } from './displayName.js';
+import { organisationNameField } from './organisationName.js';
 
 export const changePasswordValidator = [
   body('currentPassword')
@@ -12,9 +13,9 @@ export const changePasswordValidator = [
   passwordField('newPassword'),
 ];
 
-const FIELDS = ['displayName', 'termsAccepted'];
+const FIELDS = ['displayName', 'organisationName', 'termsAccepted'];
 
-// At least one of the two; other fields are ignored by the controller's pick.
+// At least one of them; other fields are ignored by the controller's pick.
 // `displayName: null` counts as present: it clears the name.
 export const updateAccountValidator = [
   body()
@@ -27,6 +28,10 @@ export const updateAccountValidator = [
     .withMessage('Nothing to update')
     .bail(),
   displayNameField(),
+  organisationNameField({ optional: true })
+    .bail()
+    .custom((value, { req }) => req.user.accountType === 'partner')
+    .withMessage('Only Partners have an organisation name'),
   // Only the boolean true: the terms can't be withdrawn here.
   body('termsAccepted')
     .optional()

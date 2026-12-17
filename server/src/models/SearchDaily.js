@@ -11,5 +11,6 @@ const searchDailySchema = new mongoose.Schema(
 );
 
 searchDailySchema.index({ day: 1, placeKey: 1, travelMonth: 1 }, { unique: true });
+searchDailySchema.index({ placeKey: 1, day: 1 });
 
 export default mongoose.model('SearchDaily', searchDailySchema, 'searchdaily');
