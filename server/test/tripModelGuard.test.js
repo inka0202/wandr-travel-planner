@@ -121,3 +121,18 @@ describe('Push subscription guard', () => {
     assert.deepEqual(offenders, []);
   });
 });
+
+describe('Web push guard', () => {
+  it('only pushProvider uses web-push, and only pushService uses pushProvider', () => {
+    const files = sourceFiles(src).map((file) => [
+      path.relative(src, file).split(path.sep).join('/'),
+      fs.readFileSync(file, 'utf8'),
+    ]);
+    const webPush = files.filter(([, code]) => /from 'web-push'/.test(code)).map(([rel]) => rel);
+    const provider = files
+      .filter(([rel, code]) => rel !== 'services/pushProvider.js' && /pushProvider/.test(code))
+      .map(([rel]) => rel);
+    assert.deepEqual(webPush, ['services/pushProvider.js']);
+    assert.deepEqual(provider, ['services/pushService.js']);
+  });
+});

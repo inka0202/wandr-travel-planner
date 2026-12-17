@@ -105,6 +105,13 @@ export const createTripValidator = [
 
 export const tripIdValidator = [param('id').isMongoId().withMessage('Invalid trip id')];
 
+export const alertsValidator = [
+  ...tripIdValidator,
+  body('enabled')
+    .custom((v) => typeof v === 'boolean')
+    .withMessage('enabled must be true or false'),
+];
+
 // The whole editable state. The start-date rule is checked by tripService,
 // only when the start date changes.
 export const updateTripValidator = [

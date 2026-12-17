@@ -10,6 +10,7 @@ import { tripSummary as aiSummary } from '../services/aiService.js';
 import { ids as folderIdsOf } from '../services/folderService.js';
 import { PLANS } from '../config/plans.js';
 import { planKeyOf } from '../utils/plan.js';
+import { alertSummary } from '../services/alertView.js';
 
 const pickAttractions = (savedAttractions = []) =>
   savedAttractions.map(({ xid, name, latitude, longitude, kind, address }) => ({
@@ -86,14 +87,15 @@ export const compareTrips = asyncHandler(async (req, res) => {
 
 export const getTrip = asyncHandler(async (req, res) => {
   const { trip, role, actor } = req.tripCtx;
-  const [details, access, chat, ai] = await Promise.all([
+  const [details, access, chat, ai, alerts] = await Promise.all([
     tripDetails(trip, role),
     accessSummary(req.tripCtx),
     chatSummary(trip, actor._id),
     aiSummary(req.tripCtx),
+    alertSummary(req.tripCtx),
     tripService.markSeen(trip._id, actor._id),
   ]);
-  res.json({ trip: details, access, chat, ai });
+  res.json({ trip: details, access, chat, ai, alerts });
 });
 
 export const updateTrip = asyncHandler(async (req, res) => {

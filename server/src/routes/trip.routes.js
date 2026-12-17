@@ -13,11 +13,13 @@ import {
   makeAiTrip,
   compareTrips,
 } from '../controllers/trip.controller.js';
+import { setTripAlerts } from '../controllers/alerts.controller.js';
 import {
   createTripValidator,
   tripIdValidator,
   updateTripValidator,
   compareValidator,
+  alertsValidator,
 } from '../validators/trip.validators.js';
 import {
   inviteValidator,
@@ -58,6 +60,14 @@ router.patch(
   validate,
   requireTripAccess('fileInFolder'),
   fileTrip,
+);
+
+router.patch(
+  '/:id/alerts',
+  alertsValidator,
+  validate,
+  requireTripAccess('toggleAlerts'),
+  setTripAlerts,
 );
 
 router.post(

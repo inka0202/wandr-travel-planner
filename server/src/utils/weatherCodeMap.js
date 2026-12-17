@@ -35,4 +35,7 @@ export const WMO_CODES = {
   99: 'Thunderstorm with heavy hail',
 };
 
+export const SNOW_CODES = Object.freeze([71, 73, 75, 77, 85, 86]);
+export const STORM_CODES = Object.freeze([95, 96, 99]);
+
 export const wmoCodeToText = (code) => WMO_CODES[code] ?? 'Unknown';

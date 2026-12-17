@@ -1,0 +1,33 @@
+name: Forecast alerts
+
+on:
+  schedule:
+    # 05:00 Warsaw in winter, 06:00 in summer.
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alerts
+  cancel-in-progress: false
+
+jobs:
+  alerts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      # No npm install: the runner has no dependencies. It prints counts only (public logs).
+      - name: Check forecasts and send alerts
+        working-directory: server
+        run: node scripts/jobs/alerts.js
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          JOBS_TOKEN: ${{ secrets.JOBS_TOKEN }}
