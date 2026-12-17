@@ -1,6 +1,6 @@
 # Destination comparison
 
-**Status:** in progress.
+**Status:** done.
 **Priority:** Low
 **Risk level:** minimal (the comparison is not saved and lives in the browser, Plan.md Stage 3)
 **Uses shared modules:** PLANS (`compare: { min, max }` for the number of trips; the comfort range in `LIMITS`); `can()` (`compare`, architecture §13.2). Not quotaService: the forecast is a browser call to Open-Meteo, outside it (architecture §4, decision 0003), and ratings come from our own database. Not emailService, not the Stripe webhook (the plan comes from `/me`).
@@ -107,7 +107,7 @@ The trip owner's plan doesn't matter: a Plus viewer can compare a frozen trip of
 | Plus ends while the page is open | The open page keeps its data; the next load or **Try again** shows M77 |
 | Free user opens an old bookmarked `/compare` link | M77 |
 | Guest opens `/compare` | Login page; after login comes back to the same address |
-| Partner opens `/compare` | M77 without an upgrade button, **Go to home** |
+| Partner opens `/compare` | M77 without a button ("Go to home" isn't in the agreed copy; the navbar is there) |
 | Unverified user opens `/compare` | M77 with **Upgrade to Wandr Plus**, which opens M11 (K10) |
 | Trip saved without a time zone (older trips) | Forecast fetched with `timezone=auto`; Open-Meteo picks the destination's zone |
 | Around midnight, the user's date and the destination's differ | M40/M40a follow the user's date, the counted days follow the forecast's dates (K9). If no trip date is in the forecast, the cells show M40 (trip starts after the forecast) or M40a (trip ended before it); no numbers are invented |
@@ -232,4 +232,5 @@ Checked against the code on 2026-12-17: `PLANS.plus.compare = { min: 2, max: 3 }
 ## 9. Progress log ← what's done, what's left
 
 - 2026-12-17: spec drafted.
-- 2026-12-17: server step: `GET /trips/compare`, `ratingService.totals`, `tripView.js#comparisonViews`, `LIMITS.compareComfortC` in `/me` `plan.fixed`; M77–M80 in architecture §6.19 and `messages.js` (M78/M79 take [min]/[max] from `/me`); architecture §2.3, §3.2, §10, §21 and the route list updated. Left: the client (picker, `/compare` page, `lib/compare.js`), the `wandr-plus.md` **[once Compare]** log entry.
+- 2026-12-17: server step: `GET /trips/compare`, `ratingService.totals`, `tripView.js#comparisonViews`, `LIMITS.compareComfortC` in `/me` `plan.fixed`; M77–M80 in architecture §6.19 and `messages.js` (M78/M79 take [min]/[max] from `/me`); architecture §2.3, §3.2, §10, §21 and the route list updated.
+- 2026-12-17: client step: `lib/compare.js` (+ tests under 3 time zones), `api/trips.js#compareTrips`, `pages/ComparePage.jsx` (loaded only when opened), `components/compare/` (Compare button with the Plus label and M77, the selection bar, the table), the trip card checkbox, selection on My Trips in the address (`?select=1&trips=`), `PLUS_REQUIRED` → M77 and `VALIDATION_ERROR` → M78 on `compare`, the labels in `messages.js`. Addresses keep plain commas.

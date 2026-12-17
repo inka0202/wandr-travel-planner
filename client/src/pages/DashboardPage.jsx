@@ -1,6 +1,6 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useId } from 'react';
 import { useFetch } from '@/hooks/useFetch';
 import { useOnline } from '@/hooks/useOnline';
 import { listTrips } from '@/api/trips';
@@ -13,16 +13,19 @@ import { FolderSection } from '@/components/folders/FolderSection';
 import { FolderNameDialog } from '@/components/folders/FolderNameDialog';
 import { MoveToFolderDialog } from '@/components/folders/MoveToFolderDialog';
 import { NewFolderButton } from '@/components/folders/NewFolderButton';
+import { CompareButton } from '@/components/compare/CompareButton';
+import { SelectionBar } from '@/components/compare/SelectionBar';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { buttonClasses } from '@/components/ui/buttonClasses';
 import { Toast } from '@/components/ui/Toast';
 import { groupTrips, readCollapsed, UNSORTED_KEY, writeCollapsed } from '@/lib/folders';
 import { errorMessage, MESSAGES } from '@/lib/messages';
+import { selectionFrom } from '@/lib/compare';
 
 const noFolders = async () => [];
 
-function TripGrid({ trips, onDeleted, onMove, offline }) {
+function TripGrid({ trips, onDeleted, onMove, offline, selectFor }) {
   return (
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {trips.map((trip) => (
@@ -32,6 +35,7 @@ function TripGrid({ trips, onDeleted, onMove, offline }) {
           onDeleted={onDeleted}
           onMove={onMove}
           offline={offline}
+          select={selectFor?.(trip)}
         />
       ))}
     </div>
@@ -155,15 +159,47 @@ export default function DashboardPage() {
   };
 
   const ready = !isLoading && !error;
+
+  const [params] = useSearchParams();
+  const compareRange = plan?.limits.compare ?? null;
+  const maxHintId = useId();
+  const selected =
+    compareRange && ready
+      ? selectionFrom(
+          params,
+          trips.map((t) => t._id),
+        )
+      : null;
+  // Plain commas in the address (setSearchParams would write %2C).
+  const pick = (ids) => navigate(`?select=1&trips=${ids.join(',')}`, { replace: true });
+  const toggleSelected = (id) =>
+    pick(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  const selectFor =
+    selected &&
+    ((trip) => {
+      const checked = selected.includes(trip._id);
+      return {
+        checked,
+        disabled: !checked && selected.length >= compareRange.max,
+        describedBy: maxHintId,
+        onToggle: () => toggleSelected(trip._id),
+      };
+    });
   const showSections = foldersOn && folders.length > 0;
   const { sections, unsorted } = groupTrips(trips, showSections ? folders : []);
   const offline = !online;
 
   return (
-    <div className="container py-10">
+    <div className={selected ? 'container pb-36 pt-10' : 'container py-10'}>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-serif text-3xl text-navy-900 sm:text-4xl">Your trips</h1>
         <div className="flex flex-wrap items-center gap-3">
+          {!selected && (
+            <CompareButton
+              tripCount={ready ? trips.length : 0}
+              onStart={() => navigate('?select=1')}
+            />
+          )}
           <NewFolderButton onCreate={() => setDialog({ kind: 'create' })} disabled={offline} />
           <Link to="/" className={buttonClasses({ variant: 'primary', className: 'min-h-11' })}>
             <Plus size={16} /> New trip
@@ -214,6 +250,7 @@ export default function DashboardPage() {
           onDeleted={handleDeleted}
           onMove={foldersOn ? openMove : undefined}
           offline={offline}
+          selectFor={selectFor}
         />
       )}
 
@@ -246,6 +283,7 @@ export default function DashboardPage() {
                   onDeleted={handleDeleted}
                   onMove={openMove}
                   offline={offline}
+                  selectFor={selectFor}
                 />
               ) : (
                 <p className="text-navy-500">{MESSAGES.FOLDER_EMPTY}</p>
@@ -264,6 +302,7 @@ export default function DashboardPage() {
                 onDeleted={handleDeleted}
                 onMove={openMove}
                 offline={offline}
+                selectFor={selectFor}
               />
             </FolderSection>
           )}
@@ -298,6 +337,15 @@ export default function DashboardPage() {
         onCancel={closeDialog}
         busy={deleting || offline}
       />
+      {selected && (
+        <SelectionBar
+          count={selected.length}
+          range={compareRange}
+          maxHintId={maxHintId}
+          onCompare={() => navigate(`/compare?trips=${selected.join(',')}`)}
+          onCancel={() => navigate('/trips', { replace: true })}
+        />
+      )}
       <Toast message={toast} onDone={hideToast} />
     </div>
   );

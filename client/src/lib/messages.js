@@ -278,6 +278,34 @@ export const MESSAGES = Object.freeze({
   M79: (min, max) =>
     `Some of these trips are no longer available. Pick ${min} or ${max} trips to compare.`,
   M80: "Couldn't load the comparison.",
+  COMPARE: 'Compare',
+  COMPARE_TRIPS: 'Compare trips',
+  CHANGE_TRIPS: 'Change trips',
+  OPEN_TRIP: 'Open trip',
+  CHOOSE_TRIPS: 'Choose trips',
+  BEST: 'Best',
+  COMPARE_SELECT: (min, max) => `Select ${min} or ${max} trips`,
+  COMPARE_SELECTED: (n, max) => `${n} of ${max} selected`,
+  COMPARE_MAX: (max) => `You can compare up to ${max} trips`,
+  COMPARE_NEED: (min) => `Save at least ${min} trips to compare them`,
+  COMPARE_LEGEND:
+    'The best value in each row is highlighted. Weather is the forecast for the trip dates.',
+  COMPARE_COMFORT: (min, max) => `Best: closest to ${min}–${max} °C`,
+  FORECAST_PART: (n, m) => `Forecast for ${n} of ${m} days`,
+  ROW_TEMPERATURE: 'Temperature',
+  ROW_RAIN: 'Chance of rain',
+  ROW_WIND: 'Wind',
+  ROW_ATTRACTIONS: 'Saved attractions',
+  ROW_RATING: 'Average rating',
+  TEMP_CELL: (high, low) => `${high}° / ${low}°`,
+  TEMP_LABEL: (high, low) => `High ${high} °C, low ${low} °C`,
+  RAIN_CELL: (n) => `Up to ${n}%`,
+  WIND_CELL: (n) => `Up to ${n} km/h`,
+  PLACES: (n) => `${n} places`,
+  ONE_PLACE: '1 place',
+  NO_PLACES: 'No places yet',
+  RATED_PLACES: (k, n) => `${k} of ${n} places rated`,
+  REMOVE_FROM_COMPARISON: 'Remove from comparison',
   NEW_FOLDER: 'New folder',
   NEW_FOLDER_IN_LIST: 'New folder…',
   PLUS_LABEL: 'Plus',
@@ -496,14 +524,17 @@ const NOT_VERIFIED_BY_PLACE = {
 const BY_CODE = {
   INVALID_CREDENTIALS: () => M.INVALID_CREDENTIALS,
   // A malformed email on login must not hint which part was wrong.
-  VALIDATION_ERROR: (_, { on }) => (on === 'login' ? M.INVALID_CREDENTIALS : M.M43),
+  VALIDATION_ERROR: (_, { on, compare }) => {
+    if (on === 'login') return M.INVALID_CREDENTIALS;
+    return on === 'compare' && compare ? M.M78(compare.min, compare.max) : M.M43;
+  },
   EMAIL_EXISTS: () => M.EMAIL_EXISTS,
   EMAIL_NOT_VERIFIED: (_, { on }) => NOT_VERIFIED_BY_PLACE[on] ?? M.M9,
   TRIP_LIMIT_MANUAL: (details) => (details?.aiSlotFree ? M.M4 : M.M5),
   TRIP_LIMIT_AI: () => M.M6,
   TRIP_LIMIT_PLUS: () => M.M7,
   TRIP_LIMIT_OVER_FREE: () => M.M8,
-  PLUS_REQUIRED: () => M.M12,
+  PLUS_REQUIRED: (_, { on }) => (on === 'compare' ? M.M77 : M.M12),
   PARTNER_NO_TRIPS: () => M.M18,
   TRIP_VIEWER_READ_ONLY: () => M.M23,
   TRIP_FROZEN: () => M.M26,
@@ -569,11 +600,13 @@ const BY_CODE = {
  * @param {object} [context]
  * @param {string} [context.on]  where it happened: 'search', 'attractions', 'login', 'register',
  *   'editTrip', 'rating', 'buyPlus', 'buyPlacement', 'resendVerification', 'authToken',
- *   'forgotPassword', 'resetPassword', 'changePassword', 'deleteAccount', 'sharedTrip', 'folders'
+ *   'forgotPassword', 'resetPassword', 'changePassword', 'deleteAccount', 'sharedTrip', 'folders',
+ *   'compare'
  * @param {string} [context.destination]  what the user searched for (M38)
  * @param {boolean} [context.loggedIn]  TOKEN_INVALID: logged-out visitors are told to log in
  * @param {number} [context.reviewMaxChars]  REVIEW_TOO_LONG: the limit from `/me`
  * @param {number} [context.folderNameMaxChars]  FOLDER_NAME_TOO_LONG: the limit from `/me`
+ * @param {{ min: number, max: number }} [context.compare]  VALIDATION_ERROR on 'compare' (M78)
  * @returns {string}
  */
 // For a code that arrives outside an error, e.g. `access.editDeniedCode`.

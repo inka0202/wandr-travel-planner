@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { MapPin, Calendar } from 'lucide-react';
 import { useCallback, useState } from 'react';
+import clsx from 'clsx';
 import DeleteTripDialog from '@/components/trips/DeleteTripDialog';
 import { Menu } from '@/components/ui/Menu';
 import { fmtRange } from '@/lib/dates';
@@ -9,8 +10,8 @@ import { roleLabel } from '@/lib/sharing';
 import { unreadLabel } from '@/lib/chat';
 import { useAuth } from '@/contexts/AuthContext';
 
-// onMove only when the page offers folders.
-export default function TripCard({ trip, onDeleted, onMove, offline }) {
+// onMove only when the page offers folders; select only while picking trips to compare.
+export default function TripCard({ trip, onDeleted, onMove, offline, select }) {
   const [confirming, setConfirming] = useState(false);
   const { plan } = useAuth();
   const maxUnread = plan?.fixed.chatUnreadMax;
@@ -22,10 +23,28 @@ export default function TripCard({ trip, onDeleted, onMove, offline }) {
   ].filter(Boolean);
 
   return (
-    <article className="flex flex-col rounded-2xl bg-white shadow-card">
+    <article
+      className={clsx(
+        'flex flex-col rounded-2xl bg-white shadow-card',
+        select?.checked && 'ring-2 ring-orange-600',
+      )}
+    >
       {/* Visual band — gradient placeholder */}
       <div className="relative h-32 overflow-hidden rounded-t-2xl bg-gradient-to-br from-navy-700 to-navy-900">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_30%,_rgba(230,126,34,0.4),_transparent_60%)]" />
+        {select && (
+          <label className="absolute left-1 top-1 z-10 flex h-11 w-11 items-center justify-center">
+            <input
+              type="checkbox"
+              className="size-5 rounded border-navy-300 text-orange-600 focus:ring-orange-600"
+              aria-label={trip.title || trip.destination.name}
+              aria-describedby={select.disabled ? select.describedBy : undefined}
+              checked={select.checked}
+              disabled={select.disabled}
+              onChange={select.onToggle}
+            />
+          </label>
+        )}
         <div className="relative flex h-full items-end p-4">
           <h3 className="font-serif text-2xl leading-tight text-cream">{trip.destination.name}</h3>
         </div>
