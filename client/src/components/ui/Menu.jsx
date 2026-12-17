@@ -3,7 +3,8 @@ import { MoreHorizontal } from 'lucide-react';
 import clsx from 'clsx';
 
 // A disclosure, not role="menu": plain buttons in Tab order, so no arrow-key handling is needed.
-export function Menu({ label, items, className }) {
+// align: 'end' opens towards the left (button at the right edge), 'start' towards the right.
+export function Menu({ label, items, className, align = 'end' }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
@@ -52,7 +53,10 @@ export function Menu({ label, items, className }) {
       <ul
         id={listId}
         hidden={!open}
-        className="absolute right-0 top-full z-[25] mt-1 min-w-48 rounded-xl border border-navy-100 bg-white py-1 shadow-lift"
+        className={clsx(
+          'absolute top-full z-[25] mt-1 min-w-48 rounded-xl border border-navy-100 bg-white py-1 shadow-lift',
+          align === 'start' ? 'left-0' : 'right-0',
+        )}
       >
         {items.map((item) => (
           <li key={item.label}>

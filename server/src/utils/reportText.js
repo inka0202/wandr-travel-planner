@@ -34,8 +34,10 @@ export const bucketLabel = (bucket, grouping) => {
 };
 
 export const REPORT_TEXT = Object.freeze({
-  TITLE: 'Wandr · Planning-trend report',
-  PREPARED: (organisation, date) => `Prepared for ${organisation} · Generated ${date}`,
+  BRAND: 'Wandr',
+  TITLE: 'Planning-trend report',
+  PREPARED: (organisation) => `Prepared for ${organisation}`,
+  GENERATED: (date) => `Generated ${date}`,
   DATA_FROM: (date) => `Data available from ${date}`,
   TOTAL: 'Total searches',
   AVERAGE: 'Daily average',

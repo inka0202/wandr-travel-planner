@@ -214,7 +214,8 @@ export default function DashboardPage() {
     <div className={selected ? 'container pb-36 pt-10' : 'container py-10'}>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-serif text-3xl text-navy-900 sm:text-4xl">Your trips</h1>
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Top-aligned: the hint under Compare must not lift it above the other buttons. */}
+        <div className="flex flex-wrap items-start gap-3">
           {!selected && (
             <CompareButton
               tripCount={ready ? trips.length : 0}

@@ -135,8 +135,8 @@ A Partner still can't save, join or copy trips, rate, chat, use the AI assistant
 - Period: group label **Period** · **Last 7 days** · **Last 30 days** · **Last 90 days** · **Custom** · **From** · **To**
 - Button: **Show report** (Loading… while waiting)
 - Before a city is chosen: "Choose a city to see its report."
-- Header: [City], [Region], [Country] · [period] · Data available from [date]
-- Summary: **Total searches** [n] · **Daily average** [n.n] · **Busiest day** [date] ([n])
+- Header, one line each (no separator dots, changed 2026-12-17): [City], [Region], [Country] / [period] / Data available from [date]
+- Summary, three boxes (label above the value): **Total searches** [n] / **Daily average** [n.n] / **Busiest day** [date] ([n])
 - Sections: **Searches over time** (sub-label: By day / By week / By month) · **When travellers plan to go**
 - Table headers: **Date** / **Week** / **Month** · **Searches** · **Travel month** · **Share**
 - Travel-month row for searches without dates: **No dates**
@@ -145,9 +145,8 @@ A Partner still can't save, join or copy trips, rate, chat, use the AI assistant
 
 ### 5.3 PDF
 
-- "Wandr · Planning-trend report"
-- "Prepared for [organisation name] · Generated [date]"
-- Then the on-screen header, summary, both sections with tables, and the note.
+- One line each, no separator dots (changed 2026-12-17): "Wandr" (small, above the title) / "Planning-trend report" (title) / "Prepared for [organisation name]" / "Generated [date]"
+- Then the on-screen header and summary (three columns), both sections with tables, and the note.
 
 ### 5.4 Messages
 
@@ -225,3 +224,4 @@ New (**New**, please review; to be added to architecture §6 as §6.22 and to `m
 - 2026-12-17: spec written (draft).
 - 2026-12-17 server: `User.organisationName`, `POST /auth/register-partner` (shared register logic and limiter), `PATCH /account` `organisationName` (Partners only), `refusePartnerSearch` on `/attractions` (`PARTNER_NO_SEARCH`, unverified Partners too; `partner.searchesPerDay` 0), `GET /reports/range` and `GET /reports` (JSON, CSV, PDF with `pdfkit` and Inter), `reportsLimiter`, `LIMITS.reports` / `organisationName*` in `/me` `plan.fixed` and `/plans` `fixed`, CORS exposes `Content-Disposition`. New index `searchdaily` `{ placeKey: 1, day: 1 }`. Architecture §6.22 with M91–M98a and the PDF labels (also in `messages.js`). 844 server tests.
 - 2026-12-17 client: `/register-partner` (`RegisterPartnerPage`, limits from `/plans` `fixed`, logged-in note with **Log out**) and the link on `/register`; `/reports` (`ReportsPage`, `components/reports/`: city picker over `/geocode` on **Find**, period radio group with Custom, report view with bar charts, text summaries, tables that scroll in their own box, M97, downloads through axios with the server's file name); pure `lib/reports.js` (presets cut to the first data day, M94–M94c, the address, M98/M98a, `landingPath`) and `lib/reportText.js` (copy of the server's, parity test); Partner navbar, M93 on Home and the search page, Partner banner and **Go to reports**, login lands on `/reports`, Organisation name on the account page, `/billing` → `/reports` (and an unverified Partner no longer sees M11 there), privacy page.
+- 2026-12-17 `fix/report-separators-and-layout`: no separator dots in the report: the PDF puts "Wandr", the title, "Prepared for …" and "Generated …" on separate lines, the period and "Data available from …" on separate lines (PDF and screen), and the PDF summary in three columns; PDF bars centred in their slots. `REPORT_TEXT` splits into `BRAND`, `TITLE`, `PREPARED`, `GENERATED` (server and client copy).

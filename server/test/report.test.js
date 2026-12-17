@@ -199,7 +199,8 @@ describe('PDF texts match the architecture doc word for word', () => {
       ...Object.values(REPORT_TEXT).flatMap((v) =>
         typeof v === 'string' ? [v] : typeof v === 'object' ? Object.values(v) : [],
       ),
-      REPORT_TEXT.PREPARED('[organisation name]', '[date]'),
+      REPORT_TEXT.PREPARED('[organisation name]'),
+      REPORT_TEXT.GENERATED('[date]'),
       REPORT_TEXT.DATA_FROM('[date]'),
       REPORT_TEXT.M97('[city]'),
     ];
