@@ -104,6 +104,13 @@ describe('POST /api/public/trips/:token/copy', () => {
 
     const res = await copy(token, visitor.auth);
     assert.equal(res.status, 201);
+    for (const key of ['owner', 'shareLink', 'alerts', 'formerMembers']) {
+      assert.equal(key in res.body.trip, false, key);
+    }
+    assert.deepEqual(
+      res.body.trip.members.map((m) => [m.userId, m.role]),
+      [[visitor.id, 'owner']],
+    );
     const saved = await Trip.findById(res.body.trip._id).lean();
     assert.equal(String(saved.owner), visitor.id);
     assert.equal('user' in saved, false);

@@ -60,7 +60,7 @@ export const createTrip = asyncHandler(async (req, res) => {
     fields: pickCreateTripFields(req.body),
     origin: req.body.origin ?? 'manual',
   });
-  res.status(201).json({ trip });
+  res.status(201).json({ trip: await tripDetails(trip, 'owner') });
 });
 
 export const listTrips = asyncHandler(async (req, res) => {
