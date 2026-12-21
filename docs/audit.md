@@ -216,14 +216,14 @@ one trip draft on the device (`lib/tripDraft.js`), kept through login, registrat
 - The router has no `errorElement`, so any render error shows React Router's default developer error screen. Fixed by chore/cleanup (§8 Group 3): `pages/ErrorPage.jsx`.
 - No code splitting: Leaflet and every page are in the main bundle. Open → Group 5. _Fixed by `feature/pwa`: every page but Home is a lazy route, and Leaflet (JS and CSS) loads with the first map; the Assistant tab and the comparison page were already lazy. The service worker precaches every chunk, so lazy pages still open offline._
 - Upstream failures were logged without the upstream status or reason (only `WEATHER_UPSTREAM` etc.), so production 502s couldn't be diagnosed. Fixed by fix/weather-upstream (§8, Phase 1).
-- Privacy: morgan `combined` logs the full request URL in production, so the search query (`q`), destination coords, `tz` and the client IP end up in the Render log. Separate from the upstream logging, which redacts these. Open → Group 5.
+- Privacy: morgan `combined` logs the full request URL in production, so the search query (`q`), destination coords, `tz` and the client IP end up in the Render log. Separate from the upstream logging, which redacts these. Open → Group 5. _Fixed by `fix/group-5-leftovers`: production logs only method, path (no query string, public link tokens masked), status and time; no IP, user agent or referrer._
 - `TripPage` creates a new `Set` on every render, and `orangeMarker()` creates a new `divIcon` per marker per render, so all markers are re-created on every re-render. _Fixed by `feature/trip-editing`: icons built once, numbered markers cached per number, no `Set` per render._
 
 ### Responsive layout and accessibility
 
 - **ForecastStrip** uses `grid-cols-7` at every width. On 320–375 px phones each column is about 36–40 px including `p-2`, so the date and temperature text is cramped or overflows. Use a horizontal scroll or 4+3 columns below `sm`. _Fixed by `feature/trip-editing`: scrolls sideways below `sm`._
 - **Sticky sub-header** on the Search and Trip pages (`sticky top-16`) wraps to two rows on phones (title and dates, then the Save button). Together with the 64 px navbar it covers about a third of a small screen. The map's `lg:top-44` / `lg:top-48` and `calc(100vh-12rem/14rem)` values are magic numbers tied to the header height and break if the title wraps on desktop. _Trip page fixed by `feature/trip-editing` (header no longer sticky, map offset tied only to the navbar); Search page fixed by `feature/ai-assistant` (header no longer sticky, map offset tied only to the navbar)._
-- `<Link><Button/></Link>` puts a button inside a link (invalid HTML, confusing for screen readers) in the Navbar, Dashboard, NotFound and Trip (error state) pages. _Trip error state and My Trips fixed by `feature/trip-editing`; Navbar fixed by `feature/wandr-plus`; NotFound still open → Group 5._
+- `<Link><Button/></Link>` puts a button inside a link (invalid HTML, confusing for screen readers) in the Navbar, Dashboard, NotFound and Trip (error state) pages. _Trip error state and My Trips fixed by `feature/trip-editing`; Navbar fixed by `feature/wandr-plus`; NotFound fixed by `fix/group-5-leftovers`._
 - Touch targets are small: the TripCard trash icon is about 24 px and the AttractionCard heart about 32 px, below the 44 px guideline. _Fixed by `feature/trip-editing`: both 44 px._
 - On mobile the map is the first block and Leaflet captures touch drag, so it is easy to get "stuck" scrolling the map instead of the page. _Fixed by `feature/trip-editing`: one-finger drag is off on touch screens (two fingers still move and zoom), so the page scrolls past the map._
 
@@ -257,10 +257,10 @@ one trip draft on the device (`lib/tripDraft.js`), kept through login, registrat
 11. Add GitHub Actions CI (both packages): `npm ci` → `eslint` → `prettier --check` → tests → `vite build`. First run `prettier --write` once in a dedicated formatting-only commit. _Done (setup/quality)._
 12. Fix the timezone date bug (parse `YYYY-MM-DD` as a local date, or format with `timeZone: 'UTC'`). _Done (chore/cleanup)._
 13. Move shared helpers to one place: `parseCoord` → `server/src/utils`, `fmtRange` and date helpers → `client/src/lib/dates.js`, a single `/health`. Delete the dead files listed in §6. _Done (`parseCoord`: fix/security; the rest: chore/cleanup); ProfilePage → Group 5._
-14. Responsive and a11y fixes: ForecastStrip on mobile, sticky header height and map offsets, no buttons inside links, 44 px touch targets. _→ Group 5._
+14. Responsive and a11y fixes: ForecastStrip on mobile, sticky header height and map offsets, no buttons inside links, 44 px touch targets. _→ Group 5. Done (`feature/trip-editing`, `feature/ai-assistant`, `feature/wandr-plus`, `fix/group-5-leftovers`)._
 15. Add a router `errorElement`. Show weather and delete errors on TripPage. _`errorElement` done (chore/cleanup); TripPage errors → Group 5._
 16. Keep favourites through the login redirect (store them in `sessionStorage` or the `next` URL). _Fixed by `feature/trip-draft` (`localStorage`, so it survives verification days later)._
-17. README: say that `VITE_API_BASE_URL` must end with `/api`, and document the Render and Vercel settings (or add a `render.yaml`). _→ Group 5._
+17. README: say that `VITE_API_BASE_URL` must end with `/api`, and document the Render and Vercel settings (or add a `render.yaml`). _→ Group 5. Done (`fix/group-5-leftovers`: README environment variables and deployment settings)._
 
 **P2: later, as planned upgrades**
 
@@ -274,11 +274,11 @@ one trip draft on the device (`lib/tripDraft.js`), kept through login, registrat
 | ---------------------- | ------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | Group 1, fix/security  | done                      | `481acbb`                                | shared `publicApiLimiter`, persistent cache instead of the 1000-entry cap, JWT revocation (→ 4) |
 | Group 2, setup/quality | done                      | `0fa42fc`                                | client tests to Vitest with the Vite major upgrade (→ 5)                                        |
-| fix/weather-upstream   | done                      | `8d7386c` (Phase 1), `c29c3df` (Phase 2) | TripPage shows nothing on a weather error (→ 5)                                                 |
+| fix/weather-upstream   | done                      | `8d7386c` (Phase 1), `c29c3df` (Phase 2) | TripPage weather error: fixed by `feature/trip-editing`                                          |
 | fix/usefetch-stale     | done                      | `4128fd6`                                | aborting stale requests (→ 5)                                                                   |
 | Group 3, chore/cleanup | done                      | `6360f9c`                                | `publicApiLimiter` still uses `max` (→ 4); ProfilePage stub, notes endpoint (→ 5)               |
 | Group 4                | done                      | –                                        | done: limiter store (`chore/persistent-store`); persistent cache, 404 caching, in-flight de-duplication, limiter split (`chore/quota-service`); error format (`chore/error-format`, `chore/client-messages`); localStorage decision (0006); JWT revocation (`feature/accounts`) |
-| Group 5                | open, fixed with features | –                                        | –                                                                                               |
+| Group 5                | done except planned later  | –                                        | done with features and `fix/group-5-leftovers` (production logs, NotFound link, README); left on purpose: aborting stale requests, Vitest and major upgrades, `engines` (only if Render needs it) |
 
 ### Group 1. Security: fix first, branch fix/security (done)
 
@@ -458,15 +458,17 @@ on 8 Dec (`docs/requirements.md` D3).
   and deleting accounts (`utils/password.js`); forgot password answers before the lookup
   (`passwordResetService`)._
 - On its own `fix/` branch on 8 Dec (`docs/requirements.md` D3): in production, log without the
-  query string and the client IP, so the logs match the anonymous-logging promise.
+  query string and the client IP, so the logs match the anonymous-logging promise. _Fixed late by
+  `fix/group-5-leftovers` (21 Dec), public link tokens masked too._
 - When touching those pages, before 6 Dec (`docs/requirements.md` NFR-D1, NFR-A5): responsive
   and accessibility fixes (ForecastStrip, sticky header, buttons inside links, 44 px touch
-  targets, map catching touch scroll).
+  targets, map catching touch scroll). _All fixed; the last button inside a link (NotFound) by
+  `fix/group-5-leftovers`._
 - With the Vite major upgrade: move client tests to Vitest ≥ 4.1.12 (lifts the no-`@/`/no-JSX
   rule for tested code).
 - At the end: README. Say that VITE_API_BASE_URL must end with /api, and document the Render
   and Vercel settings (root directories, build/start commands, env vars, health check), or add
-  a render.yaml.
+  a render.yaml. _Fixed by `fix/group-5-leftovers`._
 - Not during this project: major upgrades (Express 5, React 19, Vite 8, Tailwind 4, ESLint 10).
   Exception: check engines "<23" against Render's Node version and change it only if it blocks the build.
 - Geocoding cache: an optional field Open-Meteo leaves out (`country`, `countryCode`, `admin1`)

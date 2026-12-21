@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Button } from '@/components/ui/Button';
+import { buttonClasses } from '@/components/ui/buttonClasses';
 
 export default function NotFoundPage() {
   return (
@@ -9,8 +9,8 @@ export default function NotFoundPage() {
       <p className="mb-8 text-navy-500">
         This page doesn&apos;t exist — but plenty of destinations do.
       </p>
-      <Link to="/">
-        <Button variant="primary">Back to planning</Button>
+      <Link to="/" className={buttonClasses({ variant: 'primary' })}>
+        Back to planning
       </Link>
     </div>
   );

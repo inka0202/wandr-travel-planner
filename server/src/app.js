@@ -2,6 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import morgan from 'morgan';
+import { logPath } from './utils/logPath.js';
 
 import { env } from './config/env.js';
 import routes from './routes/index.js';
@@ -31,7 +32,9 @@ app.post(
 // Up to 500 forecasts from the alert job; the parser below skips a parsed body.
 app.use('/api/jobs', express.json({ limit: '512kb' }));
 app.use(express.json({ limit: '100kb' }));
-app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+// Production: no IP, user agent, referrer or query string.
+morgan.token('path', (req) => logPath(req.originalUrl));
+app.use(morgan(env.NODE_ENV === 'production' ? ':method :path :status :response-time ms' : 'dev'));
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', uptime: process.uptime(), timestamp: new Date().toISOString() });
