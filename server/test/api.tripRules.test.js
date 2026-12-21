@@ -58,7 +58,6 @@ let minute = 0;
 // A trip written straight to the database, one minute newer than the last.
 const dbTrip = async (owner, { origin = 'manual', members = [], startDate } = {}) => {
   const trip = await Trip.create({
-    user: owner.id,
     owner: owner.id,
     origin,
     title: 'Seeded',

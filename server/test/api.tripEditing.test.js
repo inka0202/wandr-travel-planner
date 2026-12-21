@@ -48,7 +48,6 @@ let minute = 0;
 const dbTrip = async (owner, { members = [], start = isoDay(5) } = {}) => {
   const startDate = new Date(start);
   const trip = await Trip.create({
-    user: owner.id,
     owner: owner.id,
     origin: 'manual',
     title: 'Seeded',

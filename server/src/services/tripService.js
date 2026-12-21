@@ -75,7 +75,6 @@ export const create = async ({ user, fields, origin = 'manual', copiedFrom = nul
     return await Trip.create({
       ...fields,
       title: fields.title ?? fields.destination.name,
-      user: user._id,
       owner: user._id,
       origin,
       copiedFrom,

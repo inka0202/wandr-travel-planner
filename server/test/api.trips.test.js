@@ -166,7 +166,6 @@ describe('POST /api/trips saves only validated fields', () => {
     assert.equal(res.status, 201);
     const { trip } = res.body;
     assert.notEqual(trip._id, forcedId);
-    assert.equal(trip.user, alice.id);
     assert.ok(new Date(trip.createdAt).getFullYear() > 2000);
     assert.ok(new Date(trip.updatedAt).getFullYear() > 2000);
     assert.equal(trip.isAdmin, undefined);
@@ -179,7 +178,8 @@ describe('POST /api/trips saves only validated fields', () => {
     const stored = await mongoose.connection
       .collection('trips')
       .findOne({ _id: new mongoose.Types.ObjectId(trip._id) });
-    assert.equal(stored.user.toString(), alice.id);
+    assert.equal(stored.owner.toString(), alice.id);
+    assert.equal('user' in stored, false);
     assert.equal(stored.isAdmin, undefined);
     assert.equal((await bob.get('/api/trips')).body.trips.length, 0);
   });

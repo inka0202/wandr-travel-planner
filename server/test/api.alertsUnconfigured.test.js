@@ -50,7 +50,6 @@ describe('alerts without push or a jobs token', () => {
       },
     );
     await Trip.create({
-      user: id,
       owner: id,
       origin: 'manual',
       title: 'Gdansk',

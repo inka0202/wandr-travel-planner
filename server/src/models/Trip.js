@@ -71,14 +71,7 @@ const alertDaySchema = new mongoose.Schema(
 
 const tripSchema = new mongoose.Schema(
   {
-    // Replaced by owner + members; written until the contract step.
-    user: {
-      type: ObjectId,
-      ref: 'User',
-      required: true,
-      index: true,
-    },
-    owner: { type: ObjectId, ref: 'User' },
+    owner: { type: ObjectId, ref: 'User', required: true },
     origin: { type: String, enum: ['manual', 'ai', 'copy'] },
     title: { type: String, trim: true, maxlength: [LIMITS.tripTitleMaxChars, 'title too long'] },
     destination: {
@@ -152,7 +145,6 @@ const tripSchema = new mongoose.Schema(
   },
 );
 
-tripSchema.index({ user: 1, createdAt: -1 });
 tripSchema.index({ owner: 1, origin: 1, createdAt: 1 });
 tripSchema.index({ 'members.user': 1, createdAt: -1 });
 tripSchema.index(

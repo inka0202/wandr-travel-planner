@@ -856,7 +856,7 @@ Indexes: `email` unique (exists); `stripe.customerId` unique, partial.
 **Trip**
 
 ```
-owner            ObjectId → User. Replaces `user`; both are written until the contract step (§9.4)
+owner            ObjectId → User, required. Replaced `user`, removed by the contract step (§9.4)
 origin           'manual' | 'ai' | 'copy'. Set on save, never changed
 title            String ≤ 100
 destination      { name, country, latitude, longitude, timezone, placeId }. timezone and placeId are new
@@ -885,7 +885,7 @@ The owner is also a member, so "trips I can see" is one query on `members.user`.
 | `{ 'members.user': 1, createdAt: -1 }`                   | My Trips and every access lookup                 |
 | `{ 'shareLink.token': 1 }` unique, partial               | Public link                                      |
 | `{ 'alerts.enabled': 1, endDate: 1 }` partial            | Alert job                                        |
-| `user`, `{ user: 1, createdAt: -1 }`                     | Today's; dropped by hand in the contract step    |
+| `user`, `{ user: 1, createdAt: -1 }`                     | Dropped by the contract step (§9.4)              |
 
 **Message:** `trip, sender (User | null), kind 'user'|'system', text (1–1,000), clientId (≤ 64, makes Retry idempotent, UC-3 E2), createdAt`. Indexes `{ trip: 1, _id: 1 }`, `{ trip: 1, sender: 1, clientId: 1 }` unique, and `{ sender: 1 }` (account deletion), both partial on `sender` being an ObjectId. Sender names are resolved on read: a member's `displayName`; a former member's `formerMembers.name` with "(removed from the trip)" or "(left the trip)"; no name, or a sender in neither list, shows "A Wandr user"; `sender: null` on a user message shows "Deleted user".
 
@@ -918,7 +918,7 @@ The budgets bound the largest collections: geocoding cache ≤ ~56,000 entries u
 2. **Backfill trips:** `owner = user`, `title = destination.name` (cut to 100), `origin = 'manual'`, `members = [{ user: owner, role: 'owner', addedAt: createdAt, seenAt: createdAt }]`, `version = 0`, alerts off. **Users:** `accountType = 'user'`, `emailVerifiedAt = createdAt` (existing users count as verified), `tokenVersion = 0`, `ownedTrips` counted, `termsAcceptedAt = null`.
 3. **Indexes:** `npm run indexes -- --apply` (never drops).
 4. **Switch:** deploy the access module (§13); every trip query now uses `owner` and `members`.
-5. **Contract** (later, by hand): `$unset` `user` on trips, drop `user_1` and `user_1_createdAt_-1`.
+5. **Contract** (`chore/trip-owner-contract`): the code stops writing `user` and `owner` is required; then on production `scripts/contract-trip-user.js` (dry run checks that every trip has an `owner` equal to `user`; `--apply` `$unset`s `user` and drops `user_1` and `user_1_createdAt_-1`; `--restore` puts them back for a rollback). Same order as above: `mongodump` → dry run → `--apply`.
 
 **Existing users (decided 2026-12-02):**
 

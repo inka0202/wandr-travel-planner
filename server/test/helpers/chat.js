@@ -78,7 +78,6 @@ export const chatHelpers = (ctx, nextIp, prefix) => {
   const dbTrip = async (owner, members = []) => {
     const startDate = new Date(Date.now() + 5 * DAY);
     const trip = await Trip.create({
-      user: owner.id,
       owner: owner.id,
       origin: 'manual',
       title: 'Gdansk',

@@ -38,7 +38,6 @@ const dbTrip = async (
   { members = [], start = 1, end = 3, alerts = true, ...fields } = {},
 ) => {
   const trip = await Trip.create({
-    user: owner.id,
     owner: owner.id,
     origin: 'manual',
     title: 'Gdansk weekend',
@@ -252,7 +251,6 @@ describe('GET /jobs/alerts/locations', () => {
   it('above the cap, the soonest trips come first (A11)', async () => {
     const owner = await plusUser();
     const base = {
-      user: owner.id,
       owner: owner.id,
       origin: 'manual',
       title: 'Trip',
