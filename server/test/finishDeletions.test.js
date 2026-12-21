@@ -23,7 +23,6 @@ const newUser = (fields = {}) =>
 
 const newTrip = (ownerId) =>
   Trip.create({
-    user: ownerId,
     owner: ownerId,
     origin: 'manual',
     title: 'Trip',

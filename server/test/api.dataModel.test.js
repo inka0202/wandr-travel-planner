@@ -75,7 +75,7 @@ describe('Saving and deleting trips', () => {
 
     const trip = await Trip.findById(res.body.trip._id).lean();
     assert.equal(String(trip.owner), id);
-    assert.equal(String(trip.user), id);
+    assert.equal('user' in trip, false);
     assert.equal(trip.origin, 'manual');
     assert.equal(trip.title, 'Warsaw');
     assert.equal(trip.version, 0);
@@ -127,13 +127,52 @@ describe('Saving and deleting trips', () => {
 
   it('share link tokens are unique, but any number of trips can have none', async () => {
     const owner = new mongoose.Types.ObjectId();
-    const base = { ...tripBody, user: owner, owner };
+    const base = { ...tripBody, owner };
     await Trip.create([base, base]);
     const createdAt = new Date();
     await Trip.create({ ...base, shareLink: { token: 'tok', createdAt } });
     await assert.rejects(Trip.create({ ...base, shareLink: { token: 'tok', createdAt } }), {
       code: 11000,
     });
+  });
+
+  it('an old trip that still stores user loads, edits and deletes; user is never sent', async () => {
+    const { token, id } = await register();
+    const api = ctx.api(nextIp());
+    const auth = `Bearer ${token}`;
+    const created = await api.post('/api/trips').set('Authorization', auth).send(tripBody);
+    const tripId = created.body.trip._id;
+    // As on production between the code release and the contract script.
+    await mongoose.connection
+      .collection('trips')
+      .updateOne(
+        { _id: new mongoose.Types.ObjectId(tripId) },
+        { $set: { user: new mongoose.Types.ObjectId(id) } },
+      );
+
+    const list = await api.get('/api/trips').set('Authorization', auth);
+    assert.equal(list.status, 200);
+    assert.equal('user' in list.body.trips[0], false);
+    const one = await api.get(`/api/trips/${tripId}`).set('Authorization', auth);
+    assert.equal(one.status, 200);
+    assert.equal('user' in one.body.trip, false);
+
+    const { trip } = one.body;
+    const edit = await api.patch(`/api/trips/${tripId}`).set('Authorization', auth).send({
+      version: trip.version,
+      title: 'Renamed',
+      startDate: tripBody.startDate,
+      endDate: tripBody.endDate,
+      notes: '',
+      savedAttractions: [],
+    });
+    assert.equal(edit.status, 200);
+    assert.equal(edit.body.trip.title, 'Renamed');
+    assert.equal('user' in edit.body.trip, false);
+
+    const del = await api.delete(`/api/trips/${tripId}`).set('Authorization', auth);
+    assert.equal(del.status, 204);
+    assert.deepEqual(await ownedTrips(id), { manual: 0, ai: 0 });
   });
 });
 

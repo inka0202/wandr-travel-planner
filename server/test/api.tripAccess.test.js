@@ -23,7 +23,6 @@ let minute = 0;
 // Each trip one minute newer than the last, so "oldest" is well defined.
 const newTrip = (owner, { origin = 'manual', members = [], shareLink = null } = {}) =>
   Trip.create({
-    user: owner._id,
     owner: owner._id,
     origin,
     title: 'Trip',

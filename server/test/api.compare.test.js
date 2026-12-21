@@ -48,7 +48,6 @@ let tripNo = 0;
 const dbTrip = async (owner, { members = [], attractions = [], title = 'Trip' } = {}) => {
   const startDate = new Date(Date.now() + 5 * DAY);
   return Trip.create({
-    user: owner.id,
     owner: owner.id,
     origin: 'manual',
     title,

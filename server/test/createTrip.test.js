@@ -174,10 +174,11 @@ describe('pickCreateTripFields (mass assignment)', () => {
 
   it('a Trip built from it ignores client _id, user and timestamps', () => {
     const ownerId = new mongoose.Types.ObjectId();
-    const trip = new Trip({ ...pickCreateTripFields(hostile), user: ownerId });
+    const trip = new Trip({ ...pickCreateTripFields(hostile), owner: ownerId });
     assert.equal(trip.validateSync(), undefined);
     assert.notEqual(trip._id.toString(), attackerId);
-    assert.equal(trip.user.toString(), ownerId.toString());
+    assert.equal(trip.owner.toString(), ownerId.toString());
+    assert.equal(trip.toObject().user, undefined);
     assert.equal(trip.createdAt, undefined); // set by Mongoose on save, not by the client
     assert.notEqual(trip.savedAttractions[0]._id.toString(), attackerId);
     assert.equal(trip.toObject().isAdmin, undefined);
@@ -186,7 +187,7 @@ describe('pickCreateTripFields (mass assignment)', () => {
 
 describe('Trip schema limits (defense in depth)', () => {
   const base = () => ({
-    user: new mongoose.Types.ObjectId(),
+    owner: new mongoose.Types.ObjectId(),
     destination: { name: 'Warsaw', latitude: 52.23, longitude: 21.01 },
     startDate: new Date('2026-12-01'),
     endDate: new Date('2026-12-03'),

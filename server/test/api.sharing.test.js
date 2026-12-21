@@ -48,7 +48,6 @@ const plusUser = () => newUser(PLUS);
 const dbTrip = async (owner, { members = [], shareLink = null } = {}) => {
   const startDate = new Date(Date.now() + 5 * DAY);
   const trip = await Trip.create({
-    user: owner.id,
     owner: owner.id,
     origin: 'manual',
     title: 'Weekend <in> Gdansk',

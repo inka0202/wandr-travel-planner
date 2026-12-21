@@ -26,7 +26,6 @@ let tokenNo = 0;
 const sharedTrip = async (owner, members = []) => {
   const token = `share-token-${++tokenNo}`;
   const trip = await Trip.create({
-    user: owner.id,
     owner: owner.id,
     origin: 'manual',
     title: 'Weekend in Gdansk',
@@ -107,6 +106,7 @@ describe('POST /api/public/trips/:token/copy', () => {
     assert.equal(res.status, 201);
     const saved = await Trip.findById(res.body.trip._id).lean();
     assert.equal(String(saved.owner), visitor.id);
+    assert.equal('user' in saved, false);
     assert.equal(saved.origin, 'copy');
     assert.equal(String(saved.copiedFrom), String(trip._id));
     assert.equal(saved.title, 'Weekend in Gdansk');

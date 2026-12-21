@@ -32,7 +32,6 @@ const newUser = async ({ verified = true } = {}) => {
 
 const newTrip = (ownerId, members = []) =>
   Trip.create({
-    user: ownerId,
     owner: ownerId,
     origin: 'manual',
     title: 'Trip',
