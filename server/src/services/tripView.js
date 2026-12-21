@@ -2,7 +2,7 @@ import User from '../models/User.js';
 
 // Never send the raw trip: member emails and the link token are for the owner only.
 
-const HIDDEN = ['__v', 'user', 'owner', 'members', 'formerMembers', 'shareLink', 'alerts'];
+const HIDDEN = ['__v', 'owner', 'members', 'formerMembers', 'shareLink', 'alerts'];
 
 const sameId = (a, b) => String(a) === String(b);
 

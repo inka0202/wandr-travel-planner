@@ -140,6 +140,25 @@ describe('trip ownership', () => {
 });
 
 describe('POST /api/trips saves only validated fields', () => {
+  it('answers 201 with the trip view, never the stored document', async () => {
+    const alice = await newUser();
+    const res = await alice.post('/api/trips', tripBody());
+    assert.equal(res.status, 201);
+    const { trip } = res.body;
+    assert.ok(trip._id);
+    for (const key of ['owner', 'user', 'shareLink', 'alerts', 'formerMembers', '__v']) {
+      assert.equal(key in trip, false, key);
+    }
+    assert.deepEqual(Object.keys(trip.members[0]).sort(), [
+      'addedAt',
+      'email',
+      'name',
+      'role',
+      'userId',
+    ]);
+    assert.equal(trip.members[0].role, 'owner');
+  });
+
   it('ignores _id, user, timestamps, unknown fields and unknown attraction subfields', async () => {
     const alice = await newUser();
     const bob = await newUser();

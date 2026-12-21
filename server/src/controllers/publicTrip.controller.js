@@ -3,6 +3,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { loadTripByShareToken } from '../access/tripAccess.js';
 import { assertCan } from '../access/can.js';
 import * as tripService from '../services/tripService.js';
+import { tripDetails } from '../services/tripView.js';
 
 // What link visitors see and exactly what "Save a copy" copies: no notes or members.
 const publicView = (trip) => ({
@@ -43,5 +44,5 @@ export const copyPublicTrip = asyncHandler(async (req, res) => {
     origin: 'copy',
     copiedFrom: ctx.trip._id,
   });
-  res.status(201).json({ trip });
+  res.status(201).json({ trip: await tripDetails(trip, 'owner') });
 });
